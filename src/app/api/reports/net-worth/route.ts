@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { canViewInvestments } from "@/lib/space-access";
 import { MONTH_LABELS } from "@/lib/constants";
 import { getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
 import { loadSpending } from "@/lib/spending-data";
@@ -15,20 +16,26 @@ export async function GET(request: NextRequest) {
       10
     );
 
+    const canSeeInvestments = canViewInvestments(ctx);
+
     // Query transactions, investment snapshots, and current investment totals in parallel
     const [ledger, snapshots, investmentAggregate] = await Promise.all([
       loadSpending(ctx, ...getYearBoundaries(year)),
-      prisma.investmentSnapshot.findMany({
-        where: {
-          userId: ctx.userId,
-          year,
-        },
-        select: { month: true, totalValue: true },
-      }),
-      prisma.investment.aggregate({
-        where: { ...ctx.ownerFilter },
-        _sum: { currentValue: true, totalInvested: true },
-      }),
+      canSeeInvestments
+        ? prisma.investmentSnapshot.findMany({
+            where: {
+              userId: ctx.userId,
+              year,
+            },
+            select: { month: true, totalValue: true },
+          })
+        : [],
+      canSeeInvestments
+        ? prisma.investment.aggregate({
+            where: { ...ctx.ownerFilter },
+            _sum: { currentValue: true, totalInvested: true },
+          })
+        : null,
     ]);
 
     // Build a map of month -> snapshot totalValue
@@ -40,7 +47,7 @@ export async function GET(request: NextRequest) {
     const currentMonth = new Date().getMonth(); // 0-based
     const isCurrentYear = year === new Date().getFullYear();
     const currentInvestmentValue =
-      investmentAggregate._sum.currentValue || 0;
+      investmentAggregate?._sum.currentValue || 0;
 
     let cumulativeCash = 0;
     const months = MONTH_LABELS.map((monthLabel, i) => {

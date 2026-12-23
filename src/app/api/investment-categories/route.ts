@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 import { ensureDefaultInvestmentCategories } from "@/lib/categorizer";
 
 export async function GET() {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
 
     // Ensure default investment categories exist (self-healing)
     await ensureDefaultInvestmentCategories();

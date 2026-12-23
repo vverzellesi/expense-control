@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
 import { getBillCycle } from "@/lib/date-utils";
 import { isRefundTransaction } from "@/lib/spending";
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
     const bills = await Promise.all(
       periods.map(async (period) => {
         const where: Record<string, unknown> = {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           date: {
             gte: period.startDate,
             lte: period.endDate,

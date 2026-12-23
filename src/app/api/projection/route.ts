@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
 import { addMonthsClamped, getMonthBoundaries } from "@/lib/date-utils";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     // These need to have their future installments projected
     const standaloneInstallments = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         isInstallment: true,
         installmentId: null,
         totalInstallments: { not: null },
@@ -91,8 +92,9 @@ export async function GET(request: NextRequest) {
     // Fetch active recurring expenses/incomes
     const activeRecurring = await prisma.recurringExpense.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleRecurring(ctx),
         isActive: true,
+        ...(!canViewIncomes(ctx) && { type: { not: "INCOME" } }),
       },
     });
 
@@ -102,7 +104,7 @@ export async function GET(request: NextRequest) {
       recurringIds.length > 0
         ? await prisma.transaction.findMany({
             where: {
-              ...ctx.ownerFilter,
+              ...visibleTransactions(ctx),
               recurringExpenseId: { in: recurringIds },
               deletedAt: null,
             },
@@ -135,7 +137,7 @@ export async function GET(request: NextRequest) {
     // Find which recurring expenses have already been charged this month
     const chargedRecurring = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         deletedAt: null,
         recurringExpenseId: { not: null },
         date: { gte: startOfCurrentMonth, lte: endOfCurrentMonth },

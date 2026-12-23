@@ -1,14 +1,15 @@
 import prisma from "@/lib/db";
-import type { AuthContext } from "@/lib/auth-utils";
 import { getBillCycle } from "@/lib/date-utils";
+import { canViewIncomes, seesOnlyOwn, type AccessContext } from "@/lib/space-access";
 import {
   buildSpendingLedger,
   DEFAULT_CLOSING_DAY,
   findBillReferences,
+  type LedgerEntry,
   type SpendingLedger,
 } from "@/lib/spending";
 
-export type SpendingContext = Pick<AuthContext, "userId" | "ownerFilter"> & { spaceId?: string | null };
+export type SpendingContext = AccessContext & { spaceId?: string | null };
 
 /** Campos que as regras de src/lib/spending.ts precisam. */
 export const SPENDING_SELECT = {
@@ -29,6 +30,7 @@ export const SPENDING_SELECT = {
   installment: { select: { startDate: true, totalInstallments: true } },
   investmentTransaction: { select: { id: true } },
   pluggyLinks: { select: { creditKind: true } },
+  createdByUserId: true,
 } as const;
 
 const BILL_PAYMENT_SELECT = {
@@ -53,8 +55,26 @@ export function billPaymentOwner(ctx: SpendingContext) {
 }
 
 /**
+ * Aplica as permissões do espaço depois das regras de gasto, para que o valor de cada
+ * lançamento seja igual para todos os membros. O detalhe das faturas inclui compras de
+ * outras pessoas, por isso não vai para quem só vê os próprios lançamentos.
+ */
+function visibleLedger(
+  ctx: SpendingContext,
+  ledger: SpendingLedger,
+  transactions: Array<{ id: string; createdByUserId: string | null }>
+): SpendingLedger {
+  const incomes = canViewIncomes(ctx) ? ledger.incomes : [];
+  if (!seesOnlyOwn(ctx)) return { ...ledger, incomes };
+  const ownIds = new Set(transactions.filter((t) => t.createdByUserId === ctx.userId).map(({ id }) => id));
+  const isOwn = ({ transaction }: LedgerEntry) => ownIds.has(transaction.id);
+  return { expenses: ledger.expenses.filter(isOwn), incomes: incomes.filter(isOwn), billEvents: [] };
+}
+
+/**
  * Gasto e renda do período pelas regras de src/lib/spending.ts. As compras dos ciclos
  * de fatura só são buscadas quando há pagamento de fatura ou saldo rolado no período.
+ * Só devolve o que o papel da pessoa no espaço permite ver.
  */
 export async function loadSpending(
   ctx: SpendingContext,
@@ -80,7 +100,7 @@ export async function loadSpending(
   ]);
 
   const references = findBillReferences(transactions, billPayments);
-  if (references.length === 0) return buildSpendingLedger({ transactions, billPayments });
+  if (references.length === 0) return visibleLedger(ctx, buildSpendingLedger({ transactions, billPayments }), transactions);
 
   const originNames = Array.from(new Set(references.map((reference) => reference.origin)));
   const [origins, closingDaySetting] = await Promise.all([
@@ -112,5 +132,6 @@ export async function loadSpending(
     },
     select: SPENDING_SELECT,
   });
-  return buildSpendingLedger({ transactions, billPayments, cardActivity, origins, defaultClosingDay });
+  const ledger = buildSpendingLedger({ transactions, billPayments, cardActivity, origins, defaultClosingDay });
+  return visibleLedger(ctx, ledger, transactions);
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { canViewBudgets, canViewIncomes, visibleTransactions } from "@/lib/space-access";
 import { addMonthsClamped, endOfBusinessToday, getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { loadSpending } from "@/lib/spending-data";
 import {
@@ -207,19 +208,21 @@ export async function GET(request: NextRequest) {
       loadSpending(ctx, sixMonthsAgo, endDate),
 
       // Query 2: budgets ativos com só nome/cor da categoria.
-      prisma.budget.findMany({
-        where: { ...ctx.ownerFilter, isActive: true },
-        select: {
-          categoryId: true,
-          amount: true,
-          category: { select: { name: true, color: true } },
-        },
-      }),
+      canViewBudgets(ctx)
+        ? prisma.budget.findMany({
+            where: { ...ctx.ownerFilter, isActive: true },
+            select: {
+              categoryId: true,
+              amount: true,
+              category: { select: { name: true, color: true } },
+            },
+          })
+        : [],
 
       // Query 3: despesas fixas distintas — campos usados pelo dashboard.
       prisma.transaction.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           isFixed: true,
           type: "EXPENSE",
           deletedAt: null,
@@ -237,7 +240,7 @@ export async function GET(request: NextRequest) {
       // Query 4: parcelas agrupadas futuras (próximos 3 meses).
       prisma.transaction.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           isInstallment: true,
           installmentId: { not: null },
           date: {
@@ -263,7 +266,7 @@ export async function GET(request: NextRequest) {
       // Query 5: parcelas standalone (sem agrupamento) — base pra projeção.
       prisma.transaction.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           isInstallment: true,
           installmentId: null,
           totalInstallments: { not: null },
@@ -412,7 +415,8 @@ export async function GET(request: NextRequest) {
     // ===========================================
     // SAVINGS GOAL
     // ===========================================
-    const savingsGoal = savingsGoalSetting ? parseFloat(savingsGoalSetting.value) : null;
+    // Sem ver a renda não há como calcular a economia do mês.
+    const savingsGoal = savingsGoalSetting && canViewIncomes(ctx) ? parseFloat(savingsGoalSetting.value) : null;
     const currentSavings = income - expense;
     const savingsPercentage = savingsGoal && savingsGoal > 0
       ? (currentSavings / savingsGoal) * 100

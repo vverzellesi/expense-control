@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError, AuthContext } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 
 interface SnapshotData {
   month: number;
@@ -99,6 +100,7 @@ async function ensurePreviousMonthSnapshot(ctx: AuthContext): Promise<void> {
 export async function GET(request: NextRequest): Promise<NextResponse<SnapshotsResponse | { error: string }>> {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const searchParams = request.nextUrl.searchParams;
     const monthsParam = searchParams.get("months");
     const months = monthsParam ? parseInt(monthsParam, 10) : 12;

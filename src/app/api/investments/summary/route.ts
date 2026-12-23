@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 
 interface CategorySummary {
   id: string;
@@ -32,6 +33,7 @@ interface InvestmentSummaryResponse {
 export async function GET(): Promise<NextResponse<InvestmentSummaryResponse | { error: string }>> {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
 
     // Fetch all investments for the user
     const investments = await prisma.investment.findMany({

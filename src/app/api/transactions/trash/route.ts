@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 
 // GET - List deleted transactions
 export async function GET() {
@@ -9,7 +10,7 @@ export async function GET() {
 
     const transactions = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         deletedAt: { not: null },
       },
       include: {
