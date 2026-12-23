@@ -16,7 +16,7 @@ export async function POST(
 
     // Fetch the transaction
     const transaction = await prisma.transaction.findUnique({
-      where: { id, ...visibleTransactions(ctx) },
+      where: { ...visibleTransactions(ctx), id },
       include: { category: true },
     });
 
@@ -67,7 +67,7 @@ export async function POST(
 
       // Update the transaction to link it to the recurring expense and mark as fixed
       const updatedTransaction = await tx.transaction.update({
-        where: { id, ...visibleTransactions(ctx) },
+        where: { ...visibleTransactions(ctx), id },
         data: {
           recurringExpenseId: recurringExpense.id,
           isFixed: true,

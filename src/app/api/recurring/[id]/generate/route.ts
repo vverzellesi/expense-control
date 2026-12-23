@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { seesOnlyOwn, visibleRecurring } from "@/lib/space-access";
+import { canSeeTransaction, visibleRecurring } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 
 export async function POST(
@@ -23,7 +23,7 @@ export async function POST(
     }
 
     const recurringExpense = await prisma.recurringExpense.findUnique({
-      where: { id, ...visibleRecurring(ctx) },
+      where: { ...visibleRecurring(ctx), id },
     });
 
     if (!recurringExpense) {
@@ -56,7 +56,7 @@ export async function POST(
     });
 
     if (existingTransaction) {
-      const canSeeExisting = !seesOnlyOwn(ctx) || existingTransaction.createdByUserId === ctx.userId;
+      const canSeeExisting = canSeeTransaction(ctx, existingTransaction);
       return NextResponse.json(
         {
           error: "Já existe uma transação para este mês",

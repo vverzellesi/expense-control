@@ -275,6 +275,8 @@ sequenceDiagram
 
 Os endpoints de leitura e de escrita aplicam essas permissões com os filtros de `src/lib/space-access.ts`. O gasto calculado por `loadSpending` (`src/lib/spending-data.ts`) já sai filtrado.
 
+O lançamento privado (`isPrivate`) só aparece para quem o criou, em qualquer papel. Por isso os totais podem diferir entre membros do mesmo espaço. Consulta nova de lançamentos, parcelamentos ou recorrentes deve usar os filtros desse módulo.
+
 ## 11. Sincronização Pluggy (cron diário, webhook e script)
 
 ```mermaid

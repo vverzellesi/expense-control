@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { editableInstallments, ownTransactionsOnly, seesOnlyOwn, visibleInstallments, visibleTransactions } from "@/lib/space-access";
+import { editableInstallments, isInSpace, visibleInstallments, visibleTransactions, visibleTransactionsOnly } from "@/lib/space-access";
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         transactions: {
-          where: ownTransactionsOnly(ctx),
+          where: visibleTransactionsOnly(ctx),
           include: {
             category: true,
           },
@@ -74,7 +74,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    if (seesOnlyOwn(ctx) && !(await prisma.installment.findFirst({ where: { id, ...editableInstallments(ctx) }, select: { id: true } }))) {
+    if (isInSpace(ctx) && !(await prisma.installment.findFirst({ where: { ...editableInstallments(ctx), id }, select: { id: true } }))) {
       return NextResponse.json({ error: "Parcelamento não encontrado" }, { status: 404 });
     }
 

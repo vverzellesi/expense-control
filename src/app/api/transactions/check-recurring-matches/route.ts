@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { ownTransactionsOnly, visibleRecurring } from "@/lib/space-access";
+import { visibleTransactionsOnly, visibleRecurring } from "@/lib/space-access";
 import { matchRecurring, type RecurringMismatchReason } from "@/lib/recurring-matcher";
 import { parseDateLocal } from "@/lib/utils";
 
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       include: {
         transactions: {
           select: { id: true, date: true },
-          where: { ...ownTransactionsOnly(ctx), deletedAt: null },
+          where: { ...visibleTransactionsOnly(ctx), deletedAt: null },
         },
       },
     });
