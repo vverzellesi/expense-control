@@ -40,6 +40,10 @@ describe("planRule", () => {
     const rules = [rule("1", "MERCADO", "b"), rule("2", "MERCADO AUR", "a")];
     expect(planRule("MERCADO AURORA", "a", rules).create).toBe(false);
   });
+
+  it("no empate de tamanho vale a mais antiga, mesmo que a lista venha em outra ordem", () => {
+    expect(planRule("NORTE AZUL1", "a", [rule("2", "AZUL1", "a"), rule("1", "NORTE", "b")]).create).toBe(true);
+  });
 });
 
 describe("applyCorrection", () => {

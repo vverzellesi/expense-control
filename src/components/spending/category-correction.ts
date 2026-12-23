@@ -30,7 +30,9 @@ export interface RulePlan {
 /** A palavra-chave mais longa vence, então a regra nova vale antes das mais amplas. */
 export function planRule(keyword: string, categoryId: string, rules: SavedRule[]): RulePlan {
   const replaces = rules.filter((rule) => rule.keyword.toUpperCase() === keyword && rule.categoryId !== categoryId);
-  const current = findCategoryRule(keyword, rules.filter((rule) => !replaces.includes(rule)));
+  // /api/rules ordena por texto. O desempate é pela mais antiga, como na sincronização.
+  const others = rules.filter((rule) => !replaces.includes(rule)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const current = findCategoryRule(keyword, others);
   return { keyword, create: current?.categoryId !== categoryId, replaces };
 }
 
