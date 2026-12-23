@@ -56,7 +56,7 @@ function BillAdjustments({ evidence }: { evidence: BillEvidence }) {
   const cards = new Map(evidence.bills.map(({ origin, billMonth: month, billYear: year }) =>
     [origin + monthQuery({ month, year }), { origin, period: { month, year } }]));
   return (
-    <section aria-label="Ajustes de fatura" className="text-sm">
+    <section id="ajustes-fatura" tabIndex={-1} aria-label="Ajustes de fatura" className="scroll-mt-6 text-sm">
       <h3 className="mb-2 font-medium">Ajustes de fatura</h3>
       <Amount label="Desconsiderado para evitar duplicidade" amount={evidence.ignoredTotal} />
       <Amount label="Fatura sem detalhe · incluída no gasto" amount={evidence.undetailedTotal} />

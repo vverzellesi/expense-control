@@ -35,6 +35,14 @@ export function MonthSummary({ overview }: { overview: CalendarOverview }) {
           {sentence.lead && <strong className="font-medium text-foreground">{sentence.lead}</strong>}
           {sentence.rest}
         </p>
+        {overview.cycleUncertain?.current && overview.billEvidence && (
+          <a href="#ajustes-fatura" className={cn(linkStyle, "mt-2 block py-1 text-sm font-medium text-warning")}>
+            Ajuste de fatura · {overview.billEvidence.undetailedTotal > 0
+              ? formatCurrency(overview.billEvidence.undetailedTotal) + " sem detalhe incluídos no gasto"
+              : "pagamento já coberto pelas compras"}
+            <span className="block text-xs font-normal">Ciclo histórico incerto. Conferir cálculo →</span>
+          </a>
+        )}
         {overview.cycleUncertain?.previous && (
           <p className="mt-1 text-xs text-muted-foreground">
             A comparação inclui ajuste de fatura com ciclo incerto em {previous}.
@@ -65,7 +73,7 @@ export function MonthSummary({ overview }: { overview: CalendarOverview }) {
         </Link>
       </div>
 
-      <div className="mt-4 min-w-0 self-center lg:mt-0">
+      <div className="mt-4 w-full min-w-0 self-center lg:mt-0">
         <CumulativeLineChart
           current={{ label: monthName(period), values: series.current }}
           previous={series.previous && { label: previous, values: series.previous }}

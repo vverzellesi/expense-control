@@ -61,6 +61,8 @@ describe("resumo do calendário", () => {
     expect(summary).toHaveTextContent("Comparação até 23");
     expect(summary).toHaveTextContent(/Confirmado.*50,00.*Provisório.*2,00/);
     expect(summary).not.toHaveTextContent("Livre");
+    expect(within(summary).getByRole("link", { name: /Ajuste de fatura/ })).toHaveAttribute("href", "#ajustes-fatura");
+    expect(document.getElementById("ajustes-fatura")).toHaveTextContent("Fatura sem detalhe");
     const provisional = within(summary).getByRole("link", { name: /Provisório/ });
     expect(provisional).toHaveAttribute("href", "#gastos-provisorios");
     const pending = screen.getByRole("region", { name: "Gastos provisórios" });
