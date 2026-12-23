@@ -113,11 +113,14 @@ export async function PUT(
     const newCategoryId = categoryId || null;
     const categoryChanged = newCategoryId !== existingTransaction.categoryId;
 
+    // Transferência pode sair ou entrar, e o formulário envia o valor sem sinal.
+    const isOutgoing = type === "EXPENSE" || (type === "TRANSFER" && (amount < 0 || existingTransaction.amount < 0));
+
     const transaction = await prisma.transaction.update({
       where: { id },
       data: {
         description,
-        amount: type === "EXPENSE" ? -Math.abs(amount) : Math.abs(amount),
+        amount: isOutgoing ? -Math.abs(amount) : Math.abs(amount),
         date: parseDateLocal(date),
         type,
         origin,
