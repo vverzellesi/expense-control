@@ -15,10 +15,10 @@
  */
 import { addMonthsClamped } from "@/lib/date-utils";
 import { summarizePurchase, type InstallmentPurchase, type Parcel } from "@/lib/installment-schedule";
+import { detailedBillCheck } from "@/lib/recurring-bills";
 import { matchRecurring } from "@/lib/recurring-matcher";
 import { findBillReferences, type SpendingLedger, type SpendingTransaction } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
-import { billedCards } from "./card-bill";
 import { classifyRecurring, isConsumptionBill } from "./classification";
 import { dayInMonth, fromCents, monthIndexOf, monthKey, monthLabel, sumAmounts, toCents } from "./months";
 import { findDuplicateSubscriptions, findPriceIncrease, type Charge } from "./price-history";
@@ -168,14 +168,10 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   installments.sort((a, b) => a.endDate.localeCompare(b.endDate) || b.monthlyAmount - a.monthlyAmount);
 
   // Recorrentes e lançamentos avulsos
-  const cardsInUse = cardsWithPurchases(input, currentMonth);
-  const isCardBill = (description: string) => {
-    const cards = billedCards(description, input.cards);
-    return cards.length > 0 && cards.every((card) => cardsInUse.has(card));
-  };
+  const isDetailedBill = detailedBillCheck(ledger.expenses, input.cards, endOfToday);
   const billIds = new Set<string>();
   const recurrings = input.recurrings.filter((recurring) => {
-    if (!isBillPayment(asTransaction(recurring)) && !isCardBill(recurring.description)) return true;
+    if (!isDetailedBill(recurring)) return true;
     billIds.add(recurring.id);
     excluded.push({
       type: "recurring", id: recurring.id, description: recurring.description, monthlyAmount: Math.abs(recurring.defaultAmount),
@@ -208,8 +204,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
       continue;
     }
     if (!isParcel && !transaction.isFixed && !transaction.recurringExpenseId) continue;
-    const paysBill = billIds.has(transaction.recurringExpenseId ?? "") || isBillPayment(transaction) || isCardBill(description);
-    if (!isParcel && paysBill) continue;
+    if (!isParcel && (billIds.has(transaction.recurringExpenseId ?? "") || isDetailedBill(transaction))) continue;
 
     if (!isParcel && !transaction.recurringExpenseId) {
       const match = matchRecurring(transaction, recurrings, (recurring) => hasChargeIn(recurring.id, month));
@@ -219,6 +214,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
         continue;
       }
     }
+    if (!isParcel && isBillPayment(transaction)) continue;
     const kind = isParcel ? "installment" : classifyRecurring(description).kind;
     addToMonth(kind, date, amount, isCharged);
     unlinkedCharges.push({ transactionId: id, description, kind, month: monthKey(month), date: toLocalDateString(date), amount });
@@ -325,28 +321,6 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     income,
     excluded,
   };
-}
-
-/**
- * Cartões com compra gravada do mês passado até hoje. Sem compras gravadas, a fatura é o
- * único registro do gasto e continua contando.
- */
-function cardsWithPurchases({ ledger, cards, endOfToday }: CommitmentsInput, currentMonth: number): Set<string> {
-  return new Set(
-    ledger.expenses
-      .filter(({ transaction, isRefund }) => {
-        const { date, description } = transaction;
-        if (isRefund || date > endOfToday || monthIndexOf(date) < currentMonth - 1) return false;
-        return !isBillPayment(transaction) && billedCards(description, cards).length === 0;
-      })
-      .map(({ transaction }) => transaction.origin)
-  );
-}
-
-/** Recorrente no formato que as regras de gasto avaliam. */
-function asTransaction(recurring: CommitmentRecurring): SpendingTransaction {
-  const { id, description, defaultAmount, origin, categoryId } = recurring;
-  return { id, description, amount: defaultAmount, date: new Date(), type: "EXPENSE", origin, categoryId };
 }
 
 /**

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { signedAmount } from "@/lib/transaction-amount";
 import { transactionFilter } from "@/lib/transaction-filter";
 import { parseDateLocal } from "@/lib/utils";
 import { addMonthsClamped } from "@/lib/date-utils";
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
       installmentAmount,
       tags,
       isPrivate,
+      transferDirection,
     } = body;
 
     // Process tags - accept array or string, store as JSON string
@@ -81,7 +83,7 @@ export async function POST(request: NextRequest) {
         const transaction = await prisma.transaction.create({
           data: {
             description: `${description} (${installmentNumber}/${totalInstallments})`,
-            amount: type === "EXPENSE" ? -Math.abs(installmentAmount || amount) : Math.abs(installmentAmount || amount),
+            amount: signedAmount({ type, amount: installmentAmount || amount, transferDirection }),
             date: transactionDate,
             type,
             origin,
@@ -109,7 +111,7 @@ export async function POST(request: NextRequest) {
       const transaction = await prisma.transaction.create({
         data: {
           description,
-          amount: type === "EXPENSE" ? -Math.abs(amount) : Math.abs(amount),
+          amount: signedAmount({ type, amount, transferDirection }),
           date: parseDateLocal(date),
           type,
           origin,

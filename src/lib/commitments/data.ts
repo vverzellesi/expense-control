@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import type { AuthContext } from "@/lib/auth-utils";
 import { endOfBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, summarizePurchase } from "@/lib/installment-schedule";
+import { loadCardNames } from "@/lib/recurring-bills-data";
 import {
   canViewIncomes,
   visibleInstallments,
@@ -64,7 +65,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
       },
       orderBy: { description: "asc" },
     }),
-    prisma.origin.findMany({ where: { ...ctx.ownerFilter, type: "CREDIT_CARD" }, select: { name: true } }),
+    loadCardNames(ctx),
   ]);
 
   const purchases: CommitmentPurchase[] = [
@@ -90,7 +91,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
     endOfToday,
     purchases,
     recurrings,
-    cards: cards.map(({ name }) => name),
+    cards,
     ledger,
     ledgerEnd,
     canViewIncome: canViewIncomes(ctx),

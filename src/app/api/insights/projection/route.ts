@@ -4,6 +4,7 @@ import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { visibleRecurring } from "@/lib/space-access";
 import { getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { calculateProjection } from "@/lib/projection";
+import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { totalOf } from "@/lib/spending";
 
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     const [startDate, endDate] = getMonthBoundaries(year, month);
     const todayEnd = new Date(year, month - 1, today, 23, 59, 59, 999);
 
-    const [ledger, recurringExpenses] = await Promise.all([
+    const [ledger, pendingRecurring] = await Promise.all([
       loadSpending(ctx, startDate, endDate),
       // Active recurring expenses not yet generated this month
       prisma.recurringExpense.findMany({
@@ -35,6 +36,8 @@ export async function GET(request: NextRequest) {
         include: { category: true },
       }),
     ]);
+
+    const recurringExpenses = await withoutDetailedBills(ctx, pendingRecurring);
 
     // O que já está gravado com data futura no mês é pendente, não gasto até hoje.
     const isPending = ({ transaction }: { transaction: { date: Date } }) => transaction.date > todayEnd;

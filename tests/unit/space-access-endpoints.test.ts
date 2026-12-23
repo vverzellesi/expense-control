@@ -35,7 +35,10 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
-vi.mock("@/lib/categorizer", () => ({ ensureDefaultInvestmentCategories: vi.fn() }));
+vi.mock("@/lib/categorizer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/categorizer")>()),
+  ensureDefaultInvestmentCategories: vi.fn(),
+}));
 
 vi.mock("@/lib/db", () => {
   const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);

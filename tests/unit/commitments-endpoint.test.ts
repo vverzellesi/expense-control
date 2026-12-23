@@ -282,13 +282,6 @@ describe("GET /api/commitments", () => {
     expect(data.excluded).toEqual([expect.objectContaining({ type: "installment", id: "fatura", monthlyAmount: 100, reason: "BILL_ALREADY_COUNTED" })]);
   });
 
-  it("recorrente que paga fatura não é projetada", async () => {
-    addRecurring("fatura", "Pagamento Fatura Cartão Exemplo", 2000);
-    const data = await load();
-    expect(data.months[0].total).toBe(0);
-    expect(data.excluded).toEqual([expect.objectContaining({ type: "recurring", id: "fatura" })]);
-  });
-
   describe("recorrente cadastrada como fatura", () => {
     const addCard = (name: string, type = "CREDIT_CARD") => db.origin.push({ name, type, userId: "user-1", spaceId: null });
 
@@ -303,6 +296,13 @@ describe("GET /api/commitments", () => {
       expect(data.excluded).toEqual([
         expect.objectContaining({ type: "recurring", id: "fatura", monthlyAmount: 900, reason: "BILL_ALREADY_COUNTED" }),
       ]);
+    });
+
+    it.each([[true, 0], [false, 2000]])("“Pagamento Fatura” segue a mesma regra, com compras gravadas: %s", async (hasPurchases, total) => {
+      addCard("Cartão Exemplo");
+      if (hasPurchases) add({ amount: -50 });
+      addRecurring("fatura", "Pagamento Fatura Cartão Exemplo", 2000, { origin: "Conta Exemplo" });
+      expect((await load()).months[0].total).toBe(total);
     });
 
     it("com o pagamento já lançado no mês também não soma", async () => {
