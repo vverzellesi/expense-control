@@ -31,6 +31,7 @@ import {
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { SpaceSwitcher } from "@/components/SpaceSwitcher";
 import { PendingInvites } from "@/components/PendingInvites";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
 import { BugReportModal } from "@/components/BugReportModal";
 
@@ -200,6 +201,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           <Settings className="h-5 w-5" />
           Configurações
         </Link>
+        <ThemeToggle />
       </div>
 
       {/* User section */}
