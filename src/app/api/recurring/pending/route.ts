@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { getMonthBoundaries } from "@/lib/date-utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,8 +11,7 @@ export async function GET(request: NextRequest) {
     const month = parseInt(searchParams.get("month") || String(new Date().getMonth() + 1));
     const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()));
 
-    const startOfMonth = new Date(year, month - 1, 1);
-    const endOfMonth = new Date(year, month, 0);
+    const [startOfMonth, endOfMonth] = getMonthBoundaries(year, month);
 
     // Find recurring expenses with autoGenerate = false that don't have a transaction this month
     const recurringExpenses = await prisma.recurringExpense.findMany({
@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
         category: true,
         transactions: {
           where: {
+            deletedAt: null,
             date: {
               gte: startOfMonth,
               lte: endOfMonth,

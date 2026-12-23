@@ -7,6 +7,10 @@ import {
   getLocalMonth,
   getLocalYear,
   parseDateBoundary,
+  addMonthsClamped,
+  endOfBusinessToday,
+  getBillCycle,
+  getBusinessToday,
 } from "./date-utils";
 
 describe("normalizeTransactionDate", () => {
@@ -194,3 +198,31 @@ describe("parseDateBoundary", () => {
     expect(() => parseDateBoundary("2026-03")).toThrow("Invalid date string");
   });
 });
+
+describe('addMonthsClamped', () => {
+  it('does not overflow the end of the month', () => {
+    const start = new Date(2026, 0, 31, 12)
+    expect(addMonthsClamped(start, 1)).toEqual(new Date(2026, 1, 28, 12))
+    expect(addMonthsClamped(start, 2)).toEqual(new Date(2026, 2, 31, 12))
+    expect(addMonthsClamped(start, -1)).toEqual(new Date(2025, 11, 31, 12))
+  })
+})
+
+describe('getBusinessToday', () => {
+  it('uses the calendar day in São Paulo', () => {
+    const lateNight = new Date('2027-01-01T01:00:00Z')
+    expect(getBusinessToday(lateNight)).toEqual({ year: 2026, month: 12, day: 31 })
+    expect(endOfBusinessToday(lateNight)).toEqual(new Date(2026, 11, 31, 23, 59, 59, 999))
+  })
+})
+
+describe('getBillCycle', () => {
+  it('goes from the day after the previous closing to the closing day', () => {
+    expect(getBillCycle(2026, 1, 13)).toEqual([new Date(2025, 11, 14), new Date(2026, 0, 13, 23, 59, 59, 999)])
+  })
+
+  it('uses the last day when the month is shorter than the closing day', () => {
+    expect(getBillCycle(2026, 2, 31)).toEqual([new Date(2026, 1, 1), new Date(2026, 1, 28, 23, 59, 59, 999)])
+    expect(getBillCycle(2026, 3, 31)).toEqual([new Date(2026, 2, 1), new Date(2026, 2, 31, 23, 59, 59, 999)])
+  })
+})

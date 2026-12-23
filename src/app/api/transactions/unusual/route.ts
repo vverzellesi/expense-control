@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { entriesBetween, perTransaction } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,44 +19,18 @@ export async function GET(request: NextRequest) {
     const threshold = thresholdParam ? parseFloat(thresholdParam) : 2; // Default: 2x average
 
     // Get transactions for target month
-    const startDate = new Date(targetYear, targetMonth - 1, 1);
-    const endDate = new Date(targetYear, targetMonth, 0);
+    const [startDate, endDate] = getMonthBoundaries(targetYear, targetMonth);
 
-    const currentMonthTransactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
-        type: "EXPENSE",
-        deletedAt: null,
-        investmentTransaction: null,
-      },
-      include: {
-        category: true,
-      },
-    });
-
-    // Get transactions from last 6 months for average calculation
+    // Last 6 months for average calculation
     const sixMonthsAgo = new Date(targetYear, targetMonth - 7, 1);
-    const lastMonthEnd = new Date(targetYear, targetMonth - 1, 0);
+    const [, lastMonthEnd] = getMonthBoundaries(targetYear, targetMonth - 1);
 
-    const historicalTransactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        date: {
-          gte: sixMonthsAgo,
-          lte: lastMonthEnd,
-        },
-        type: "EXPENSE",
-        deletedAt: null,
-        investmentTransaction: null,
-      },
-      include: {
-        category: true,
-      },
-    });
+    const { expenses } = await loadSpending(ctx, sixMonthsAgo, endDate);
+    const historicalExpenses = entriesBetween(expenses, sixMonthsAgo, lastMonthEnd);
+    // Só compras: estorno reduz a média da categoria, mas não é gasto incomum.
+    const currentMonthPurchases = perTransaction(entriesBetween(expenses, startDate, endDate)).filter(
+      (entry) => !entry.isRefund
+    );
 
     // Calculate average per category from historical data
     // Track both total amount and which months had transactions
@@ -66,7 +42,7 @@ export async function GET(request: NextRequest) {
       color: string
     }> = {};
 
-    for (const t of historicalTransactions) {
+    for (const { transaction: t, amount } of historicalExpenses) {
       if (t.categoryId) {
         if (!categoryAverages[t.categoryId]) {
           categoryAverages[t.categoryId] = {
@@ -77,7 +53,7 @@ export async function GET(request: NextRequest) {
             color: t.category?.color || "#888888",
           };
         }
-        categoryAverages[t.categoryId].total += Math.abs(t.amount);
+        categoryAverages[t.categoryId].total += amount;
         categoryAverages[t.categoryId].count += 1;
         // Track which month this transaction belongs to
         const txDate = new Date(t.date);
@@ -96,26 +72,24 @@ export async function GET(request: NextRequest) {
     // Only consider categories with history in at least 2 different months
     const MIN_MONTHS_FOR_HISTORY = 2;
 
-    const unusualTransactions = currentMonthTransactions
-      .filter(t => {
+    const unusualTransactions = currentMonthPurchases
+      .filter(({ transaction: t, amount }) => {
         if (!t.categoryId) return false;
         const categoryData = categoryAverages[t.categoryId];
         // Skip if category doesn't have enough historical data
         if (!categoryData || categoryData.months.size < MIN_MONTHS_FOR_HISTORY) return false;
         const avgAmount = categoryAvgAmounts[t.categoryId];
-        if (!avgAmount || avgAmount === 0) return false;
-        const amount = Math.abs(t.amount);
+        if (!avgAmount || avgAmount <= 0) return false;
         return amount > threshold * avgAmount;
       })
-      .map(t => {
+      .map(({ transaction: t, amount }) => {
         const avgAmount = categoryAvgAmounts[t.categoryId!] || 0;
-        const amount = Math.abs(t.amount);
         const exceedsBy = avgAmount > 0 ? ((amount - avgAmount) / avgAmount) * 100 : 0;
 
         return {
           id: t.id,
           description: t.description,
-          amount: amount,
+          amount,
           date: t.date,
           categoryId: t.categoryId,
           categoryName: t.category?.name || null,

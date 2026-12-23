@@ -1,7 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { getMonthBoundaries } from "@/lib/date-utils";
+import { addMonthsClamped, endOfBusinessToday, getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import {
+  billEvidenceOf,
+  categoryOf,
+  countPurchases,
+  entriesBetween,
+  refundsOf,
+  segmentsOf,
+  totalOf,
+  totalsByCategory,
+  type SpendingEntry,
+} from "@/lib/spending";
 
 // Helper to get Monday of a given week
 function getMondayOfWeek(date: Date): Date {
@@ -21,17 +33,7 @@ interface WeekDataInternal {
   categories: Record<string, { name: string; color: string; total: number }>;
 }
 
-function calculateWeeklyBreakdown(
-  transactions: Array<{
-    date: Date;
-    amount: number;
-    type: string;
-    categoryId: string | null;
-    category: { name: string; color: string } | null;
-  }>,
-  monthStart: Date,
-  monthEnd: Date
-) {
+function calculateWeeklyBreakdown(expenses: SpendingEntry[], monthStart: Date, monthEnd: Date) {
   // Get all weeks that overlap with this month
   const weeks: WeekDataInternal[] = [];
   let weekNumber = 1;
@@ -74,28 +76,19 @@ function calculateWeeklyBreakdown(
     weekNumber++;
   }
 
-  // Distribute transactions into weeks
-  for (const t of transactions) {
-    if (t.type !== "EXPENSE") continue;
-
-    const tDate = new Date(t.date);
+  // Distribute expenses into weeks
+  for (const entry of expenses) {
+    const tDate = new Date(entry.transaction.date);
     tDate.setHours(12, 0, 0, 0); // Normalize to midday to avoid timezone issues
 
     for (const week of weeks) {
       if (tDate >= week.startDate && tDate <= week.endDate) {
-        week.total += Math.abs(t.amount);
-        week.count++;
+        week.total += entry.amount;
+        if (!entry.isRefund) week.count++;
 
-        if (t.categoryId && t.category) {
-          if (!week.categories[t.categoryId]) {
-            week.categories[t.categoryId] = {
-              name: t.category.name,
-              color: t.category.color,
-              total: 0,
-            };
-          }
-          week.categories[t.categoryId].total += Math.abs(t.amount);
-        }
+        const { categoryId, categoryName, categoryColor } = categoryOf(entry.transaction);
+        week.categories[categoryId] ??= { name: categoryName, color: categoryColor, total: 0 };
+        week.categories[categoryId].total += entry.amount;
         break;
       }
     }
@@ -155,40 +148,8 @@ function calculateWeeklyBreakdown(
   };
 }
 
-// Helper to calculate expense adjustment for partial bill payments
-// When a bill was partially paid, we need to adjust the expense total
-// to reflect what was actually paid (amountPaid), not the full bill amount (totalBillAmount)
-interface BillPaymentRecord {
-  billMonth: number;
-  billYear: number;
-  origin: string;
-  totalBillAmount: number;
-  amountPaid: number;
-  amountCarried: number;
-}
-
-function calculatePartialPaymentAdjustment(
-  billPayments: BillPaymentRecord[],
-  month: number,
-  year: number
-): number {
-  // Find all bill payments for this specific month/year
-  const monthPayments = billPayments.filter(
-    (bp) => bp.billMonth === month && bp.billYear === year
-  );
-
-  // The adjustment is the difference between what was consumed (totalBillAmount)
-  // and what was actually paid (amountPaid)
-  // A positive adjustment means we need to REDUCE the expenses shown
-  // (because we're showing less than what was consumed)
-  let adjustment = 0;
-  for (const payment of monthPayments) {
-    // adjustment = totalBillAmount - amountPaid
-    // This is the amount that was carried/financed, not paid this month
-    adjustment += payment.amountCarried;
-  }
-
-  return adjustment;
+function percentChange(current: number, previous: number): number | null {
+  return previous !== 0 ? ((current - previous) / Math.abs(previous)) * 100 : null;
 }
 
 export async function GET(request: NextRequest) {
@@ -198,29 +159,26 @@ export async function GET(request: NextRequest) {
     const month = searchParams.get("month");
     const year = searchParams.get("year");
 
-    const currentDate = new Date();
-    const targetMonth = month ? parseInt(month) : currentDate.getMonth() + 1;
-    const targetYear = year ? parseInt(year) : currentDate.getFullYear();
+    const businessToday = getBusinessToday();
+    const targetMonth = month ? parseInt(month) : businessToday.month;
+    const targetYear = year ? parseInt(year) : businessToday.year;
 
     const [startDate, endDate] = getMonthBoundaries(targetYear, targetMonth);
 
     // Check if viewing a past month (for auto-recording savings history)
-    const isCurrentMonth = targetMonth === currentDate.getMonth() + 1 && targetYear === currentDate.getFullYear();
-    const isPastMonth = new Date(targetYear, targetMonth - 1, 1) < new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+    const isCurrentMonth = targetMonth === businessToday.month && targetYear === businessToday.year;
+    const isPastMonth =
+      targetYear < businessToday.year || (targetYear === businessToday.year && targetMonth < businessToday.month);
 
     // Calculate date ranges for consolidated query
     const sixMonthsAgo = new Date(targetYear, targetMonth - 6, 1);
-    const futureDate = new Date(targetYear, targetMonth + 3, 0); // For installments (next 3 months)
-    futureDate.setHours(23, 59, 59, 999);
+    const futureDate = getMonthBoundaries(targetYear, targetMonth + 3)[1]; // For installments (next 3 months)
 
-    // Previous month boundaries
-    const prevMonthStart = new Date(targetYear, targetMonth - 2, 1);
-    const prevMonthEnd = new Date(targetYear, targetMonth - 1, 0);
-    prevMonthEnd.setHours(23, 59, 59, 999);
+    const [prevMonthStart, prevMonthEnd] = getMonthBoundaries(targetYear, targetMonth - 1);
 
     // Weekly boundaries for current month
-    const today = new Date();
-    const currentWeekStart = getMondayOfWeek(today);
+    const endOfToday = endOfBusinessToday();
+    const currentWeekStart = getMondayOfWeek(endOfToday);
     currentWeekStart.setHours(0, 0, 0, 0);
     const prevWeekStart = new Date(currentWeekStart);
     prevWeekStart.setDate(prevWeekStart.getDate() - 7);
@@ -232,8 +190,8 @@ export async function GET(request: NextRequest) {
     // OPTIMIZED: Run all queries in parallel
     // ===========================================
     const [
-      // Query 1: All transactions for 6 months (includes current, previous, and monthly data)
-      allTransactions,
+      // Query 1: Gasto e renda de 6 meses (mês atual, anterior e histórico)
+      ledger,
       // Query 2: Active budgets
       budgets,
       // Query 3: Fixed expenses (distinct by description)
@@ -244,30 +202,9 @@ export async function GET(request: NextRequest) {
       standaloneInstallments,
       // Query 6: Savings goal setting
       savingsGoalSetting,
-      // Query 7: Bill payments for 6 months (for partial payment adjustments)
-      billPayments,
     ] = await Promise.all([
-      // Query 1: transactions de 6 meses — select enxuto pros cálculos internos.
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          date: {
-            gte: sixMonthsAgo,
-            lte: endDate,
-          },
-          deletedAt: null,
-        },
-        select: {
-          date: true,
-          amount: true,
-          type: true,
-          isFixed: true,
-          isInstallment: true,
-          categoryId: true,
-          investmentTransaction: { select: { id: true } },
-          category: { select: { name: true, color: true } },
-        },
-      }),
+      // Query 1: as regras de gasto ficam em src/lib/spending.ts.
+      loadSpending(ctx, sixMonthsAgo, endDate),
 
       // Query 2: budgets ativos com só nome/cor da categoria.
       prisma.budget.findMany({
@@ -347,190 +284,90 @@ export async function GET(request: NextRequest) {
       prisma.settings.findUnique({
         where: { key_userId: { key: "savingsGoal", userId: ctx.userId } },
       }),
-
-      // Query 7: Bill payments for 6 months (for partial payment adjustments)
-      prisma.billPayment.findMany({
-        where: {
-          userId: ctx.userId,
-          billYear: {
-            gte: sixMonthsAgo.getFullYear(),
-            lte: targetYear,
-          },
-        },
-      }),
     ]);
 
     // ===========================================
     // DERIVE DATA FROM CONSOLIDATED QUERIES
     // ===========================================
 
-    // Filter transactions for current month
-    const transactions = allTransactions.filter((t) => {
-      const tDate = new Date(t.date);
-      return tDate >= startDate && tDate <= endDate;
-    });
+    const expenses = entriesBetween(ledger.expenses, startDate, endDate);
+    const incomes = entriesBetween(ledger.incomes, startDate, endDate);
+    const prevExpenses = entriesBetween(ledger.expenses, prevMonthStart, prevMonthEnd);
+    const prevIncomes = entriesBetween(ledger.incomes, prevMonthStart, prevMonthEnd);
 
-    // Filter transactions for previous month
-    const prevTransactions = allTransactions.filter((t) => {
-      const tDate = new Date(t.date);
-      return tDate >= prevMonthStart && tDate <= prevMonthEnd;
-    });
+    const income = totalOf(incomes);
+    const expense = totalOf(expenses);
+    const prevIncome = totalOf(prevIncomes);
+    const prevExpense = totalOf(prevExpenses);
 
-    // Calculate previous month totals and category breakdown
-    let prevIncome = 0;
-    let prevExpenseRaw = 0;
-    const prevCategoryTotals: Record<string, { total: number; name: string; color: string }> = {};
-
-    for (const t of prevTransactions) {
-      // Skip investment-linked transactions (deposits/withdrawals)
-      if (t.investmentTransaction) continue;
-
-      if (t.type === "INCOME") {
-        prevIncome += Math.abs(t.amount);
-      } else if (t.type === "EXPENSE") {
-        prevExpenseRaw += Math.abs(t.amount);
-        // Track category totals for previous month
-        if (t.category && t.categoryId) {
-          if (!prevCategoryTotals[t.categoryId]) {
-            prevCategoryTotals[t.categoryId] = {
-              total: 0,
-              name: t.category.name,
-              color: t.category.color,
-            };
-          }
-          prevCategoryTotals[t.categoryId].total += Math.abs(t.amount);
-        }
-      }
-      // TRANSFER is ignored in totals
-    }
-
-    // Apply partial payment adjustment for previous month
-    // This reduces expenses by the amount that was carried/financed instead of paid
-    const prevMonthNumber = prevMonthStart.getMonth() + 1;
-    const prevMonthYear = prevMonthStart.getFullYear();
-    const prevPartialPaymentAdjustment = calculatePartialPaymentAdjustment(
-      billPayments,
-      prevMonthNumber,
-      prevMonthYear
-    );
-    const prevExpense = Math.max(0, prevExpenseRaw - prevPartialPaymentAdjustment);
-
-    // Calculate current month summary
-    let income = 0;
-    let expenseRaw = 0;
-    let fixedExpensesTotal = 0;
-    let installmentsTotal = 0;
-    const categoryTotals: Record<string, { total: number; name: string; color: string }> = {};
-
-    for (const t of transactions) {
-      // Skip investment-linked transactions (deposits/withdrawals)
-      if (t.investmentTransaction) continue;
-
-      if (t.type === "INCOME") {
-        income += Math.abs(t.amount);
-      } else if (t.type === "EXPENSE") {
-        const absAmount = Math.abs(t.amount);
-        expenseRaw += absAmount;
-        if (t.isFixed) fixedExpensesTotal += absAmount;
-        if (t.isInstallment) installmentsTotal += absAmount;
-      }
-      // TRANSFER is ignored in totals
-
-      if (t.category && t.type === "EXPENSE") {
-        if (!categoryTotals[t.categoryId!]) {
-          categoryTotals[t.categoryId!] = {
-            total: 0,
-            name: t.category.name,
-            color: t.category.color,
-          };
-        }
-        categoryTotals[t.categoryId!].total += Math.abs(t.amount);
-      }
-    }
-
-    // Apply partial payment adjustment for current month
-    // When a bill was partially paid, we show only what was paid (amountPaid),
-    // not what was consumed (totalBillAmount). The carried amount appears
-    // in subsequent months via generated carryover/financing transactions.
-    const partialPaymentAdjustment = calculatePartialPaymentAdjustment(
-      billPayments,
-      targetMonth,
-      targetYear
-    );
-    const expense = Math.max(0, expenseRaw - partialPaymentAdjustment);
+    // Somas independentes, mantidas para a barra atual do dashboard: uma parcela fixa
+    // conta nas duas. A divisão sem sobreposição é expenseBreakdown.
+    const fixedExpensesTotal = totalOf(expenses.filter(({ transaction }) => transaction.isFixed));
+    const installmentsTotal = totalOf(expenses.filter(({ transaction }) => transaction.isInstallment));
 
     // Calculate comparison percentages
-    const incomeChange = prevIncome > 0 ? ((income - prevIncome) / prevIncome) * 100 : 0;
-    const expenseChange = prevExpense > 0 ? ((expense - prevExpense) / prevExpense) * 100 : 0;
     const prevBalance = prevIncome - prevExpense;
     const balance = income - expense;
-    const balanceChange = prevBalance !== 0 ? ((balance - prevBalance) / Math.abs(prevBalance)) * 100 : 0;
+    const incomeChange = percentChange(income, prevIncome) ?? 0;
+    const expenseChange = percentChange(expense, prevExpense) ?? 0;
+    const balanceChange = percentChange(balance, prevBalance) ?? 0;
+
+    // Mês corrente ainda aberto: compara com o mês anterior só até o mesmo dia.
+    let monthToDate = null;
+    if (isCurrentMonth) {
+      const previousDay = Math.min(businessToday.day, prevMonthEnd.getDate());
+      const previousCutoff = new Date(prevMonthStart.getFullYear(), prevMonthStart.getMonth(), previousDay, 23, 59, 59, 999);
+      const compare = (current: number, previous: number) => ({
+        current,
+        previous,
+        change: percentChange(current, previous),
+      });
+      monthToDate = {
+        day: businessToday.day,
+        previousDay,
+        income: compare(
+          totalOf(entriesBetween(incomes, startDate, endOfToday)),
+          totalOf(entriesBetween(prevIncomes, prevMonthStart, previousCutoff))
+        ),
+        expense: compare(
+          totalOf(entriesBetween(expenses, startDate, endOfToday)),
+          totalOf(entriesBetween(prevExpenses, prevMonthStart, previousCutoff))
+        ),
+      };
+    }
+
+    const categoryTotals = totalsByCategory(expenses);
+    const spentByCategory = new Map(categoryTotals.map((category) => [category.categoryId, category.total]));
+    const prevSpentByCategory = new Map(
+      totalsByCategory(prevExpenses).map((category) => [category.categoryId, category.total])
+    );
 
     // Get category breakdown with previous month comparison
-    const categoryBreakdown = Object.entries(categoryTotals)
-      .map(([categoryId, data]) => {
-        const prevTotal = prevCategoryTotals[categoryId]?.total || null;
-        const changePercentage = prevTotal && prevTotal > 0
-          ? ((data.total - prevTotal) / prevTotal) * 100
-          : null;
-
-        return {
-          categoryId,
-          categoryName: data.name,
-          categoryColor: data.color,
-          total: data.total,
-          percentage: expense > 0 ? (data.total / expense) * 100 : 0,
-          previousTotal: prevTotal,
-          changePercentage,
-        };
-      })
-      .sort((a, b) => b.total - a.total);
+    const categoryBreakdown = categoryTotals.map((category) => {
+      const prevTotal = prevSpentByCategory.get(category.categoryId) || null;
+      return {
+        ...category,
+        percentage: expense > 0 ? (category.total / expense) * 100 : 0,
+        previousTotal: prevTotal,
+        changePercentage: prevTotal ? percentChange(category.total, prevTotal) : null,
+      };
+    });
 
     // ===========================================
     // DERIVE MONTHLY DATA FROM 6-MONTH QUERY
     // ===========================================
     const monthlyData = [];
     for (let i = 5; i >= 0; i--) {
-      const monthStart = new Date(targetYear, targetMonth - 1 - i, 1);
-      const monthEnd = new Date(targetYear, targetMonth - i, 0);
-      monthEnd.setHours(23, 59, 59, 999);
-
-      // Filter from already-fetched transactions
-      const monthTransactions = allTransactions.filter((t) => {
-        const tDate = new Date(t.date);
-        return tDate >= monthStart && tDate <= monthEnd;
-      });
-
-      let monthIncome = 0;
-      let monthExpenseRaw = 0;
-
-      for (const t of monthTransactions) {
-        // Skip investment-linked transactions (deposits/withdrawals)
-        if (t.investmentTransaction) continue;
-
-        if (t.type === "INCOME") {
-          monthIncome += Math.abs(t.amount);
-        } else if (t.type === "EXPENSE") {
-          monthExpenseRaw += Math.abs(t.amount);
-        }
-        // TRANSFER is ignored in totals
-      }
-
-      // Apply partial payment adjustment for this month
-      const monthNumber = monthStart.getMonth() + 1;
-      const monthYear = monthStart.getFullYear();
-      const monthPartialPaymentAdjustment = calculatePartialPaymentAdjustment(
-        billPayments,
-        monthNumber,
-        monthYear
-      );
-      const monthExpense = Math.max(0, monthExpenseRaw - monthPartialPaymentAdjustment);
+      const [monthStart, monthEnd] = getMonthBoundaries(targetYear, targetMonth - i);
+      const { hasAdjustment, hasUndetailedBills } = billEvidenceOf(ledger.billEvents, monthStart, monthEnd);
 
       monthlyData.push({
         month: monthStart.toLocaleDateString("pt-BR", { month: "short" }),
         year: monthStart.getFullYear(),
-        income: monthIncome,
-        expense: monthExpense,
+        income: totalOf(entriesBetween(ledger.incomes, monthStart, monthEnd)),
+        expense: totalOf(entriesBetween(ledger.expenses, monthStart, monthEnd)),
+        hasAdjustment,
+        hasUndetailedBills,
       });
     }
 
@@ -544,21 +381,11 @@ export async function GET(request: NextRequest) {
       currentWeekEnd.setDate(currentWeekEnd.getDate() + 6);
       currentWeekEnd.setHours(23, 59, 59, 999);
 
-      // Current week transactions (filter from already-fetched data)
-      const currentWeekTransactions = transactions.filter((t) => {
-        const tDate = new Date(t.date);
-        return tDate >= currentWeekStart && tDate <= currentWeekEnd && t.type === "EXPENSE" && !t.investmentTransaction;
-      });
-
-      const currentWeekTotal = currentWeekTransactions.reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-      // Previous week transactions (filter from 6-month data if available)
-      const prevWeekTransactions = allTransactions.filter((t) => {
-        const tDate = new Date(t.date);
-        return tDate >= prevWeekStart && tDate <= prevWeekEnd && t.type === "EXPENSE" && !t.investmentTransaction;
-      });
-
-      const prevWeekTotal = prevWeekTransactions.reduce((sum, t) => sum + Math.abs(t.amount), 0);
+      // A semana pode começar no mês anterior, por isso filtra o histórico inteiro.
+      const currentWeekExpenses = entriesBetween(ledger.expenses, currentWeekStart, currentWeekEnd);
+      const currentWeekTotal = totalOf(currentWeekExpenses);
+      const prevWeekExpenses = entriesBetween(ledger.expenses, prevWeekStart, prevWeekEnd);
+      const prevWeekTotal = totalOf(prevWeekExpenses);
 
       const weekChangePercentage = prevWeekTotal > 0
         ? ((currentWeekTotal - prevWeekTotal) / prevWeekTotal) * 100
@@ -567,21 +394,20 @@ export async function GET(request: NextRequest) {
       weeklySummary = {
         currentWeek: {
           total: currentWeekTotal,
-          count: currentWeekTransactions.length,
+          count: countPurchases(currentWeekExpenses),
           startDate: currentWeekStart.toISOString(),
           endDate: currentWeekEnd.toISOString(),
         },
         previousWeek: {
           total: prevWeekTotal,
-          count: prevWeekTransactions.length,
+          count: countPurchases(prevWeekExpenses),
         },
         changePercentage: weekChangePercentage,
       };
     }
 
     // Weekly Breakdown: gastos por semana do mês
-    const nonInvestmentTransactions = transactions.filter((t) => !t.investmentTransaction);
-    const weeklyBreakdown = calculateWeeklyBreakdown(nonInvestmentTransactions, startDate, endDate);
+    const weeklyBreakdown = calculateWeeklyBreakdown(expenses, startDate, endDate);
 
     // ===========================================
     // SAVINGS GOAL
@@ -630,7 +456,7 @@ export async function GET(request: NextRequest) {
     // ===========================================
     const allBudgets = budgets
       .map((budget) => {
-        const spent = categoryTotals[budget.categoryId]?.total || 0;
+        const spent = spentByCategory.get(budget.categoryId) ?? 0;
         const percentage = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
         return {
           categoryId: budget.categoryId,
@@ -657,8 +483,7 @@ export async function GET(request: NextRequest) {
       const transactionDate = new Date(t.date);
 
       for (let i = 1; i <= remainingInstallments; i++) {
-        const futureInstallmentDate = new Date(transactionDate);
-        futureInstallmentDate.setMonth(transactionDate.getMonth() + i);
+        const futureInstallmentDate = addMonthsClamped(transactionDate, i);
 
         // Only include if within the date range (after current month, before futureDate)
         if (futureInstallmentDate > endDate && futureInstallmentDate <= futureDate) {
@@ -694,7 +519,11 @@ export async function GET(request: NextRequest) {
           expense: prevExpense,
           balance: prevBalance,
         },
+        monthToDate,
       },
+      expenseBreakdown: { ...segmentsOf(expenses), previousMonth: segmentsOf(prevExpenses) },
+      refunds: refundsOf(expenses),
+      billEvidence: billEvidenceOf(ledger.billEvents, startDate, endDate),
       savingsGoal: savingsGoal
         ? {
             goal: savingsGoal,

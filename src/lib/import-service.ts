@@ -4,7 +4,9 @@ import {
   findMatchingBillPayment,
   calculateInterest,
 } from "@/lib/carryover-detector";
+import { addMonthsClamped } from "@/lib/date-utils";
 import { findDuplicate } from "@/lib/dedup";
+import { matchRecurring } from "@/lib/recurring-matcher";
 import { parseDateLocal } from "@/lib/utils";
 
 /**
@@ -38,28 +40,6 @@ export function replaceInstallmentNumber(
 
   // Fallback: append installment info
   return `${description} (${newCurrent}/${total})`;
-}
-
-// Normalize text for matching (lowercase, remove accents)
-function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
-}
-
-// Check if transaction description matches recurring expense keywords
-export function matchesRecurring(
-  transactionDesc: string,
-  recurringDesc: string
-): boolean {
-  const normalizedTransaction = normalizeText(transactionDesc);
-  const normalizedRecurring = normalizeText(recurringDesc);
-
-  const keywords = normalizedRecurring.split(/\s+/).filter((k) => k.length > 2);
-
-  return keywords.some((keyword) => normalizedTransaction.includes(keyword));
 }
 
 export interface ImportTransaction {
@@ -203,37 +183,19 @@ export async function importTransactions(
 
     // Only do server-side matching if no valid match from frontend
     if (!matchedRecurringId) {
-      const matches = recurringToMatch.filter((recurring) => {
-        if (recurring.origin !== transactionOrigin) {
-          return false;
-        }
+      const { recurring } = matchRecurring(
+        { description: t.description, origin: transactionOrigin, categoryId: t.categoryId },
+        recurringToMatch.filter((candidate) => candidate.origin === transactionOrigin),
+        (candidate) =>
+          candidate.transactions.some((existingTx) => {
+            const existingDate = new Date(existingTx.date);
+            return existingDate.getMonth() === transactionMonth && existingDate.getFullYear() === transactionYear;
+          })
+      );
 
-        if (recurring.categoryId && t.categoryId && recurring.categoryId !== t.categoryId) {
-          return false;
-        }
-
-        if (!matchesRecurring(t.description, recurring.description)) {
-          return false;
-        }
-
-        const hasThisMonth = recurring.transactions.some((existingTx) => {
-          const existingDate = new Date(existingTx.date);
-          return (
-            existingDate.getMonth() === transactionMonth &&
-            existingDate.getFullYear() === transactionYear
-          );
-        });
-
-        if (hasThisMonth) {
-          return false;
-        }
-
-        return true;
-      });
-
-      if (matches.length === 1) {
-        matchedRecurringId = matches[0].id;
-        matches[0].transactions.push({ id: "temp", date: transactionDate });
+      if (recurring) {
+        matchedRecurringId = recurring.id;
+        recurring.transactions.push({ id: "temp", date: transactionDate });
         linkedCount++;
       }
     } else {
@@ -320,8 +282,7 @@ export async function importTransactions(
         const remainingCount = t.totalInstallments - t.currentInstallment;
         for (let i = 1; i <= remainingCount; i++) {
           const futureNumber = t.currentInstallment + i;
-          const futureDate = new Date(transactionDate);
-          futureDate.setMonth(futureDate.getMonth() + i);
+          const futureDate = addMonthsClamped(transactionDate, i);
 
           const futureDesc = replaceInstallmentNumber(
             t.description,

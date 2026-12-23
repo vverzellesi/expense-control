@@ -1,5 +1,8 @@
 import prisma from "./db";
 import type { AuthContext } from "./auth-utils";
+import { getMonthBoundaries } from "./date-utils";
+import { countPurchases, entriesBetween, totalOf } from "./spending";
+import { loadSpending } from "./spending-data";
 
 export type CardStatus = "healthy" | "warning" | "critical";
 
@@ -79,74 +82,15 @@ export async function calculateCardsSummary(
 
   const cardNames = creditCards.map((c) => c.name);
 
-  // Date ranges for current month
-  const startDate = new Date(targetYear, targetMonth - 1, 1);
-  const endDate = new Date(targetYear, targetMonth, 0);
-  endDate.setHours(23, 59, 59, 999);
+  const [startDate, endDate] = getMonthBoundaries(targetYear, targetMonth);
+  const [nextMonthStart, nextMonthEnd] = getMonthBoundaries(targetYear, targetMonth + 1);
 
-  // Next month range for projection
-  const nextMonthStart = new Date(targetYear, targetMonth, 1);
-  const nextMonthEnd = new Date(targetYear, targetMonth + 1, 0);
-  nextMonthEnd.setHours(23, 59, 59, 999);
-
-  // Fetch bill payment records to exclude synthetic transactions
-  const billPayments = await prisma.billPayment.findMany({
-    where: {
-      ...ctx.ownerFilter,
-      origin: { in: cardNames },
-    },
-    select: {
-      entryTransactionId: true,
-      carryoverTransactionId: true,
-      installmentId: true,
-    },
-  });
-
-  const excludeTransactionIds = billPayments
-    .flatMap((bp) => [bp.entryTransactionId, bp.carryoverTransactionId])
-    .filter((id): id is string => id !== null);
-
-  const excludeInstallmentIds = billPayments
-    .map((bp) => bp.installmentId)
-    .filter((id): id is string => id !== null);
-
-  // Fetch all transactions for credit cards in current month
-  // Exclude bill payment synthetic transactions (entries, carryovers, financing installments)
-  const transactions = await prisma.transaction.findMany({
-    where: {
-      ...ctx.ownerFilter,
-      origin: { in: cardNames },
-      date: { gte: startDate, lte: endDate },
-      type: "EXPENSE",
-      deletedAt: null,
-      id: excludeTransactionIds.length > 0 ? { notIn: excludeTransactionIds } : undefined,
-      installmentId: excludeInstallmentIds.length > 0 ? { notIn: excludeInstallmentIds } : undefined,
-    },
-    select: {
-      origin: true,
-      amount: true,
-      isInstallment: true,
-      isFixed: true,
-    },
-  });
-
-  // Fetch future installment transactions for next month
-  // Exclude financing installments from bill payments
-  const futureInstallments = await prisma.transaction.findMany({
-    where: {
-      ...ctx.ownerFilter,
-      origin: { in: cardNames },
-      isInstallment: true,
-      type: "EXPENSE",
-      date: { gte: nextMonthStart, lte: nextMonthEnd },
-      deletedAt: null,
-      installmentId: excludeInstallmentIds.length > 0 ? { notIn: excludeInstallmentIds } : undefined,
-    },
-    select: {
-      origin: true,
-      amount: true,
-    },
-  });
+  // Pagamento de fatura e saldo rolado seguem a regra de src/lib/spending.ts.
+  const { expenses } = await loadSpending(ctx, startDate, nextMonthEnd, { origins: cardNames });
+  const currentExpenses = entriesBetween(expenses, startDate, endDate);
+  const nextInstallments = entriesBetween(expenses, nextMonthStart, nextMonthEnd).filter(
+    ({ transaction, isRefund }) => transaction.isInstallment && !isRefund
+  );
 
   // Fetch active recurring expenses for credit cards
   const recurringExpenses = await prisma.recurringExpense.findMany({
@@ -165,23 +109,21 @@ export async function calculateCardsSummary(
   // Build per-card summaries
   const cards: CardSummary[] = creditCards.map((card) => {
     // Current month breakdown
-    const cardTransactions = transactions.filter((t) => t.origin === card.name);
-    const total = cardTransactions.reduce((sum, t) => sum + Math.abs(t.amount), 0);
-    const installmentTotal = cardTransactions
-      .filter((t) => t.isInstallment)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-    const fixedTotal = cardTransactions
-      .filter((t) => t.isFixed && !t.isInstallment)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    const cardExpenses = currentExpenses.filter(({ transaction }) => transaction.origin === card.name);
+    const total = totalOf(cardExpenses);
+    const installmentTotal = totalOf(cardExpenses.filter(({ transaction }) => transaction.isInstallment));
+    const fixedTotal = totalOf(
+      cardExpenses.filter(({ transaction }) => transaction.isFixed && !transaction.isInstallment)
+    );
     const newExpenseTotal = total - installmentTotal - fixedTotal;
 
     const limitUsedPercent = calculateLimitUsedPercent(total, card.creditLimit);
     const status = calculateStatus(limitUsedPercent);
 
     // Projection for next month
-    const projInstallments = futureInstallments
-      .filter((t) => t.origin === card.name)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    const projInstallments = totalOf(
+      nextInstallments.filter(({ transaction }) => transaction.origin === card.name)
+    );
     const projFixed = recurringExpenses
       .filter((r) => r.origin === card.name)
       .reduce((sum, r) => sum + Math.abs(r.defaultAmount), 0);
@@ -197,7 +139,7 @@ export async function calculateCardsSummary(
         installmentTotal,
         fixedTotal,
         newExpenseTotal,
-        transactionCount: cardTransactions.length,
+        transactionCount: countPurchases(cardExpenses),
         limitUsedPercent,
         status,
       },

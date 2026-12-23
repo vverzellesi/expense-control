@@ -19,6 +19,9 @@ vi.mock('@/lib/db', () => ({
     },
     billPayment: {
       findMany: vi.fn()
+    },
+    origin: {
+      findMany: vi.fn().mockResolvedValue([])
     }
   }
 }))
@@ -348,7 +351,7 @@ describe('GET /api/summary', () => {
     expect(data.summary.expense).toBe(100)
   })
 
-  it('should adjust expenses for partial bill payments', async () => {
+  it('should keep the purchases total when the bill was partially paid', async () => {
     // January 2024 transactions with R$ 12,000 in expenses (simulating credit card bill)
     const transactions = [
       {
@@ -399,11 +402,9 @@ describe('GET /api/summary', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    // Without adjustment: expenses would be 12,000
-    // With adjustment: expenses should be 10,000 (only what was paid)
-    expect(data.summary.expense).toBe(10000)
-    // Balance should reflect the adjusted expense
-    expect(data.summary.balance).toBe(-10000) // 0 income - 10,000 expense
+    // O gasto conta na data da compra: rolar R$ 2.000 da fatura não reduz o que foi comprado
+    expect(data.summary.expense).toBe(12000)
+    expect(data.summary.balance).toBe(-12000)
   })
 
   it('should handle multiple partial bill payments in same month', async () => {
@@ -463,10 +464,7 @@ describe('GET /api/summary', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    // Raw expenses: 8,000 + 6,000 = 14,000
-    // Carried: 2,000 + 1,000 = 3,000
-    // Adjusted expenses: 14,000 - 3,000 = 11,000
-    expect(data.summary.expense).toBe(11000)
+    expect(data.summary.expense).toBe(14000)
   })
 
   it('should not adjust expenses when no partial payments exist', async () => {
@@ -531,6 +529,7 @@ describe('GET /api/summary', () => {
           amountCarried: 8000, // To be financed
           paymentType: 'FINANCED',
           installmentId: 'installment-1',
+          entryTransactionId: 'txn-entry',
           userId: testUser.id
         }
       ]
@@ -542,34 +541,10 @@ describe('GET /api/summary', () => {
       const response = await GET(request)
       const data = await response.json()
 
-      // Raw expenses: 2,000 (entry) + 500 (regular) = 2,500
-      // Carried amount: 8,000 (will appear as installments in future months)
-      // Adjusted expenses: 2,500 - 8,000 = would be negative, clamped to 0
-      // BUT the transactions only show entry + regular, so adjustment should result in:
-      // 2,500 - 8,000 = -5,500 -> clamped to 0 (incorrect scenario)
-      //
-      // Actually, the adjustment is based on amountCarried from bill payments
-      // So: 2,500 (raw) - 8,000 (carried) = max(0, -5500) = 0
-      // But this seems wrong - let's verify the actual behavior
-      // The route uses max(0, expenseRaw - adjustment) where adjustment = amountCarried
-      // Since transactions only contain what was paid (entry), adjustment shouldn't be needed
-
-      // Re-analyzing: The summary route adjusts based on PARTIAL payments where
-      // transactions include the full bill consumption, not just what was paid
-      // For FINANCED, the transactions created are:
-      // - Entry transaction (in bill month) - already correct amount
-      // - Installment transactions (in future months) - already correct amounts
-      // So adjustment via amountCarried is NOT needed for FINANCED
-
-      // The current test data setup simulates FINANCED correctly:
-      // - Entry is 2,000 (transaction already reflects what was paid)
-      // - amountCarried of 8,000 should NOT reduce expenses because
-      //   the bill payment creates new transactions for each installment
-
-      // However, the current implementation uses amountCarried for both PARTIAL and FINANCED
-      // Let's test what the actual behavior is:
+      // As compras da fatura não estão no banco: a entrada é a evidência do gasto
       expect(response.status).toBe(200)
-      expect(data.summary.expense).toBe(0) // Due to clamping at max(0, raw - carried)
+      expect(data.summary.expense).toBe(2500)
+      expect(data.billEvidence.hasUndetailedBills).toBe(true)
     })
 
     it('should show installment amount in future months for FINANCED payment', async () => {
@@ -692,6 +667,7 @@ describe('GET /api/summary', () => {
           amountPaid: 10000,
           amountCarried: 2000,
           paymentType: 'PARTIAL',
+          carryoverTransactionId: 'txn-carryover',
           userId: testUser.id
         }
       ]
@@ -753,6 +729,7 @@ describe('GET /api/summary', () => {
           amountPaid: 7000,
           amountCarried: 3000,
           paymentType: 'PARTIAL',
+          carryoverTransactionId: 'txn-carryover',
           userId: testUser.id
         }
       ]
@@ -776,7 +753,7 @@ describe('GET /api/summary', () => {
   })
 
   describe('Previous month comparison with partial payments', () => {
-    it('should apply partial payment adjustment to previous month comparison', async () => {
+    it('should keep the purchases total in the previous month comparison', async () => {
       // December 2023 (previous month): Bill R$ 10,000, paid R$ 8,000, carried R$ 2,000
       // January 2024 (current month): Regular expenses R$ 3,000
       const decemberTransactions = [
@@ -838,22 +815,19 @@ describe('GET /api/summary', () => {
       // January (current):
       // - Raw expense: R$ 3,000
       // - No bill payment for January, so no adjustment
-      // - Adjusted expense: R$ 3,000
 
       // December (previous):
       // - Raw expense: R$ 10,000
-      // - Bill payment carried R$ 2,000
-      // - Adjusted expense: R$ 10,000 - R$ 2,000 = R$ 8,000
+      // - Rolling R$ 2,000 to the next bill does not change what was purchased
 
       expect(response.status).toBe(200)
       expect(data.summary.expense).toBe(3000)
-      expect(data.comparison.previousMonth.expense).toBe(8000)
+      expect(data.comparison.previousMonth.expense).toBe(10000)
     })
 
-    it('should calculate expense change correctly with adjusted previous month', async () => {
-      // Previous month (December): Raw R$ 10,000, carried R$ 2,000 -> Adjusted R$ 8,000
-      // Current month (January): R$ 4,000 (no adjustment)
-      // Change: (4000 - 8000) / 8000 = -50%
+    it('should calculate expense change against the previous month purchases', async () => {
+      // Previous month (December): R$ 10,000 in purchases, R$ 2,000 rolled to the next bill
+      // Current month (January): R$ 4,000
       const decemberTransactions = [
         {
           id: 'dec-expense',
@@ -905,16 +879,16 @@ describe('GET /api/summary', () => {
       const data = await response.json()
 
       // Current expense: 4,000
-      // Previous expense (adjusted): 8,000
-      // Change: (4000 - 8000) / 8000 * 100 = -50%
+      // Previous expense: 10,000
+      // Change: (4000 - 10000) / 10000 * 100 = -60%
       expect(data.summary.expense).toBe(4000)
-      expect(data.comparison.previousMonth.expense).toBe(8000)
-      expect(data.comparison.expenseChange).toBe(-50)
+      expect(data.comparison.previousMonth.expense).toBe(10000)
+      expect(data.comparison.expenseChange).toBe(-60)
     })
   })
 
   describe('Monthly data with partial payments', () => {
-    it('should apply partial payment adjustments to monthly data', async () => {
+    it('should keep the purchases total in monthly data', async () => {
       // Create transactions for multiple months
       const transactions = [
         // November 2023
@@ -987,20 +961,20 @@ describe('GET /api/summary', () => {
       expect(response.status).toBe(200)
       expect(data.monthlyData).toBeDefined()
 
-      // Find November data (adjusted: 5000 - 1000 = 4000)
+      // Find November data (partially paid bill)
       const novData = data.monthlyData.find((m: { month: string; year: number }) =>
         m.month === 'nov.' && m.year === 2023
       )
       if (novData) {
-        expect(novData.expense).toBe(4000)
+        expect(novData.expense).toBe(5000)
       }
 
-      // Find December data (adjusted: 8000 - 2000 = 6000)
+      // Find December data (partially paid bill)
       const decData = data.monthlyData.find((m: { month: string; year: number }) =>
         m.month === 'dez.' && m.year === 2023
       )
       if (decData) {
-        expect(decData.expense).toBe(6000)
+        expect(decData.expense).toBe(8000)
       }
 
       // Find January data (no adjustment)
@@ -1250,8 +1224,7 @@ describe('GET /api/summary', () => {
       expect(data.summary.expense).toBe(5000)
     })
 
-    it('should handle partial payment adjustment that exceeds raw expenses', async () => {
-      // Edge case: adjustment larger than expenses (should clamp to 0)
+    it('should not erase expenses when the carried amount exceeds them', async () => {
       const transactions = [
         {
           id: 'txn-expense',
@@ -1287,9 +1260,7 @@ describe('GET /api/summary', () => {
       const response = await GET(request)
       const data = await response.json()
 
-      // Raw: 1000, Adjustment: 5000
-      // Result: max(0, 1000 - 5000) = 0
-      expect(data.summary.expense).toBe(0)
+      expect(data.summary.expense).toBe(1000)
     })
 
     it('should handle bill payments spanning year boundary', async () => {

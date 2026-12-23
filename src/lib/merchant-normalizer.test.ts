@@ -35,6 +35,34 @@ describe("normalizeMerchant", () => {
   });
 });
 
+describe("installments and refunds", () => {
+  it.each([
+    "LOJA EXEMPLO 3/12",
+    "LOJA EXEMPLO (3/12)",
+    "LOJA EXEMPLO - Parcela 3/12",
+    "LOJA EXEMPLO PARC 03 DE 12",
+  ])("ignores the installment marker: %s", (description) => {
+    expect(normalizeMerchant(description)).toBe("Loja Exemplo");
+  });
+
+  it("keeps numbers that are part of the name", () => {
+    expect(normalizeMerchant("POSTO 24/7 CENTRO")).toBe("Posto 24/7 Centro");
+  });
+
+  it("groups the installments of a purchase", () => {
+    const groups = groupByMerchant([1, 2, 3].map((n) => ({ id: String(n), description: "Loja Exemplo " + n + "/12", amount: -100, date: new Date() })));
+    expect(groups).toEqual([expect.objectContaining({ merchant: "Loja Exemplo", total: 300, count: 3 })]);
+  });
+
+  it("subtracts the refund from the merchant of the purchase", () => {
+    const groups = groupByMerchant([
+      { id: "1", description: "Loja Exemplo", amount: -100, date: new Date() },
+      { id: "2", description: "ESTORNO DE COMPRA Loja Exemplo", amount: 40, date: new Date(), isRefund: true },
+    ]);
+    expect(groups).toEqual([expect.objectContaining({ merchant: "Loja Exemplo", total: 60, count: 1, average: 60 })]);
+  });
+});
+
 describe("groupByMerchant", () => {
   it("groups transactions by normalized merchant", () => {
     const txs = [

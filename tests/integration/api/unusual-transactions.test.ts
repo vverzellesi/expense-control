@@ -6,6 +6,9 @@ vi.mock('@/lib/db', () => ({
     transaction: {
       findMany: vi.fn(),
     },
+    billPayment: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
 }))
 
@@ -73,9 +76,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -250, date: new Date('2026-01-15') }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions) // current month query
-      .mockResolvedValueOnce(historicalTransactions) // historical query
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions]) // historical query
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026&threshold=2'))
     const data = await res.json()
@@ -100,9 +101,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -500, date: new Date('2026-01-10') }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026&threshold=2'))
     const data = await res.json()
@@ -126,9 +125,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -1000, date: new Date('2026-01-10') }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026'))
     const data = await res.json()
@@ -148,9 +145,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -1000, date: new Date('2026-01-10'), categoryId: null, category: null }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026'))
     const data = await res.json()
@@ -176,9 +171,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c2', amount: -200, date: new Date('2026-01-10'), categoryId: 'cat-2', category: { id: 'cat-2', name: 'Transporte', color: '#00FF00' } }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026&threshold=2'))
     const data = await res.json()
@@ -191,9 +184,7 @@ describe('GET /api/transactions/unusual', () => {
   })
 
   it('returns empty when no transactions exist', async () => {
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
+    mockPrisma.transaction.findMany.mockResolvedValue([...[], ...[]])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026'))
     const data = await res.json()
@@ -213,9 +204,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -180, date: new Date('2026-01-10') }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026'))
     const data = await res.json()
@@ -235,9 +224,7 @@ describe('GET /api/transactions/unusual', () => {
       makeTransaction({ id: 'c1', amount: -180, date: new Date('2026-01-10') }),
     ]
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(currentMonthTransactions)
-      .mockResolvedValueOnce(historicalTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue([...currentMonthTransactions, ...historicalTransactions])
 
     const res = await GET(createRequest('/api/transactions/unusual?month=1&year=2026&threshold=1.5'))
     const data = await res.json()

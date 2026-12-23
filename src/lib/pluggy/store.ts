@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { normalizeDescription } from "@/lib/dedup";
-import { matchesRecurring, replaceInstallmentNumber } from "@/lib/import-service";
+import { replaceInstallmentNumber } from "@/lib/import-service";
+import { matchRecurring } from "@/lib/recurring-matcher";
 import {
   assertPluggyLeaseHeld,
   lockUserForPluggy,
@@ -714,14 +715,12 @@ export function matchPersonalRecurring(
   recurrings: RecurringRow[]
 ): string | null {
   const month = monthKey(record.ledgerDate);
-  const matches = recurrings.filter((r) => {
-    if (r.origin !== originName) return false;
-    if (r.categoryId && categoryId && r.categoryId !== categoryId) return false;
-    if (!matchesRecurring(record.description, r.description)) return false;
-    if (r.monthKeys.has(month)) return false;
-    return true;
-  });
-  return matches.length === 1 ? matches[0].id : null;
+  const { recurring } = matchRecurring(
+    { description: record.description, origin: originName, categoryId },
+    recurrings.filter((r) => r.origin === originName),
+    (r) => r.monthKeys.has(month)
+  );
+  return recurring?.id ?? null;
 }
 
 // ---------------------------------------------------------------------------

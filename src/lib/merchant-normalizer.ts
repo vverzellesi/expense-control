@@ -9,8 +9,27 @@ const KNOWN_PREFIXES = [
   /^COMPRA\s+NO\s+(DEBITO|CREDITO)\s*/i,
 ];
 
-export function normalizeMerchant(description: string): string {
-  let normalized = description.trim();
+const INSTALLMENT_MARKERS = [
+  /\s*[-–]?\s*\(?\s*\bPARC(?:ELA)?\b\.?\s*\d{1,2}\s*(?:[/\\]|DE)\s*\d{1,2}\s*\)?/i,
+  /\s*\(\s*\d{1,2}\s*[/\\]\s*\d{1,2}\s*\)\s*$/,
+  /\s+\d{1,2}\s*[/\\]\s*\d{1,2}\s*$/,
+];
+
+/** "Loja X - Parcela 3/12", "Loja X (3/12)" e "Loja X 3/12" viram "Loja X". */
+export function stripInstallmentMarker(description: string): string {
+  for (const marker of INSTALLMENT_MARKERS) {
+    const stripped = description.replace(marker, "").trim();
+    if (stripped && stripped !== description.trim()) return stripped.replace(/\s*[-–]\s*$/, "");
+  }
+  return description.trim();
+}
+
+// "ESTORNO DE COMPRA Loja X" pertence ao mesmo estabelecimento da compra.
+const REFUND_PREFIX = /^(?:ESTORNO|DEVOLU[CÇ][AÃ]O|REEMBOLSO)\s*(?:DE\s+)?(?:COMPRA\s*)?[-–:*]?\s*/i;
+
+export function normalizeMerchant(description: string, options: { isRefund?: boolean } = {}): string {
+  let normalized = stripInstallmentMarker(description);
+  if (options.isRefund) normalized = normalized.replace(REFUND_PREFIX, "");
 
   for (const prefix of KNOWN_PREFIXES) {
     normalized = normalized.replace(prefix, "");
@@ -42,24 +61,34 @@ export interface MerchantGroup {
   transactions: Array<{ id: string; description: string; amount: number; date: Date }>;
 }
 
+interface MerchantTransaction {
+  id: string;
+  description: string;
+  amount: number;
+  date: Date;
+  /** Estorno reduz o total do estabelecimento e não conta como compra. */
+  isRefund?: boolean;
+}
+
 export function groupByMerchant(
-  transactions: Array<{ id: string; description: string; amount: number; date: Date }>
+  transactions: MerchantTransaction[]
 ): MerchantGroup[] {
   const groups = new Map<string, MerchantGroup>();
 
-  for (const tx of transactions) {
-    const merchant = normalizeMerchant(tx.description);
+  for (const { isRefund, ...tx } of transactions) {
+    const merchant = normalizeMerchant(tx.description, { isRefund });
+    const amount = isRefund ? -Math.abs(tx.amount) : Math.abs(tx.amount);
     const existing = groups.get(merchant);
 
     if (existing) {
-      existing.total += Math.abs(tx.amount);
-      existing.count += 1;
+      existing.total += amount;
+      existing.count += isRefund ? 0 : 1;
       existing.transactions.push(tx);
     } else {
       groups.set(merchant, {
         merchant,
-        total: Math.abs(tx.amount),
-        count: 1,
+        total: amount,
+        count: isRefund ? 0 : 1,
         average: 0,
         transactions: [tx],
       });
@@ -68,7 +97,8 @@ export function groupByMerchant(
 
   const result = Array.from(groups.values());
   for (const group of result) {
-    group.average = group.total / group.count;
+    group.total = Math.round(group.total * 100) / 100;
+    group.average = group.count > 0 ? group.total / group.count : 0;
   }
 
   return result.sort((a, b) => b.total - a.total);
