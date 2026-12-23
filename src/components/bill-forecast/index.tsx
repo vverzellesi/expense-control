@@ -4,29 +4,31 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Money } from "@/components/common/Money";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { displayDate, monthOf } from "@/components/card-statements/dates";
 import type { forecastBills } from "@/lib/bill-forecast";
 
 type ForecastProps = {
   cardId: string;
-  cardName: string;
   bills: ReturnType<typeof forecastBills>;
 };
 
-const displayDate = (date: string) => date.split("-").reverse().join("/");
-
-export function BillForecast({ cardId, cardName, bills }: ForecastProps) {
+export function BillForecast({ cardId, bills }: ForecastProps) {
   const [selected, setSelected] = useState("");
   const bill = bills.find(({ due }) => selected === cardId + ":" + due) ?? bills[0];
   const estimate = bill?.estimate;
 
   return (
-    <section className="space-y-5 md:space-y-8 text-[15px] md:text-sm">
+    <section className="border-t pt-6 space-y-5 text-[15px] md:text-sm">
       <header className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-center md:justify-between">
-        <h2 className="min-w-0 truncate text-lg font-semibold">Próximas faturas · {cardName}</h2>
+        <h2 className="section-title">Próximas faturas</h2>
         {bills.length > 1 && (
           <SegmentedControl
             label="Vencimento"
-            options={bills.map(({ due }) => ({ label: displayDate(due), value: due }))}
+            options={bills.map(({ due }, index) => {
+              const year = due.slice(0, 4);
+              const changed = index > 0 && year !== bills[index - 1].due.slice(0, 4);
+              return { label: monthOf(due).slice(0, 3) + (changed ? " " + year : ""), value: due };
+            })}
             value={bill.due}
             onChange={(due) => setSelected(cardId + ":" + due)}
             className="shrink-0"
@@ -41,18 +43,20 @@ export function BillForecast({ cardId, cardName, bills }: ForecastProps) {
           className="grid gap-5 md:grid-cols-[minmax(300px,1fr)_1.6fr] md:gap-14"
         >
           <div>
-            <p className="text-muted-foreground">Já comprometido · Estimativa</p>
+            <p className="text-muted-foreground">Já comprometido</p>
             {bill.committedCents == null ? (
               <p className="my-2 font-medium">Sem compromissos identificados</p>
             ) : (
-              <Money size="hero" value={bill.committedCents / 100} />
+              <Money size="detail" value={bill.committedCents / 100} />
             )}
-            <p className="mt-2 text-sm">Vence em {displayDate(bill.due)}</p>
+            <p className="mt-2 text-sm">Vencimento previsto em {displayDate(bill.due)}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              Ciclo de {displayDate(bill.start)} a {displayDate(bill.closing)}
+              {bill.byDueDate
+                ? "Previsão por vencimento, sem fechamento confirmado."
+                : `Projeção por vencimento, com fechamento estimado em ${displayDate(bill.closing)}.`}
             </p>
             <div className="mt-5 space-y-1 border-t pt-4">
-              <h3 className="text-[15px] font-semibold">Compras novas · Estimativa à parte</h3>
+              <h3 className="text-[15px] font-semibold">Compras novas, estimativa</h3>
               {estimate ? (
                 <>
                   <Money value={estimate.remaining / 100} size="detail" />
@@ -77,7 +81,7 @@ export function BillForecast({ cardId, cardName, bills }: ForecastProps) {
           {!!bill.layers.length && (
             <div>
               <div className="flex items-baseline justify-between pb-3">
-                <h3 className="text-[15px] font-semibold">Composição</h3>
+                <h3 className="text-[15px] font-semibold">Compromissos da fatura</h3>
                 <span className="text-xs text-muted-foreground">Valor (R$)</span>
               </div>
               {bill.layers.map((group) => (
@@ -87,7 +91,14 @@ export function BillForecast({ cardId, cardName, bills }: ForecastProps) {
                       aria-hidden
                       className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
                     />
-                    <span className="mr-auto">{group.label}</span>
+                    <span className="mr-auto">
+                      {group.label}
+                      {group.items.some((item) => item.estimated) && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {group.items.every((item) => item.estimated) ? "Estimativa" : "Inclui estimativa"}
+                        </span>
+                      )}
+                    </span>
                     <Money value={group.cents / 100} currency={false} />
                   </summary>
                   <ul className="pb-3 pl-6">

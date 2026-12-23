@@ -1,37 +1,48 @@
 import { describe, expect, it } from "vitest";
 import { buildSpendingLedger } from "../spending";
-import { composeBill, type BillInput, type BillItem } from ".";
+import { amountsByType, composeBill, itemType, type BillInput } from ".";
 
 const bill: BillInput = {
-  cardId: "exemplo",
+  differenceCents: 1,
   dueDate: "2026-12-10",
-  bankTotalCents: 12000,
+  totalCents: 12000,
   items: [
-    { id: "1", description: "Loja", kind: "expense", segment: "current", cents: 8001 },
-    { id: "2", description: "Saldo", kind: "balance", cents: 4000 },
-    { id: "3", description: "Estorno", kind: "refund", originalSegment: "current", cents: -101 },
-    { id: "4", description: "Estorno", kind: "refund", cents: -300 },
-    { id: "5", description: "Crédito", kind: "credit", cents: -50 },
-    { id: "6", description: "Juros", kind: "expense", segment: "debtCost", cents: 449 },
+    { date: null, id: "1", description: "Loja", kind: "purchase", segment: "current", cents: 8001 },
+    { date: null, id: "2", description: "Saldo", kind: "previous", cents: 4000 },
+    {
+      date: null,
+      id: "3",
+      description: "Estorno",
+      kind: "credit",
+      refund: true,
+      segment: "current",
+      cents: -101,
+    },
+    { date: null, id: "4", description: "Estorno", kind: "credit", refund: true, cents: -300 },
+    { date: null, id: "5", description: "Crédito", kind: "credit", cents: -50 },
+    { date: null, id: "6", description: "Juros", kind: "purchase", segment: "debtCost", cents: 449 },
   ],
 };
 
 describe("Composição da fatura", () => {
   it.each([12000, 11998, 0, -1])("preserva o resíduo com sinal para total %i", (bankTotalCents) => {
-    const result = composeBill({ ...bill, bankTotalCents });
-    expect(result.amounts).toEqual({
-      current: 7900,
-      inheritedInstallments: 0,
-      fixed: 0,
-      debtCost: 449,
-      refund: -300,
-      balance: 4000,
-      credit: -50,
+    const result = composeBill({
+      ...bill,
+      totalCents: bankTotalCents,
+      differenceCents: bankTotalCents - 11999,
     });
-    expect(result.unexplainedCents).toBe(bankTotalCents - 11999);
-    expect(Object.values(result.amounts).reduce((a, b) => a + b, result.unexplainedCents!)).toBe(
-      bankTotalCents
-    );
+    expect(result.parts.map((p) => p.cents)).toEqual([7900, 0, 0, 449]);
+    expect(bill.items.map(itemType)).toEqual([
+      "current",
+      "previous",
+      "current",
+      "refund",
+      "credit",
+      "debtCost",
+    ]);
+    const typed = result.parts.reduce((sum, part) => sum + part.cents, 0);
+    const adjustments = 4000 - 300 - 50;
+    expect(typed + adjustments + (bankTotalCents - 11999)).toBe(bankTotalCents);
     expect(result.parts[0].share).toBe(bankTotalCents > 0 ? 7900 / bankTotalCents : null);
   });
 
@@ -51,27 +62,23 @@ describe("Composição da fatura", () => {
         recurringExpenseId: "curso",
       })),
     });
-    const items: BillItem[] = expenses.map(({ transaction, amount, segment }) => ({
-      kind: "expense",
+    const items: BillInput["items"] = expenses.map(({ transaction, amount, segment }) => ({
+      kind: "installment",
+      date: null,
       id: transaction.id,
       description: transaction.description,
       segment,
       cents: amount * 100,
       installment: { current: transaction.currentInstallment!, total: 3 },
     }));
-    const result = composeBill({ ...bill, items, bankTotalCents: null });
-    expect(result.amounts).toMatchObject({ fixed: 100, inheritedInstallments: 500, current: 0 });
+    const result = composeBill({ ...bill, items, totalCents: 600 });
+    expect(amountsByType(items)).toMatchObject({ fixed: 100, inheritedInstallments: 500, current: 0 });
     expect(result.installments).toEqual({ ending: 1, releasedCents: 300, continuingCents: 300 });
-    expect(result.totalCents).toBe(600);
-    expect(result.unexplainedCents).toBeNull();
   });
 
-  it("compara apenas o cartão selecionado com vencimento anterior e itens disponíveis", () => {
-    const previous = { ...bill, dueDate: "2026-11-10", items: bill.items.slice(0, 1) };
+  it("usa apenas os totais por tipo da fatura anterior selecionada pelo servidor", () => {
+    const previous = { amounts: amountsByType(bill.items.slice(0, 1)), partial: false };
     expect(composeBill(bill, previous).parts.map((p) => p.differenceCents)).toEqual([-101, 0, 0, 449]);
-    for (const invalid of [bill, { ...previous, cardId: "outro" }, { ...previous, items: [] }]) {
-      expect(composeBill(bill, invalid).prior).toBeNull();
-    }
-    expect(composeBill({ ...bill, items: [], bankTotalCents: null }).totalCents).toBeNull();
+    expect(composeBill(bill).parts.every((p) => p.previousCents === null)).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ const { db, auth } = vi.hoisted(() => ({
   auth: vi.fn(),
   db: {
     origin: { findMany: vi.fn() }, transaction: { findMany: vi.fn() },
+    recurringExpense: { findMany: vi.fn(async () => []) },
     pluggyAccountLink: { findMany: vi.fn() }, pluggyTransactionLink: { findMany: vi.fn() },
     pluggySyncRun: { findMany: vi.fn() },
   },
@@ -146,4 +147,38 @@ describe("Consulta de faturas", () => {
     expect(db.pluggyTransactionLink.findMany).not.toHaveBeenCalled();
     expect(db.pluggySyncRun.findMany).not.toHaveBeenCalled();
   });
+});
+
+it("compara apenas vencimentos consecutivos e preserva o total aberto com parcelas e estorno", async () => {
+  const day = new Date("2026-12-12T12:00Z");
+  const pending = {
+    ...link, sourceDate: day, ledgerDate: day, billId: null, sourceStatus: "PENDING",
+    transaction: { ...transaction, id: "parcela", date: day, isInstallment: true, currentInstallment: 2,
+      totalInstallments: 3, installmentId: "serie-interna", recurringExpenseId: "regra-interna",
+      category: { name: "Casa", color: "#222222" } },
+    transactionId: "parcela",
+  };
+  const refund = {
+    ...pending, transaction: null, transactionId: null, creditKind: "refund", direction: "CREDIT",
+    sourceDescription: "Estorno", sourceAmountCents: 201,
+  };
+  db.pluggyTransactionLink.findMany.mockResolvedValue([link, pending, refund]);
+  const data = await (await request("month=1&year=2027")).json();
+  expect(data.previous.amounts.current).toBe(1234);
+  expect(data.statement).toMatchObject({
+    totalCents: 1033,
+    items: [
+      { segment: "inheritedInstallments", category: "Casa", installment: { current: 2, total: 3 } },
+      { kind: "credit", refund: true, cents: -201 },
+    ],
+  });
+  expect(JSON.stringify(data)).not.toMatch(/serie-interna|regra-interna/);
+  expect(data.forecast[0]).toMatchObject({ committedCents: 1033, layers: [{ label: "Já registrado", cents: 1033 }] });
+  const future = await (await request("month=2&year=2027")).json();
+  expect(future.previous).toBeUndefined();
+  expect(future.forecast[0].committedCents).toBe(1234);
+  expect(future.forecast[0]).toEqual(data.forecast[1]);
+  const closed = await (await request()).json();
+  expect(closed.forecast).toBeUndefined();
+  expect(closed.previous).toBeUndefined();
 });

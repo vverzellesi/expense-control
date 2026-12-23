@@ -1,20 +1,29 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BillInput } from "@/lib/bill-composition";
-import { BillComposition } from ".";
+import { BillComposition, BillItems } from ".";
 
 const bill: BillInput = {
-  cardId: "exemplo",
+  differenceCents: null,
   dueDate: "2026-12-10",
-  bankTotalCents: null,
+  totalCents: 5000,
   items: [
-    { id: "1", description: "Livro", category: "Estudo", cents: 2000, kind: "expense", segment: "current" },
     {
+      date: null,
+      id: "1",
+      description: "Livro",
+      category: "Estudo",
+      cents: 2000,
+      kind: "purchase",
+      segment: "current",
+    },
+    {
+      date: null,
       id: "2",
       description: "Curso",
       category: "Estudo",
       cents: 3000,
-      kind: "expense",
+      kind: "installment",
       segment: "inheritedInstallments",
       installment: { current: 3, total: 3 },
     },
@@ -23,8 +32,14 @@ const bill: BillInput = {
 
 describe("Raio-X da fatura", () => {
   it("preserva o tipo e a parcela ao agrupar por categoria", () => {
-    render(<BillComposition bill={bill} />);
-    expect(screen.getByText("Total estimado")).toBeInTheDocument();
+    render(
+      <>
+        <BillComposition bill={bill} />
+        <BillItems items={bill.items} />
+      </>
+    );
+    expect(screen.queryByText(/Fatura anterior/)).toBeNull();
+    expect(within(screen.getByText("Curso").closest("li")!).queryByText("Parcelas herdadas")).toBeNull();
     expect(screen.getByText("40%")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Compras novas/ })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Por categoria"));
@@ -34,13 +49,16 @@ describe("Raio-X da fatura", () => {
     expect(row.getByText("Parcela 3/3")).toBeInTheDocument();
   });
 
-  it("distingue ausência de dados de um total bancário sem itens", () => {
-    const empty = { ...bill, items: [] };
-    const { rerender } = render(<BillComposition bill={empty} />);
-    expect(screen.getByText(/indisponível/)).toBeInTheDocument();
-    rerender(<BillComposition bill={{ ...empty, bankTotalCents: 5000 }} />);
-    expect(screen.getByText("Sem detalhe")).toBeInTheDocument();
-    expect(screen.getByText("Total do banco")).toBeInTheDocument();
-    expect(screen.queryByText("Compras novas")).toBeNull();
+  it("mostra as diferenças só quando há comparação", () => {
+    render(
+      <BillComposition
+        bill={bill}
+        previous={{
+          amounts: { current: 100, fixed: 0, inheritedInstallments: 0, debtCost: 0 },
+          partial: true,
+        }}
+      />
+    );
+    expect(screen.getByText(/Variação por tipo.*parcial/)).toBeVisible();
   });
 });

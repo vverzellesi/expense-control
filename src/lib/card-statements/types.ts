@@ -1,3 +1,6 @@
+import type { SpendingSegment } from "@/lib/spending";
+import type { forecastBills } from "@/lib/bill-forecast";
+
 export type StatementKind = "previous" | "purchase" | "installment" | "fee" | "interest" | "credit" | "payment" | "advance";
 
 export interface StatementItem {
@@ -5,6 +8,12 @@ export interface StatementItem {
   date: string | null;
   description: string;
   kind: StatementKind;
+  category?: string;
+  segment?: SpendingSegment;
+  installment?: { current: number; total: number };
+  recurringId?: string;
+  installmentId?: string;
+  refund?: boolean;
   outsideCycle?: boolean;
   pending?: boolean;
   /** Débitos positivos e créditos negativos. */
@@ -29,6 +38,8 @@ export interface CardStatement {
 }
 
 export interface CardStatementsResponse {
+  previous?: { amounts: Record<SpendingSegment, number>; partial: boolean };
+  forecast?: ReturnType<typeof forecastBills>;
   cards: string[];
   origin: string | null;
   statement: CardStatement | null;

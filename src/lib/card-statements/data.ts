@@ -3,10 +3,12 @@ import { namedBillCard } from "@/lib/card-bill";
 import prisma from "@/lib/db";
 import { isCardBillPayment } from "@/lib/pluggy/rules";
 import { canViewIncomes, isInSpace, visibleTransactions } from "@/lib/space-access";
-import { isRefundTransaction } from "@/lib/spending";
+import { buildSpendingLedger, isRefundTransaction, type SpendingTransaction } from "@/lib/spending";
+import { amountsByType } from "@/lib/bill-composition";
+import { loadForecast } from "./forecast";
 import { matchBills, type BankLine } from "./bank";
-import { buildStatement, civilDay, consecutive, debitKind, forecastCycle, monthKey, projectedDue } from "./statements";
-import type { CardStatement, CardStatementsResponse } from "./types";
+import { buildStatement, civilDay, consecutive, cycleDay, debitKind, forecastCycle, monthKey, projectedDue } from "./statements";
+import type { CardStatement, CardStatementsResponse, StatementItem } from "./types";
 
 export async function listCards(ctx: AuthContext) {
   if (ctx.permissions && !ctx.permissions.canViewTransactions()) throw new Error("Forbidden");
@@ -28,7 +30,26 @@ interface BankData {
 
 const transactionSelect = {
   id: true, type: true, amount: true, description: true, origin: true, date: true, isInstallment: true,
+  categoryId: true, category: { select: { name: true, color: true } },
+  isFixed: true, recurringExpenseId: true, installmentId: true, currentInstallment: true, totalInstallments: true,
+  installment: { select: { startDate: true, totalInstallments: true } },
 } as const;
+
+// O livro classifica o gasto. Apenas a fatura define o valor, o sinal e o ciclo.
+function details(tx: SpendingTransaction, kind: BankLine["kind"], refund = false): BankLine["details"] {
+  const category = tx.category?.name;
+  if (kind === "credit") return { category, refund };
+  if (kind === "previous" || kind === "advance" || kind === "payment") return {};
+  const current = tx.currentInstallment;
+  const total = tx.totalInstallments ?? tx.installment?.totalInstallments;
+  const installment = current && total && total > 1 && current <= total ? { current, total } : undefined;
+  const segment = kind === "interest" || kind === "fee" ? "debtCost" :
+    buildSpendingLedger({ transactions: [tx] }).expenses[0]?.segment;
+  return {
+    category, segment, installment,
+    recurringId: tx.recurringExpenseId ?? undefined, installmentId: tx.installmentId ?? undefined,
+  };
+}
 
 export async function readBank(ctx: AuthContext, cards: Card[]): Promise<BankData | null> {
   if (ctx.spaceId || isInSpace(ctx) || !cards.length) return null;
@@ -66,7 +87,7 @@ export async function readBank(ctx: AuthContext, cards: Card[]): Promise<BankDat
       select: {
         accountLinkId: true, sourceStatus: true, sourceAmountCents: true, sourceDate: true, ledgerDate: true,
         sourceDescription: true, direction: true, currencyCode: true, creditKind: true, disposition: true,
-        billId: true, reasonCode: true, transactionId: true, lastSeenAt: true, installmentNumber: true,
+        billId: true, reasonCode: true, transactionId: true, lastSeenAt: true, installmentNumber: true, totalInstallments: true,
         transaction: { select: { ...transactionSelect, userId: true, spaceId: true, deletedAt: true } },
       },
       orderBy: { sourceDate: "asc" },
@@ -108,7 +129,16 @@ export async function readBank(ctx: AuthContext, cards: Card[]): Promise<BankDat
     if (tx) ids.add(tx.id);
     const localPurchase = tx?.type === "EXPENSE" && Math.round(Math.abs(tx.amount) * 100) === cents &&
       ["created", "adopted"].includes(row.disposition);
+    const current = row.installmentNumber ?? (localPurchase ? tx.currentInstallment : null);
+    const classification = {
+      id: "", origin: card.name, date: row.ledgerDate, amount: cents / 100, categoryId: null,
+      description: row.sourceDescription, type: "EXPENSE",
+      ...(localPurchase || direction === "CREDIT" ? tx : null),
+      isInstallment: kind === "installment", currentInstallment: current,
+      totalInstallments: row.totalInstallments ?? (localPurchase ? tx.totalInstallments : null),
+    };
     lines.push({
+      details: details(classification, kind, row.creditKind === "refund"),
       billId, id: localPurchase ? tx.id : null, direction, cents, sourceDate, kind,
       description: tx?.description ?? row.sourceDescription,
       date: civilDay(tx?.date ?? row.ledgerDate), confirmed: valid && posted, pending,
@@ -129,10 +159,7 @@ async function localEstimate(ctx: AuthContext, card: Card, start: string, today:
       date: { gte: new Date(start), lt: new Date(Date.parse(today) + 2 * 86400000) },
       pluggyLinks: { none: {} },
     },
-    select: {
-      ...transactionSelect, updatedAt: true, categoryId: true, category: { select: { name: true, color: true } },
-      isFixed: true, recurringExpenseId: true,
-    },
+    select: { ...transactionSelect, updatedAt: true },
     orderBy: { date: "asc" },
   });
   const lines: BankLine[] = [];
@@ -143,10 +170,12 @@ async function localEstimate(ctx: AuthContext, card: Card, start: string, today:
     const payment = isCardBillPayment(tx.description) || namedBillCard(tx.description, [card.name]);
     const day = civilDay(tx.updatedAt);
     if (!updatedAt || day > updatedAt) updatedAt = day;
+    const kind = payment ? "payment" : tx.type === "EXPENSE" ? debitKind(tx.description, tx.isInstallment) : "credit";
     lines.push({
+      details: details(tx, kind, kind === "credit"),
       id: tx.id, billId: null, sourceDate: date, date, description: tx.description,
       cents: Math.round(Math.abs(tx.amount) * 100), direction: tx.type === "EXPENSE" ? "DEBIT" : "CREDIT",
-      kind: payment ? "payment" : tx.type === "EXPENSE" ? debitKind(tx.description, tx.isInstallment) : "credit",
+      kind,
       confirmed: false,
     });
   }
@@ -162,28 +191,56 @@ export async function loadStatements(ctx: AuthContext, year: number, month: numb
   const key = monthKey(year, month);
   const bank = await readBank(ctx, [card]);
   const closed = bank?.statements.find(b => b.dueDate.startsWith(key));
-  if (closed) return { ...base, statement: closed, reason: null };
-
+  const history = bank?.statements ?? [];
   const today = civilDay(new Date());
-  const cycle = forecastCycle(card, key, today);
-  if (cycle) {
-    const previous = bank?.statements.find(b => consecutive(b.dueDate, cycle.dueDate));
-    const lastPurchase = previous?.items.flatMap(item =>
-      item.date && (item.kind === "purchase" || item.kind === "installment") ? [item.date] : []
-    ).sort().pop();
-    const due = projectedDue(card, key, bank?.statements.map(b => b.dueDate) ?? []);
-    // Com regra divergente, não alocar compras avulsas pelo corte antigo.
-    const local = due ? { lines: [], updatedAt: null } : await localEstimate(ctx, card, cycle.startDate, today);
-    const latest = [bank?.updatedAt, local.updatedAt].filter((d): d is string => !!d).sort().pop();
-    const statement = buildStatement(cycle, today, [...(bank?.lines ?? []), ...local.lines], latest, lastPurchase);
-    if (statement && due) {
-      if (today > due) return { ...base, statement: null, reason: "unverified" };
-      statement.dueDate = due;
-      for (const item of [...statement.items, ...statement.excluded]) item.outsideCycle = false;
-      statement.closingDate = null;
-      statement.startDate = null;
-    }
-    if (statement) return { ...base, statement, reason: null };
+  const previous = (statement: CardStatement) => {
+    const prior = history.find(b => consecutive(b.dueDate, statement.dueDate));
+    return prior?.items.length
+      ? { amounts: amountsByType(prior.items), partial: !!prior.differenceCents }
+      : undefined;
+  };
+  if (closed) return { ...base, statement: publicStatement(closed), previous: previous(closed), reason: null };
+  const missing = { ...base, statement: null, reason: bank ? "unverified" as const : "missing" as const };
+  if (key < today.slice(0, 7)) return missing;
+
+  // A consulta direta de um mês futuro precisa das mesmas parcelas observadas
+  // na fatura aberta que a troca de vencimento dentro da previsão.
+  const current = [0, 1, 2].map(offset => cycleDay(today.slice(0, 7), offset, 1).slice(0, 7))
+    .filter(month => month <= key && !history.some(b => b.dueDate.startsWith(month)))
+    .map(month => forecastCycle(card, month, today))
+    .find(cycle => cycle !== null);
+  const open = current ? await readOpen(ctx, card, bank, current, today) : null;
+  const statement = open?.dueDate.startsWith(key) ? open : null;
+  const forecast = await loadForecast(ctx, card, key, today, open, history, base.cards);
+  return statement
+    ? { ...base, statement: publicStatement(statement), previous: previous(statement), forecast, reason: null }
+    : { ...missing, forecast };
+}
+
+// Os vínculos de recorrência e série só servem à projeção no servidor.
+function publicStatement(statement: CardStatement) {
+  const clean = ({ recurringId, installmentId, ...item }: StatementItem) => item;
+  return { ...statement, items: statement.items.map(clean), excluded: statement.excluded.map(clean) };
+}
+
+async function readOpen(ctx: AuthContext, card: Card, bank: BankData | null,
+  cycle: NonNullable<ReturnType<typeof forecastCycle>>, today: string) {
+  const key = cycle.dueDate.slice(0, 7);
+  const previous = bank?.statements.find(b => consecutive(b.dueDate, cycle.dueDate));
+  const lastPurchase = previous?.items.flatMap(item =>
+    item.date && (item.kind === "purchase" || item.kind === "installment") ? [item.date] : []
+  ).sort().pop();
+  const due = projectedDue(card, key, bank?.statements.map(b => b.dueDate) ?? []);
+  // Com regra divergente, não alocar compras avulsas pelo corte antigo.
+  const local = due ? { lines: [], updatedAt: null } : await localEstimate(ctx, card, cycle.startDate, today);
+  const latest = [bank?.updatedAt, local.updatedAt].filter((d): d is string => !!d).sort().pop();
+  const statement = buildStatement(cycle, today, [...(bank?.lines ?? []), ...local.lines], latest, lastPurchase);
+  if (statement && due) {
+    if (today > due) return null;
+    statement.dueDate = due;
+    for (const item of [...statement.items, ...statement.excluded]) item.outsideCycle = false;
+    statement.closingDate = null;
+    statement.startDate = null;
   }
-  return { ...base, statement: null, reason: bank ? "unverified" : "missing" };
+  return statement;
 }

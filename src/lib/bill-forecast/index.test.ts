@@ -98,3 +98,36 @@ describe("forecastBills", () => {
     expect(forecastBills(card)[0]).toMatchObject({ committedCents: null, estimate: null, layers: [] });
   });
 });
+
+it("mantém o total aberto, sem repetir parcelas, vínculos ou diferenças nas camadas", () => {
+  const entries = [
+    { date: january.start, description: "Livro", cents: 1000, installment: { number: 1, total: 3 } },
+    { date: january.start, description: "Música", cents: 2001, recurringId: "interno" },
+  ];
+  const [bill] = forecastBills({
+    ...card,
+    cycles: [{ ...january, entries, recordedCents: 3055 }],
+    recurring: [{ ...rule, id: "interno" }],
+  });
+  expect(bill.byDueDate).toBe(false);
+  expect(bill.layers).toEqual([
+    {
+      label: "Já registrado",
+      cents: 3055,
+      items: [{ description: "Total da fatura aberta", cents: 3055 }],
+    },
+  ]);
+  const [next] = forecastBills({ ...card, cycles: [{ ...january, entries }] });
+  expect(JSON.stringify(next.layers)).not.toContain("interno");
+});
+
+it("sem corte, prevê uma ocorrência por vencimento sem atribuir data de compra", () => {
+  const [bill] = forecastBills({
+    ...card,
+    cycles: [{ start: null, closing: null, due: january.due, entries: [] }],
+    recurring: [rule],
+    purchases: [purchase],
+  });
+  expect(bill).toMatchObject({ byDueDate: true, start: null, closing: null, committedCents: 2001 });
+  expect(bill.layers[0].items).toEqual([{ description: "Música", cents: 2001, estimated: true }]);
+});

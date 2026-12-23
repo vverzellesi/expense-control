@@ -1,11 +1,14 @@
+import { BillComposition, BillItems, Item } from "@/components/bill-composition";
+import { BillForecast } from "@/components/bill-forecast";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { EmptyState, Money, monthName, type MonthValue } from "@/components/common";
+import { EmptyState, Money, monthName, shiftMonth, type MonthValue } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
-import type { CardStatementsResponse, StatementItem, StatementKind } from "@/lib/card-statements/types";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import type { CardStatementsResponse, StatementKind } from "@/lib/card-statements/types";
+import { displayDate } from "./dates";
+import { cn, formatCurrency } from "@/lib/utils";
 
 const labels = {
   previous: "Saldo anterior", purchase: "Compras", installment: "Parcelas", fee: "Tarifas e encargos",
@@ -29,28 +32,6 @@ function Amount({ label, cents, strong }: { label: string; cents: number | null;
   );
 }
 
-function Item({ item }: { item: StatementItem }) {
-  const month = item.date && destination(item.date);
-  const calendar = month && item.kind !== "payment" && item.kind !== "previous" && item.kind !== "advance";
-  return (
-    <li className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t py-3">
-      <div className="min-w-0 flex-1 basis-36 [overflow-wrap:anywhere]">
-        <div className="font-medium">{item.description}</div>
-        <div className="mt-1 text-[13px] text-muted-foreground">
-          {item.date && formatDate(item.date) + " · "}{labels[item.kind]}
-          {item.pending && " · Pendente"}
-        </div>
-        {item.outsideCycle && <p className="text-xs text-warning">Antes do início previsto</p>}
-        {calendar && month && (
-          <Link className="inline-block py-1 text-[13px] font-medium text-primary hover:underline"
-            href={`/dashboard?${month.query}`} prefetch={false}>Ver {month.label} no calendário</Link>
-        )}
-      </div>
-      <Money className="font-medium" value={item.cents / 100} />
-    </li>
-  );
-}
-
 interface Props {
   data: CardStatementsResponse;
   period: MonthValue;
@@ -60,6 +41,16 @@ interface Props {
 export function StatementView({ data, period, pdfSlot }: Props) {
   const { statement, reason, shared } = data;
   if (!data.origin) return <EmptyState title="Nenhum cartão de crédito disponível" />;
+  const forecast = data.forecast?.length ? <BillForecast cardId={data.origin} bills={data.forecast} /> : null;
+  const next = shiftMonth(period, 1);
+  if (!statement && forecast) {
+    return <>
+      <p className="mb-4 text-muted-foreground">Sem documento confirmado para este vencimento.</p>
+      {shared && <p className="mb-4 text-muted-foreground">Somente lançamentos visíveis para você neste espaço.</p>}
+      {forecast}
+      <div className="mt-8">{pdfSlot}</div>
+    </>;
+  }
   if (!statement) {
     return (
       <Section>
@@ -106,7 +97,7 @@ export function StatementView({ data, period, pdfSlot }: Props) {
               <Amount label="A pagar" cents={statement.balanceCents} strong />
               {paid && statement.paidDate && (
                 <Link className={linkStyle} href={`/caixa?${paid.query}`} prefetch={false}>
-                  Ver débito de {formatDate(statement.paidDate)} no caixa <ArrowRight className="size-4" aria-hidden />
+                  Ver débito de {displayDate(statement.paidDate)} no caixa <ArrowRight className="size-4" aria-hidden />
                 </Link>
               )}
             </div>
@@ -119,7 +110,7 @@ export function StatementView({ data, period, pdfSlot }: Props) {
               <div key={label} className="relative pt-3">
                 <span aria-hidden className="absolute -top-1.5 size-2.5 rounded-full bg-primary" />
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-1 text-[13px] font-medium tabular-nums sm:text-sm">{day ? formatDate(day) : "Indisponível"}</dd>
+                <dd className="mt-1 text-xs font-medium tabular-nums sm:text-sm">{day ? displayDate(day) : "Indisponível"}</dd>
               </div>
             ))}
           </dl>
@@ -127,30 +118,18 @@ export function StatementView({ data, period, pdfSlot }: Props) {
             {!open ? "O banco informa o vencimento. As datas de início e fechamento não estão disponíveis."
               : statement.closingDate ? "Datas previstas pela regra atual do cartão."
               : "O cadastro diverge das três últimas faturas. Vencimento estimado pelo histórico. Sem corte confirmado, o valor inclui apenas pendências do banco."}
-            {" "}{statement.updatedAt ? `Atualização em ${formatDate(statement.updatedAt)}.` : "Atualização indisponível."}
+            {" "}{statement.updatedAt ? `Atualização em ${displayDate(statement.updatedAt)}.` : "Atualização indisponível."}
           </p>
           {shared && <p className="mt-2 text-muted-foreground">Somente lançamentos visíveis para você neste espaço.</p>}
           {statement.startDate && statement.items.some(item => item.outsideCycle) && (
-            <p className="mt-2 text-warning">O corte pode ter mudado. A estimativa inclui pendências anteriores ao início previsto, após a última compra da fatura fechada.</p>
+            <p className="mt-2 text-warning">O corte pode ter mudado. Incluímos pendências anteriores ao início previsto, após a última compra da fatura fechada.</p>
           )}
         </div>
       </section>
-      {open && pdfSlot}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
-        <Section id="composicao" className="scroll-mt-4">
-          <SectionHeader><SectionTitle>Composição</SectionTitle></SectionHeader>
-          <ul>{statement.items.map((item, i) => <Item key={i} item={item} />)}</ul>
-          {!!difference && <Amount label="Diferença sem detalhe" cents={difference} />}
-          <Amount label={totalLabel} cents={statement.totalCents} strong />
-          {!!statement.excluded?.length && (
-            <details className="mt-3">
-              <summary className="cursor-pointer font-medium text-primary">Fora da estimativa ({statement.excluded.length})</summary>
-              <p className="my-2 text-muted-foreground">Não há vínculo de pagamento ou saldo anterior com este ciclo.</p>
-              <ul>{statement.excluded.map((item, i) => <Item key={i} item={item} />)}</ul>
-            </details>
-          )}
-        </Section>
-        <Section>
+
+      <div id="composicao" className="grid scroll-mt-4 gap-6 border-t py-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
+        <BillComposition bill={statement} previous={data.previous} />
+        <Section className="lg:border-0 lg:pt-0">
           <SectionHeader>
             <SectionTitle>Conferência</SectionTitle>
             <p className="text-muted-foreground">
@@ -158,7 +137,7 @@ export function StatementView({ data, period, pdfSlot }: Props) {
             </p>
           </SectionHeader>
           {groups.map(group => <Amount key={group.kind} label={labels[group.kind]} cents={group.cents} />)}
-          {difference !== null && <Amount label="Ajuste sem identificação" cents={difference} />}
+          {difference !== null && <Amount label="Diferença sem detalhe" cents={difference} />}
           <Amount label={totalLabel} cents={statement.totalCents} strong />
           {groups.some(group => group.kind === "payment") && (
             <p className="mt-2 text-muted-foreground">Os créditos de pagamento já entram no total do banco. Eles podem liquidar a fatura anterior.</p>
@@ -166,8 +145,24 @@ export function StatementView({ data, period, pdfSlot }: Props) {
           {!open && !paid && (
             <p className="mt-2 text-muted-foreground">Sem débito confirmado para esta fatura. O total do banco pode ser diferente do saldo a pagar.</p>
           )}
+          {!open && (
+            <Link className={linkStyle} prefetch={false}
+              href={`/bills?month=${next.month}&year=${next.year}&origin=${encodeURIComponent(data.origin)}`}>
+              Ver próxima fatura <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          )}
         </Section>
       </div>
+      {open && forecast}
+      <BillItems items={statement.items} />
+      {!!statement.excluded?.length && (
+        <details className="mt-3">
+          <summary className="cursor-pointer font-medium text-primary">Fora da estimativa ({statement.excluded.length})</summary>
+          <p className="my-2 text-muted-foreground">Não há vínculo de pagamento ou saldo anterior com este ciclo.</p>
+          <ul>{statement.excluded.map((item, i) => <Item key={i} item={item} />)}</ul>
+        </details>
+      )}
+      {open && pdfSlot && <div className="mt-6">{pdfSlot}</div>}
     </>
   );
 }
