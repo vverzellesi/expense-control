@@ -54,7 +54,6 @@ function Bills() {
       <header className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
         <div>
           <h1 className="page-title">Faturas</h1>
-          <p className="mt-1 text-muted-foreground">Selecione o cartão e o mês de vencimento.</p>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-1">
           {data?.origin && (

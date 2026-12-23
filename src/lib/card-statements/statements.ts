@@ -13,7 +13,7 @@ interface CardRule {
   dueDateDay: number | null;
 }
 
-function cycleDay(month: string, offset: number, day: number) {
+export function cycleDay(month: string, offset: number, day: number) {
   const [year, number] = month.split("-").map(Number);
   const last = new Date(Date.UTC(year, number + offset, 0)).getUTCDate();
   return new Date(Date.UTC(year, number - 1 + offset, Math.min(last, day))).toISOString().slice(0, 10);
@@ -21,13 +21,18 @@ function cycleDay(month: string, offset: number, day: number) {
 
 // A origem só guarda a regra atual. Não há vigência para projetá-la sobre o histórico.
 export function forecastCycle(card: CardRule, month: string, today: string) {
+  const cycle = projectedCycle(card, month);
+  return cycle && cycle.startDate <= today && today <= cycle.closingDate ? cycle : null;
+}
+
+export function projectedCycle(card: CardRule, month: string) {
   const { billingCycleDay: close, dueDateDay: due } = card;
   if (!close || !due || close === due || close < 1 || due < 1 || close > 31 || due > 31) return null;
   const offset = close < due ? 0 : -1;
   const dueDate = cycleDay(month, 0, due);
   const closingDate = cycleDay(month, offset, close);
   const previous = cycleDay(month, offset - 1, close);
-  if (previous >= today || today > closingDate || closingDate >= dueDate) return null;
+  if (closingDate >= dueDate) return null;
   const startDate = new Date(Date.parse(previous) + 86400000).toISOString().slice(0, 10);
   return { startDate, closingDate, dueDate };
 }
@@ -50,7 +55,7 @@ export function debitKind(description: string, installment: boolean): StatementK
 
 export function statementItem(line: BankLine): StatementItem {
   const { id, date, description, kind } = line;
-  return { id, date, description, kind, pending: line.pending, cents: line.direction === "CREDIT" ? -line.cents : line.cents };
+  return { ...line.details, id, date, description, kind, pending: line.pending, cents: line.direction === "CREDIT" ? -line.cents : line.cents };
 }
 
 export function buildStatement(

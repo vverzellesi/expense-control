@@ -360,6 +360,8 @@ flowchart TD
     AUTH --> F["GET /api/bills/statements"]
     F --> B["Cartão e mês de vencimento"]
     B --> S["Evidência bancária pessoal ou estimativa identificada"]
+    S --> RX["Itens por tipo e comparação com a fatura anterior do mesmo cartão"]
+    S --> PREV["Fatura aberta e futuras · parcelas e recorrentes visíveis por vencimento"]
     AUTH --> T["GET /api/purchase-trail · pessoal"]
     T --> S
     AUTH --> P["GET /api/commitments"]

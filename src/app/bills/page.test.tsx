@@ -30,8 +30,10 @@ it("separa conferência e pagamento e aponta para os meses da compra e da liquid
   } })));
   render(<BillsPage />);
   expect(await screen.findByText("Paga")).toBeVisible();
-  expect(screen.getByText(/Diferença sem detalhe/)).toBeVisible();
+  expect(screen.getByRole("region", { name: "Raio-X da fatura" })).toHaveTextContent("Sem detalhe");
+  fireEvent.click(screen.getByText("Livraria"));
   expect(screen.getByRole("link", { name: /novembro/i })).toHaveAttribute("href", "/dashboard?month=11&year=2026");
+  fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
   expect(screen.getByRole("link", { name: /caixa/i })).toHaveAttribute("href", "/caixa?month=12&year=2026");
 });
 

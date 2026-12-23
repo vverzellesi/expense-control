@@ -2,9 +2,10 @@ import { z } from "zod";
 import { toBusinessDate } from "@/lib/pluggy/dates";
 import { computeBillResidue, MAX_BILL_GAP_DAYS } from "@/lib/pluggy/reconcile";
 import { consecutive, statementItem } from "./statements";
-import type { CardStatement, StatementKind } from "./types";
+import type { CardStatement, StatementItem, StatementKind } from "./types";
 
 export interface BankLine {
+  details?: Pick<StatementItem, "category" | "segment" | "installment" | "recurringId" | "installmentId" | "refund">;
   billId: string | null;
   id: string | null;
   date: string;
