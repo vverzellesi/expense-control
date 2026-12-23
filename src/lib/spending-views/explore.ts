@@ -1,0 +1,255 @@
+/** Exploração do gasto em categoria, estabelecimento e lançamento. Sem banco. */
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { groupStandaloneParcels, type Parcel, type StandaloneParcel } from "@/lib/installment-schedule";
+import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
+import {
+  categoryOf,
+  countPurchases,
+  entriesBetween,
+  groupEntries,
+  perTransaction,
+  totalOf,
+  type SpendingEntry,
+} from "@/lib/spending";
+import { toLocalDateString } from "@/lib/utils";
+import {
+  compareTotals,
+  comparisonWindow,
+  periodStatus,
+  type Comparison,
+  type DateRange,
+  type PeriodStatus,
+} from "./period";
+
+export const EXPLORE_LEVELS = ["category", "merchant", "transaction"] as const;
+export type ExploreLevel = (typeof EXPLORE_LEVELS)[number];
+export const DEFAULT_SERIES_MONTHS = 6;
+export const MAX_SERIES_MONTHS = 24;
+
+export interface ExploreFilters {
+  /** "uncategorized" para gasto sem categoria. */
+  categoryId: string | null;
+  /** Nome normalizado, igual à key das linhas de estabelecimento. */
+  merchant: string | null;
+  origins: string[];
+}
+
+/** Linha dos níveis categoria e estabelecimento. */
+export interface ExploreGroupRow {
+  /** Valor do filtro para descer um nível: categoryId ou merchant. */
+  key: string;
+  name: string;
+  /** Só no nível categoria. */
+  color: string | null;
+  total: number;
+  /** % do total. null quando o total não é positivo. */
+  share: number | null;
+  /** Compras, sem contar estornos. */
+  count: number;
+  comparison: Comparison;
+}
+
+export interface ExploreEntry {
+  id: string;
+  /** AAAA-MM-DD */
+  date: string;
+  description: string;
+  /** Quanto conta como gasto; negativo em estorno. */
+  amount: number;
+  /** Valor gravado, sem sinal. Só difere de amount em pagamento ou saldo de fatura. */
+  recordedAmount: number;
+  installmentNumber: number | null;
+}
+
+/** Linha do nível lançamento: uma compra, com as parcelas dela que caem no período. */
+export interface ExplorePurchaseRow {
+  key: string;
+  kind: "single" | "installment" | "refund";
+  description: string;
+  merchant: string;
+  categoryId: string;
+  categoryName: string;
+  categoryColor: string;
+  origin: string;
+  total: number;
+  share: number | null;
+  installment: { totalInstallments: number | null } | null;
+  entries: ExploreEntry[];
+}
+
+export interface ExploreResult {
+  level: ExploreLevel;
+  period: {
+    startDate: string;
+    endDate: string;
+    status: PeriodStatus;
+    /** Último dia considerado em comparison.current: hoje, se o período ainda está aberto. */
+    comparisonEndDate: string;
+    previousStartDate: string;
+    previousEndDate: string;
+  };
+  filters: ExploreFilters;
+  /** Período inteiro, com o que já está gravado para depois de hoje. Soma das linhas. */
+  total: number;
+  count: number;
+  comparison: Comparison;
+  rows: ExploreGroupRow[] | ExplorePurchaseRow[];
+  /** Meses inteiros até o mês em que o período termina, com os mesmos filtros. */
+  series: Array<{ month: number; year: number; total: number; status: PeriodStatus }>;
+}
+
+type Purchase = ReturnType<typeof perTransaction>[number];
+
+const merchantOf = ({ transaction, isRefund }: Pick<SpendingEntry, "transaction" | "isRefund">) =>
+  normalizeMerchant(transaction.description, { isRefund });
+
+const shareOf = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 10000) / 100 : null);
+
+/** Intervalo que buildExplore precisa receber carregado. */
+export function exploreRange(period: DateRange, seriesMonths: number, now: Date = new Date()): DateRange {
+  const [start] = comparisonWindow(period, now).previous;
+  if (seriesMonths === 0) return [start, period[1]];
+  const [year, month] = [period[1].getFullYear(), period[1].getMonth() + 1];
+  const [seriesStart] = getMonthBoundaries(year, month - seriesMonths + 1);
+  return [seriesStart < start ? seriesStart : start, getMonthBoundaries(year, month)[1]];
+}
+
+function groupRows(
+  level: "category" | "merchant",
+  { entries, current, previous }: Record<"entries" | "current" | "previous", SpendingEntry[]>
+): ExploreGroupRow[] {
+  const keyOf = level === "category" ? (entry: SpendingEntry) => categoryOf(entry.transaction).categoryId : merchantOf;
+  const total = totalOf(entries);
+  const [all, now, before] = [entries, current, previous].map((list) => groupEntries(list, keyOf));
+  const keys = Array.from(new Set([...Array.from(all.keys()), ...Array.from(before.keys())]));
+  return keys
+    .map((key) => {
+      const group = all.get(key) ?? [];
+      const category = level === "category" ? categoryOf((group[0] ?? before.get(key)![0]).transaction) : null;
+      return {
+        key,
+        name: category?.categoryName ?? key,
+        color: category?.categoryColor ?? null,
+        total: totalOf(group),
+        share: shareOf(totalOf(group), total),
+        count: countPurchases(group),
+        comparison: compareTotals(totalOf(now.get(key) ?? []), totalOf(before.get(key) ?? [])),
+      };
+    })
+    .sort((a, b) => b.total - a.total || b.comparison.previous - a.comparison.previous || a.name.localeCompare(b.name));
+}
+
+/** Compra a que cada parcela pertence: o grupo gravado ou, sem ele, a regra das parcelas avulsas. */
+function purchaseKeys(purchases: Purchase[]): Map<Purchase, string> {
+  const keys = new Map<Purchase, string>();
+  const standalone = new Map<Parcel, Purchase>();
+  for (const purchase of purchases) {
+    const { transaction, isRefund } = purchase;
+    if (!transaction.isInstallment || isRefund) continue;
+    if (transaction.installmentId) {
+      keys.set(purchase, transaction.installmentId);
+      continue;
+    }
+    const parcel: StandaloneParcel = {
+      id: transaction.id,
+      description: transaction.description,
+      origin: transaction.origin,
+      date: transaction.date,
+      amount: transaction.amount,
+      currentInstallment: transaction.currentInstallment ?? null,
+      totalInstallments: transaction.totalInstallments ?? null,
+    };
+    standalone.set(parcel, purchase);
+  }
+  for (const { id, parcels } of groupStandaloneParcels(Array.from(standalone.keys()) as StandaloneParcel[])) {
+    for (const parcel of parcels) keys.set(standalone.get(parcel)!, id);
+  }
+  return keys;
+}
+
+function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
+  const total = totalOf(entries);
+  const purchases = perTransaction(entries);
+  const keys = purchaseKeys(purchases);
+  const groups = groupEntries(purchases, (purchase) => keys.get(purchase) ?? purchase.transaction.id);
+  return Array.from(groups.entries())
+    .map(([key, group]) => {
+      const [first] = group;
+      const { transaction } = first;
+      const isInstallment = keys.has(first);
+      const groupTotal = totalOf(group);
+      return {
+        key,
+        kind: first.isRefund ? ("refund" as const) : isInstallment ? ("installment" as const) : ("single" as const),
+        description: isInstallment ? stripInstallmentMarker(transaction.description) : transaction.description,
+        merchant: merchantOf(first),
+        ...categoryOf(transaction),
+        origin: transaction.origin,
+        total: groupTotal,
+        share: shareOf(groupTotal, total),
+        installment: isInstallment
+          ? { totalInstallments: transaction.totalInstallments ?? transaction.installment?.totalInstallments ?? null }
+          : null,
+        entries: group.map(({ transaction: tx, amount }) => ({
+          id: tx.id,
+          date: toLocalDateString(tx.date),
+          description: tx.description,
+          amount,
+          recordedAmount: Math.abs(tx.amount),
+          installmentNumber: tx.currentInstallment ?? null,
+        })),
+      };
+    })
+    .sort((a, b) => b.total - a.total || b.entries[0].date.localeCompare(a.entries[0].date) || a.key.localeCompare(b.key));
+}
+
+export interface ExploreOptions {
+  period: DateRange;
+  level: ExploreLevel;
+  filters: ExploreFilters;
+  seriesMonths: number;
+  now?: Date;
+}
+
+/** loaded precisa cobrir exploreRange. Categoria e estabelecimento são filtrados aqui; origem, na consulta. */
+export function buildExplore(
+  loaded: SpendingEntry[],
+  { period, level, filters, seriesMonths, now = new Date() }: ExploreOptions
+): ExploreResult {
+  const selected = loaded.filter(
+    (entry) =>
+      (!filters.categoryId || categoryOf(entry.transaction).categoryId === filters.categoryId) &&
+      (!filters.merchant || merchantOf(entry) === filters.merchant)
+  );
+  const window = comparisonWindow(period, now);
+  const entries = entriesBetween(selected, ...period);
+  const current = entriesBetween(entries, ...window.current);
+  const previous = entriesBetween(selected, ...window.previous);
+  const [endYear, endMonth] = [period[1].getFullYear(), period[1].getMonth() + 1];
+
+  return {
+    level,
+    period: {
+      startDate: toLocalDateString(period[0]),
+      endDate: toLocalDateString(period[1]),
+      status: window.status,
+      comparisonEndDate: toLocalDateString(window.current[1]),
+      previousStartDate: toLocalDateString(window.previous[0]),
+      previousEndDate: toLocalDateString(window.previous[1]),
+    },
+    filters,
+    total: totalOf(entries),
+    count: countPurchases(entries),
+    comparison: compareTotals(totalOf(current), totalOf(previous)),
+    rows: level === "transaction" ? purchaseRows(entries) : groupRows(level, { entries, current, previous }),
+    series: Array.from({ length: seriesMonths }, (_, i) => {
+      const range = getMonthBoundaries(endYear, endMonth - seriesMonths + 1 + i);
+      return {
+        month: range[0].getMonth() + 1,
+        year: range[0].getFullYear(),
+        total: totalOf(entriesBetween(selected, ...range)),
+        status: periodStatus(range, now),
+      };
+    }),
+  };
+}
