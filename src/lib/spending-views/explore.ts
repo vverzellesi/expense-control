@@ -11,11 +11,11 @@ import {
   totalOf,
   type SpendingEntry,
 } from "@/lib/spending";
+import { calendarEntries, calendarItem } from "./calendar";
 import { toLocalDateString } from "@/lib/utils";
 import {
   compareTotals,
   comparisonWindow,
-  periodStatus,
   type Comparison,
   type DateRange,
   type PeriodStatus,
@@ -55,11 +55,13 @@ export interface ExploreEntry {
   /** AAAA-MM-DD */
   date: string;
   description: string;
+  origin: string;
   /** Quanto conta como gasto; negativo em estorno. */
   amount: number;
   /** Valor gravado, sem sinal. Só difere de amount em pagamento ou saldo de fatura. */
   recordedAmount: number;
   installmentNumber: number | null;
+  pending: boolean;
 }
 
 /** Linha do nível lançamento: uma compra, com as parcelas dela que caem no período. */
@@ -90,12 +92,18 @@ export interface ExploreResult {
     previousEndDate: string;
   };
   filters: ExploreFilters;
-  /** Período inteiro, com o que já está gravado para depois de hoje. Soma das linhas. */
+  /** Soma das linhas no intervalo comparado. */
   total: number;
+  confirmed: number;
+  pending: number;
+  pendingCount: number;
+  scheduled: number;
+  /** Só no detalhe de lançamento do período em andamento. */
+  scheduledRows?: ExplorePurchaseRow[];
   count: number;
   comparison: Comparison;
   rows: ExploreGroupRow[] | ExplorePurchaseRow[];
-  /** Meses inteiros até o mês em que o período termina, com os mesmos filtros. */
+  /** Meses até o mês em que o período termina, com os mesmos filtros. */
   series: Array<{ month: number; year: number; total: number; status: PeriodStatus }>;
 }
 
@@ -121,25 +129,27 @@ const GROUP_KEYS: Record<GroupLevel, (entry: SpendingEntry) => string> = {
   merchant: merchantOf,
 };
 
-function groupRows(
+export function groupRows(
   level: GroupLevel,
-  { entries, current, previous }: Record<"entries" | "current" | "previous", SpendingEntry[]>
+  current: SpendingEntry[],
+  previous: SpendingEntry[]
 ): ExploreGroupRow[] {
-  const total = totalOf(entries);
-  const [all, now, before] = [entries, current, previous].map((list) => groupEntries(list, GROUP_KEYS[level]));
+  const total = totalOf(current);
+  const [all, before] = [current, previous].map((list) => groupEntries(list, GROUP_KEYS[level]));
   const keys = Array.from(new Set([...Array.from(all.keys()), ...Array.from(before.keys())]));
   return keys
     .map((key) => {
       const group = all.get(key) ?? [];
+      const value = totalOf(group);
       const category = level === "category" ? categoryOf((group[0] ?? before.get(key)![0]).transaction) : null;
       return {
         key,
         name: category?.categoryName ?? key,
         color: category?.categoryColor ?? null,
-        total: totalOf(group),
-        share: shareOf(totalOf(group), total),
+        total: value,
+        share: shareOf(value, total),
         count: countPurchases(group),
-        comparison: compareTotals(totalOf(now.get(key) ?? []), totalOf(before.get(key) ?? [])),
+        comparison: compareTotals(value, totalOf(before.get(key) ?? [])),
       };
     })
     .sort((a, b) => b.total - a.total || b.comparison.previous - a.comparison.previous || a.name.localeCompare(b.name));
@@ -197,12 +207,8 @@ function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
           ? { totalInstallments: transaction.totalInstallments ?? transaction.installment?.totalInstallments ?? null }
           : null,
         entries: group.map(({ transaction: tx, amount }) => ({
-          id: tx.id,
-          date: toLocalDateString(tx.date),
-          description: tx.description,
-          amount,
+          ...calendarItem({ transaction: tx, amount }),
           recordedAmount: Math.abs(tx.amount),
-          installmentNumber: tx.currentInstallment ?? null,
         })),
       };
     })
@@ -228,8 +234,7 @@ export function buildExplore(
       (!filters.merchant || merchantOf(entry) === filters.merchant)
   );
   const window = comparisonWindow(period, now);
-  const entries = entriesBetween(selected, ...period);
-  const current = entriesBetween(entries, ...window.current);
+  const { current, pending, pendingCount, confirmed, scheduled, future } = calendarEntries(selected, period, window);
   const previous = entriesBetween(selected, ...window.previous);
   const [endYear, endMonth] = [period[1].getFullYear(), period[1].getMonth() + 1];
 
@@ -244,17 +249,21 @@ export function buildExplore(
       previousEndDate: toLocalDateString(window.previous[1]),
     },
     filters,
-    total: totalOf(entries),
-    count: countPurchases(entries),
+    total: totalOf(current),
+    confirmed, pending, pendingCount, scheduled,
+    ...(level === "transaction" && window.status === "current" && future.length > 0
+      ? { scheduledRows: purchaseRows(future) } : {}),
+    count: countPurchases(current),
     comparison: compareTotals(totalOf(current), totalOf(previous)),
-    rows: level === "transaction" ? purchaseRows(entries) : groupRows(level, { entries, current, previous }),
+    rows: level === "transaction" ? purchaseRows(current) : groupRows(level, current, previous),
     series: Array.from({ length: seriesMonths }, (_, i) => {
       const range = getMonthBoundaries(endYear, endMonth - seriesMonths + 1 + i);
+      const interval = comparisonWindow(range, now);
       return {
         month: range[0].getMonth() + 1,
         year: range[0].getFullYear(),
-        total: totalOf(entriesBetween(selected, ...range)),
-        status: periodStatus(range, now),
+        total: totalOf(entriesBetween(selected, ...interval.current)),
+        status: interval.status,
       };
     }),
   };

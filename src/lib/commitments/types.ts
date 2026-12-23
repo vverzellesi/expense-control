@@ -7,6 +7,7 @@ import type { DuplicateSubscription, PriceChange } from "./price-history";
  */
 export interface CommitmentsResponse {
   currentMonth: string;
+  forecast?: CommitmentForecast;
   /** Do mês corrente até o da última parcela conhecida. */
   months: CommitmentMonth[];
   installments: InstallmentCommitment[];
@@ -21,6 +22,25 @@ export interface CommitmentsResponse {
   totals: Record<"subscriptions" | "fixed" | "installments" | "committed", CommitmentTotal>;
   income: CommitmentIncome;
   excluded: ExcludedCommitment[];
+}
+
+export interface ForecastReviewItem {
+  recurringId: string;
+  recordedDate: string;
+  recordedAmount: number;
+  method: "boleto" | "fixed";
+  amount: number;
+  reason: string;
+}
+
+export interface CommitmentForecast {
+  asOf: string;
+  /** Consumo adicional no mês corrente, sem e com as hipóteses em revisão. */
+  minimum: number;
+  maximum: number;
+  reviews: ForecastReviewItem[];
+  /** Pagamentos previstos, separados do consumo das compras. */
+  cashBills: Array<{ card: string; date: string; amount: number; confirmed?: boolean }>;
 }
 
 export interface CommitmentMonth {
@@ -86,6 +106,8 @@ export interface RecurringCommitment {
   monthlyAmount: number;
   annualAmount: number;
   lastChargeDate: string | null;
+  /** Lançamentos vinculados a partir do mês corrente, com indicação dos já listados como parcelas. */
+  charges?: Array<{ date: string; amount: number; isInstallment?: boolean }>;
   /** Pode estar no passado: recorrente deste mês que ainda não foi lançada. */
   nextChargeDate: string;
   classification: Classification;

@@ -20,6 +20,7 @@ flowchart TB
 
     subgraph SHELL["App Shell"]
         NAV["AppNavigation"]
+        AL --> FV["FinancialViews · mês, caixa e faturas"]
         SN["SectionNav: telas do destino atual"]
         MAIN["main > children"]
     end
@@ -65,7 +66,9 @@ flowchart TB
         MOP --> CAL2["CategoryList"]
         CAL2 --> CL["ComparisonList"]
         MOP --> ALR["AlertList"]
-        MOP --> DUE["DueList: ainda vence"]
+        MOP --> DU["ForecastReview"]
+        MOP --> MD["MonthDetails"]
+        MOP --> PT["PurchaseTrail"] --> DP["DetailPanel"]
         MOP --> MER["MerchantList"]
         MOP --> MEX["MonthExtras: fechado, busca ao abrir"]
         MEX --> ISP["IncomeSplit"]
@@ -168,7 +171,13 @@ flowchart TB
 
     subgraph BILLS["Bills"]
         BP["BillsPage"]
-        BP --> BPM["BillPaymentModal"]
+        BP --> SV["StatementView"]
+        SV --> PDF["StatementDocumentSummary · leitura local"]
+    end
+
+    subgraph CASH["Fluxo de caixa (/caixa)"]
+        CP["CashFlowPage"] --> CF["CashFlow"]
+        CF --> DP
     end
 
     subgraph PROJ["Projection"]
@@ -210,7 +219,7 @@ Os destinos ficam em `src/components/navigation/destinations.ts`. Cada um lista 
 
 | Destino | Abre hoje | Também reúne |
 |---|---|---|
-| Visão do mês | `/dashboard` | |
+| Visão do mês | `/dashboard` | `/caixa` |
 | Explorar gastos | `/gastos` | `/reports`, aberta por "Outros relatórios" no fim da tela |
 | Transações | `/transactions` | |
 | Compromissos | `/compromissos` | `/recurring` e `/installments`, abertas por Gerenciar |

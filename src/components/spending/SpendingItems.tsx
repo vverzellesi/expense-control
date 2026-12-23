@@ -18,7 +18,7 @@ export function SpendingItems({ items, showWeekday, until, onOpen }: SpendingIte
           key={item.id}
           leading={shortDate(item.date)}
           title={showWeekday ? weekday(item.date) : item.purchase.merchant}
-          description={[item.date > until && "Depois de hoje", itemKind(item), item.purchase.origin]
+          description={[item.date > until && "Depois de hoje", item.pending && "Provisório", itemKind(item), item.purchase.origin]
             .filter(Boolean)
             .join(" · ")}
           value={<Money value={item.amount} currency={false} />}

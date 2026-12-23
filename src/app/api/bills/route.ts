@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { visibleTransactions } from "@/lib/space-access";
+import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { canViewIncomes, isInSpace, visibleTransactions } from "@/lib/space-access";
 import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
-import { getBillCycle } from "@/lib/date-utils";
+import { getBillCycle, getBusinessToday } from "@/lib/date-utils";
 import { isRefundTransaction } from "@/lib/spending";
-import { billPaymentOwner } from "@/lib/spending-data";
+import { listCards } from "@/lib/card-statements/data";
 
 interface BillPeriod {
   label: string;
@@ -13,7 +13,6 @@ interface BillPeriod {
   year: number;
   startDate: Date;
   endDate: Date;
-  dueDate: Date;
 }
 
 interface CarryoverInfo {
@@ -23,24 +22,20 @@ interface CarryoverInfo {
   billPaymentId: string;
 }
 
-// Calculate bill periods based on closing day
+// Compatibilidade com a simulação legada por dia de corte, sem vencimento presumido.
 function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
   const periods: BillPeriod[] = [];
-  const today = new Date();
+  const today = getBusinessToday();
 
   for (let i = 0; i < count; i++) {
     // Calculate the reference month (current month - i)
-    const refDate = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    const refDate = new Date(today.year, today.month - 1 - i, 1);
     const refMonth = refDate.getMonth();
     const refYear = refDate.getFullYear();
 
     // Bill period: from (closingDay + 1) of previous month to closingDay of current month
     const [startDate, endDate] = getBillCycle(refYear, refMonth + 1, closingDay);
 
-    // Due date is typically 7-10 days after closing (using 7 days as default)
-    const dueDate = new Date(refYear, refMonth, closingDay + 7);
-
-    // Label: month/year of the due date
     const monthNames = [
       "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
       "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
@@ -53,7 +48,6 @@ function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
       year: refYear,
       startDate,
       endDate,
-      dueDate,
     });
   }
 
@@ -65,15 +59,24 @@ export async function GET(request: NextRequest) {
     const ctx = await getAuthContext();
 
     const searchParams = request.nextUrl.searchParams;
-    const closingDay = parseInt(searchParams.get("closingDay") || "13");
-    const origin = searchParams.get("origin"); // Optional: filter by card/origin
+    const closingDay = Number(searchParams.get("closingDay") || 13);
+    if (!Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) {
+      return NextResponse.json({ error: "Dia de fechamento inválido." }, { status: 400 });
+    }
+    const origins = await listCards(ctx);
+    const origin = searchParams.get("origin") || origins[0]?.name;
+    if (origin && !origins.some(card => card.name === origin)) {
+      return NextResponse.json({ error: "Cartão indisponível." }, { status: 404 });
+    }
+    if (!origin) return NextResponse.json({ closingDay, bills: [], origins });
+    const shared = isInSpace(ctx);
 
     // Get bill periods (last 6 months)
     const periods = getBillPeriods(closingDay, 6);
 
     // Pagamento e saldo rolado não são compras da fatura: o saldo entra em carryover.
-    const recordedPayments = await prisma.billPayment.findMany({
-      where: billPaymentOwner(ctx),
+    const recordedPayments = shared ? [] : await prisma.billPayment.findMany({
+      where: { userId: ctx.userId, origin },
       select: { entryTransactionId: true, carryoverTransactionId: true, linkedTransactionId: true },
     });
     const paymentTransactionIds = new Set(
@@ -85,24 +88,22 @@ export async function GET(request: NextRequest) {
       periods.map(async (period) => {
         const where: Record<string, unknown> = {
           ...visibleTransactions(ctx),
+          ...(!shared && { spaceId: null }),
+          origin,
           date: {
             gte: period.startDate,
             lte: period.endDate,
           },
           deletedAt: null,
-          type: { in: ["EXPENSE", "INCOME"] }, // Purchases and refunds
+          type: canViewIncomes(ctx) ? { in: ["EXPENSE", "INCOME"] } : "EXPENSE",
           investmentTransaction: null,
         };
-
-        if (origin) {
-          where.origin = origin;
-        }
 
         const periodTransactions = await prisma.transaction.findMany({
           where,
           include: {
             category: true,
-            pluggyLinks: { select: { creditKind: true } },
+            pluggyLinks: shared ? false : { select: { creditKind: true } },
           },
           orderBy: {
             date: "desc",
@@ -132,12 +133,8 @@ export async function GET(request: NextRequest) {
           amountCarried: { gt: 0 },
         };
 
-        if (origin) {
-          carryoverQuery.origin = origin;
-        }
-
-        const carryoverPayment = await prisma.billPayment.findFirst({
-          where: carryoverQuery,
+        const carryoverPayment = shared ? null : await prisma.billPayment.findFirst({
+          where: { ...carryoverQuery, origin },
         });
 
         // Build carryover info if found
@@ -202,7 +199,7 @@ export async function GET(request: NextRequest) {
           year: period.year,
           startDate: period.startDate.toISOString(),
           endDate: period.endDate.toISOString(),
-          dueDate: period.dueDate.toISOString(),
+          dueDate: null,
           total,
           transactionTotal,
           carryover,
@@ -224,16 +221,10 @@ export async function GET(request: NextRequest) {
       })
     );
 
-    // Get available origins for filtering
-    const origins = await prisma.origin.findMany({
-      where: { ...ctx.ownerFilter },
-      orderBy: { name: "asc" },
-    });
-
     // Calculate comparison with previous bill
     const billsWithComparison = bills.map((bill, index) => {
       const previousBill = bills[index + 1];
-      const changePercentage = previousBill
+      const changePercentage = previousBill?.total
         ? ((bill.total - previousBill.total) / previousBill.total) * 100
         : null;
 
@@ -250,16 +241,6 @@ export async function GET(request: NextRequest) {
       origins,
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return unauthorizedResponse();
-    }
-    if (error instanceof Error && error.message === "Forbidden") {
-      return forbiddenResponse();
-    }
-    console.error("Error fetching bills:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar faturas" },
-      { status: 500 }
-    );
+    return handleApiError(error, "buscar faturas");
   }
 }

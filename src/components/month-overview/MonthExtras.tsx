@@ -16,27 +16,14 @@ import { IncomeSplit } from "@/components/FinancialHealthSection";
 import { InvestmentDashboardCard } from "@/components/InvestmentDashboardCard";
 import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { useApi, type ApiCache } from "@/hooks/useApi";
+import type { CalendarOverview } from "@/lib/spending-views/month";
 import type { FinancialScoreResult } from "@/lib/financial-score";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
 import { cn, formatCurrency } from "@/lib/utils";
 import { LoadError, RowsSkeleton } from "./parts";
 import { monthQuery, spendingHref } from "./view";
 
-/** Parte de /api/summary usada aqui. */
-interface SummaryResponse {
-  summary: { income: number; expense: number };
-  savingsGoal: { goal: number; current: number; percentage: number | null; isAchieved: boolean } | null;
-  allBudgets: Array<{
-    categoryId: string;
-    categoryName: string;
-    budgetAmount: number;
-    spent: number;
-    percentage: number;
-    isOver: boolean;
-  }>;
-  fixedExpensesTotal: number;
-  installmentsTotal: number;
-}
+type ExtrasProps = { overview: CalendarOverview; cache: ApiCache };
 
 interface InstallmentChanges {
   ending: Array<{ description: string; currentInstallment: number; totalInstallments: number; monthlyAmount: number }>;
@@ -47,13 +34,13 @@ interface InstallmentChanges {
  * Bloco discreto no fim da página, com o que não responde "quanto gastei e para onde foi".
  * Começa fechado e só busca quando é aberto.
  */
-export function MonthExtras({ period, cache }: { period: MonthValue; cache: ApiCache }) {
+export function MonthExtras({ overview, cache }: ExtrasProps) {
   const [open, setOpen] = useState(false);
   const { canViewBudgets, canViewIncomes, canViewInvestments } = useSpacePermissions();
   const contents = [
     canViewBudgets && "orçamentos",
-    canViewIncomes && "meta de economia",
-    canViewIncomes && "saúde financeira",
+    canViewIncomes && "divisão da renda",
+    canViewIncomes && overview.scope === "personal" && "meta de economia e saúde financeira",
     "parcelas que mudam",
     canViewInvestments && "investimentos",
   ]
@@ -83,43 +70,36 @@ export function MonthExtras({ period, cache }: { period: MonthValue; cache: ApiC
         </button>
       </h2>
       <div id="mais-sobre-o-mes" hidden={!open}>
-        {open && <ExtrasContent period={period} cache={cache} />}
+        {open && <ExtrasContent overview={overview} cache={cache} />}
       </div>
     </section>
   );
 }
 
-function ExtrasContent({ period, cache }: { period: MonthValue; cache: ApiCache }) {
+function ExtrasContent({ overview, cache }: ExtrasProps) {
   const { canViewBudgets, canViewIncomes, canViewInvestments } = useSpacePermissions();
+  const { period, extras, totals } = overview;
   const query = monthQuery(period);
-  const summary = useApi<SummaryResponse>(`/api/summary?${query}`, cache);
-  const score = useApi<FinancialScoreResult>(canViewIncomes ? `/api/insights/financial-score?${query}` : null, cache);
+  const personalIncome = canViewIncomes && overview.scope === "personal";
+  const score = useApi<FinancialScoreResult>(personalIncome ? `/api/insights/financial-score?${query}` : null, cache);
   const installments = useApi<InstallmentChanges>(`/api/insights/installment-alerts?${query}`, cache);
 
   return (
     <div className="grid gap-x-14 gap-y-8 pb-4 pt-3 lg:grid-cols-2">
-      {summary.failed ? (
-        <LoadError title="Não foi possível carregar os números do mês" onRetry={summary.retry} />
-      ) : !summary.data ? (
-        <RowsSkeleton rows={4} label="Carregando os números do mês" />
-      ) : (
-        <>
-          {canViewBudgets && <Budgets budgets={summary.data.allBudgets} period={period} />}
-          {canViewIncomes && (
-            <div className="min-w-0 space-y-8">
-              <SavingsGoal goal={summary.data.savingsGoal} />
-              <IncomeSplit
-                income={summary.data.summary.income}
-                expense={summary.data.summary.expense}
-                fixedExpensesTotal={summary.data.fixedExpensesTotal}
-                installmentsTotal={summary.data.installmentsTotal}
-              />
-            </div>
-          )}
-        </>
+      {canViewBudgets && <Budgets budgets={extras.budgets} period={period} />}
+      {canViewIncomes && totals.income !== null && totals.balance !== null && (
+        <div className="min-w-0 space-y-8">
+          {personalIncome && <SavingsGoal goal={extras.savingsGoal} current={totals.balance} />}
+          <IncomeSplit
+            income={totals.income}
+            expense={totals.expense}
+            fixedExpensesTotal={extras.fixedExpensesTotal}
+            installmentsTotal={extras.installmentsTotal}
+          />
+        </div>
       )}
 
-      {canViewIncomes &&
+      {personalIncome &&
         (score.failed ? (
           <LoadError title="Não foi possível carregar a saúde financeira" onRetry={score.retry} />
         ) : !score.data ? (
@@ -144,7 +124,7 @@ function ExtrasContent({ period, cache }: { period: MonthValue; cache: ApiCache 
 const settingsLink =
   "rounded-sm text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Budgets({ budgets, period }: { budgets: SummaryResponse["allBudgets"]; period: MonthValue }) {
+function Budgets({ budgets, period }: { budgets: CalendarOverview["extras"]["budgets"]; period: MonthValue }) {
   return (
     <Section>
       <SectionHeader className="flex-row items-center justify-between">
@@ -164,12 +144,12 @@ function Budgets({ budgets, period }: { budgets: SummaryResponse["allBudgets"]; 
               leading={<CategoryIcon name={budget.categoryName} />}
               title={<span title={budget.categoryName}>{budget.categoryName}</span>}
               description={
-                budget.isOver ? (
+                budget.spent > budget.budgetAmount ? (
                   <span className="text-warning">
                     Passou {formatCurrency(budget.spent - budget.budgetAmount)} do limite
                   </span>
                 ) : (
-                  `${budget.percentage.toFixed(0)}% do limite`
+                  `${(budget.budgetAmount > 0 ? 100 * budget.spent / budget.budgetAmount : 0).toFixed(0)}% do limite`
                 )
               }
               value={<Money value={budget.spent} currency={false} />}
@@ -182,7 +162,8 @@ function Budgets({ budgets, period }: { budgets: SummaryResponse["allBudgets"]; 
   );
 }
 
-function SavingsGoal({ goal }: { goal: SummaryResponse["savingsGoal"] }) {
+function SavingsGoal({ goal, current }: { goal: number | null; current: number }) {
+  const percentage = goal ? (current / goal) * 100 : 0;
   return (
     <Section>
       <SectionHeader className="flex-row items-center justify-between">
@@ -194,12 +175,12 @@ function SavingsGoal({ goal }: { goal: SummaryResponse["savingsGoal"] }) {
       {goal ? (
         <div className="space-y-2 border-t py-3">
           <div className="flex items-baseline justify-between gap-4">
-            <Money value={goal.current} className="text-xl font-semibold" />
-            <span className="text-[13px] text-muted-foreground">de {formatCurrency(goal.goal)}</span>
+            <Money value={current} className="text-xl font-semibold" />
+            <span className="text-[13px] text-muted-foreground">de {formatCurrency(goal)}</span>
           </div>
-          <ComparisonBar value={goal.percentage ?? 0} max={100} />
+          <ComparisonBar value={percentage} max={100} />
           <p className="text-xs text-muted-foreground">
-            {goal.isAchieved ? "Meta atingida" : `${Math.max(0, goal.percentage ?? 0).toFixed(0)}% da meta`}
+            {current >= goal ? "Meta atingida" : `${Math.max(0, percentage).toFixed(0)}% da meta`}
           </p>
         </div>
       ) : (

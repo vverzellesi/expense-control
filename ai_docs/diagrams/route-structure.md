@@ -20,6 +20,9 @@ flowchart TB
 
     subgraph PROTECTED["Paginas Protegidas"]
         DASH["/dashboard"]
+        CASH["/caixa"]
+        DASH <-->|mês e ano| CASH
+        CASH <-->|mês de vencimento| BILLS
         TRANS["/transactions"]
         COMMIT["/compromissos"]
         INSTALL["/installments"]
@@ -75,7 +78,10 @@ flowchart TB
     end
 
     subgraph BILL_API["API Faturas"]
-        B1["/api/bills GET"]
+        B1["/api/bills GET · compatibilidade"]
+        BS["/api/bills/statements GET"]
+        TR["/api/purchase-trail GET"]
+        CF["/api/cash-flow GET"]
         B2["/api/bill-payments GET POST"]
         B3["/api/bill-payments/[id] GET PUT DELETE"]
     end

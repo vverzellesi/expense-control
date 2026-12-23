@@ -14,7 +14,7 @@ export const canViewIncomes = (ctx: AccessContext) => ctx.permissions?.canViewIn
 export const canViewBudgets = (ctx: AccessContext) => ctx.permissions?.canViewBudgets() ?? true;
 export const canViewInvestments = (ctx: AccessContext) => ctx.permissions?.canViewInvestments() ?? true;
 
-export const isInSpace = (ctx: AccessContext) => "spaceId" in ctx.ownerFilter;
+export const isInSpace = (ctx: AccessContext) => "spaceId" in ctx.ownerFilter && ctx.ownerFilter.spaceId != null;
 
 /** Tira os lançamentos privados de outras pessoas. Privado sem autor gravado continua visível. */
 export function withoutOthersPrivate(ctx: AccessContext): Prisma.TransactionWhereInput {

@@ -30,7 +30,7 @@ export const SPENDING_SELECT = {
   recurringExpenseId: true,
   installment: { select: { startDate: true, totalInstallments: true } },
   investmentTransaction: { select: { id: true } },
-  pluggyLinks: { select: { creditKind: true } },
+  pluggyLinks: { select: { creditKind: true, disposition: true, sourceStatus: true, billId: true } },
   createdByUserId: true,
   isPrivate: true,
 } as const;

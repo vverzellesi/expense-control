@@ -29,6 +29,8 @@ vi.mock("@/lib/db", async () => ({ default: (await import("../mocks/memory-db"))
 
 import { GET } from "@/app/api/commitments/route";
 import { GET as installmentsReport } from "@/app/api/reports/installments/route";
+import { dueThisMonth } from "@/components/month-overview/view";
+import { monthItems } from "@/components/commitments/month-view";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 
 const noon = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12);
@@ -89,7 +91,7 @@ describe("GET /api/commitments", () => {
     for (const rows of Object.values(db)) rows.length = 0;
     Object.assign(context, { userId: "user-1", spaceId: null, role: null, error: null });
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); });
 
   it("sem dados devolve o mês corrente zerado e renda nula", async () => {
     const data = await load();
@@ -191,7 +193,9 @@ describe("GET /api/commitments", () => {
     add({ description: "PIX Aluguel", amount: -1000, isFixed: true });
     const data = await load();
     expect(data.months[0].fixed).toBe(1000);
-    expect(data.unlinkedCharges).toEqual([]);
+    expect(data.unlinkedCharges).toHaveLength(1);
+    expect(data.forecast).toMatchObject({ minimum: 0, maximum: 1000, reviews: [{ recurringId: "aluguel" }] });
+    expect(data.fixed[0].lastChargeDate).toBeNull();
   });
 
   it("lançamento fixo sem recorrente é classificado e só conta no próprio mês", async () => {
@@ -213,6 +217,17 @@ describe("GET /api/commitments", () => {
     addRecurring("curso", "Curso Exemplo", 100);
     add({ description: "Curso Exemplo 2/2", isInstallment: true, currentInstallment: 2, totalInstallments: 2, isFixed: true, recurringExpenseId: "curso" });
     expect((await load()).months[0]).toMatchObject({ installments: 100, fixed: 0, total: 100 });
+  });
+
+  it("mantém a parcela futura vinculada só uma vez nas duas listas", async () => {
+    addRecurring("curso", "Curso Exemplo", 100);
+    add({ description: "Curso Exemplo 2/2", date: noon(2026, 12, 28), isInstallment: true,
+      currentInstallment: 2, totalInstallments: 2, isFixed: true, recurringExpenseId: "curso" });
+    const data = await load();
+    const due = dueThisMonth(data, { year: 2026, month: 12, day: 22 });
+    expect(due.items.map(({ amount, status }) => [amount, status])).toEqual([[100, "confirmed"]]);
+    expect(monthItems(data, "2026-12", "2026-12-22")).toHaveLength(1);
+    expect(due.total).toBe(100);
   });
 
   it("recorrente inativa e lançamentos excluídos ficam de fora", async () => {
@@ -338,6 +353,15 @@ describe("GET /api/commitments", () => {
     });
   });
 
+  it("não cruza origens pessoais com espaços do mesmo titular", async () => {
+    addRecurring("rent", "Aluguel", 1000, { origin: "Conta", categoryId: "home" });
+    add({ description: "Boleto Aluguel", origin: "Conta", categoryId: "home", amount: -1000, spaceId: "space-1" });
+    addRecurring("space", "Conta do espaço", 500, { spaceId: "space-1" });
+    const data = await load();
+    expect(data.fixed.map(({ id }) => id)).toEqual(["rent"]);
+    expect(data.forecast).toMatchObject({ minimum: 1000, maximum: 1000, reviews: [] });
+  });
+
   it("bate com o relatório de parcelas", async () => {
     addPurchase("a", noon(2026, 6, 10), 12, 100);
     addPurchase("b", noon(2026, 12, 31), 4, 33.33, {}, 1);
@@ -362,6 +386,30 @@ describe("GET /api/commitments", () => {
       addRecurring("netflix", "Netflix", 40, { ...space, userId: "user-1" });
       add({ ...space, type: "INCOME", description: "Salário", amount: 1000, date: noon(2026, 11, 5), userId: "user-1" });
       Object.assign(context, { spaceId: "space-1", role: "MEMBER" });
+    });
+
+    it.each(["ADMIN", "MEMBER", "LIMITED"] as const)("não usa boleto privado ou pessoal como evidência para %s", async (role) => {
+      context.role = role;
+      addRecurring("rent", "Aluguel", 800, { ...space, origin: "Conta", categoryId: "home" });
+      const before = await load();
+      const boleto = { description: "Boleto Aluguel", amount: -800, origin: "Conta", categoryId: "home" };
+      add({ ...boleto, ...space, isPrivate: true, userId: "user-2" });
+      add({ ...boleto, pluggyLinks: [{ creditKind: null }] });
+      add({ ...boleto, ...space, pluggyLinks: [{ creditKind: null }] });
+      expect(await load()).toEqual(before);
+    });
+
+    it("não completa o histórico de boletos com meses privados, de outro espaço ou da Pluggy", async () => {
+      addRecurring("rent", "Aluguel residencial", 700, { ...space, categoryId: "home", origin: "Conta" });
+      const boleto = { ...space, description: "Boleto Banco Exemplo", categoryId: "home", amount: -730, origin: "Conta" };
+      add(boleto);
+      add({ ...boleto, date: noon(2026, 11, 10) });
+      add({ ...boleto, date: noon(2026, 10, 10), userId: "user-2", isPrivate: true });
+      add({ ...boleto, date: noon(2026, 10, 10), spaceId: "other" });
+      add({ ...boleto, date: noon(2026, 10, 10), pluggyLinks: [{ creditKind: null }] });
+      expect((await load()).forecast?.reviews).toEqual([]);
+      add({ ...boleto, date: noon(2026, 10, 10) });
+      expect((await load()).forecast?.reviews).toHaveLength(1);
     });
 
     it("só usa os dados do espaço, de todos os membros", async () => {

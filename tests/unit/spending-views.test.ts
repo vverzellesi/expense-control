@@ -64,6 +64,11 @@ vi.mock("@/lib/db", () => {
       calls.push(name);
       return (db[name] ?? []).filter((row) => matches(row, where));
     },
+    findFirst: async ({ where }: { where: Row }) => {
+      calls.push(name + ".latest");
+      return db[name].filter(row => matches(row, where))
+        .sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))[0] ?? null;
+    },
     findUnique: async ({ where }: { where: { key_userId: Row } }) => {
       calls.push(name);
       return (db[name] ?? []).find((row) => matches(row, where.key_userId)) ?? null;
@@ -79,7 +84,7 @@ import { GET as duplicates } from "@/app/api/insights/duplicates/route";
 import { GET as transactionsRoute } from "@/app/api/transactions/route";
 import { GET as monthRoute } from "@/app/api/spending/month/route";
 import { GET as exploreRoute } from "@/app/api/spending/explore/route";
-import type { MonthOverview } from "@/lib/spending-views/month";
+import type { CalendarOverview, MonthOverview } from "@/lib/spending-views/month";
 import type { SpendingAlert } from "@/lib/spending-views/alerts";
 import type { ExploreGroupRow, ExplorePurchaseRow, ExploreResult } from "@/lib/spending-views/explore";
 
@@ -131,7 +136,7 @@ async function call(handler: unknown, query = "", status = 200) {
   expect(response.status).toBe(status);
   return response.json();
 }
-const month = (year: number, m: number): Promise<MonthOverview> => call(monthRoute, "month=" + m + "&year=" + year);
+const month = (year: number, m: number): Promise<CalendarOverview> => call(monthRoute, "month=" + m + "&year=" + year);
 const explore = (params: Record<string, string>): Promise<ExploreResult> => call(exploreRoute, new URLSearchParams(params).toString());
 
 const cents = (value: number) => Math.round(value * 100);
@@ -143,7 +148,9 @@ const purchases = (result: ExploreResult) => result.rows as ExplorePurchaseRow[]
 async function expectConsistentMonth(year: number, m: number) {
   const data = await call(summary, "month=" + m + "&year=" + year);
   const view = await month(year, m);
-  expect(view.totals).toMatchObject({ expense: data.summary.expense, income: data.summary.income, balance: data.summary.balance });
+  const expense = data.comparison.monthToDate?.expense.current ?? data.summary.expense;
+  const income = data.comparison.monthToDate?.income.current ?? data.summary.income;
+  expect(view.totals).toMatchObject({ expense, income, balance: sum([income, -expense]) });
   expect(view.refunds).toEqual(data.refunds);
   expect(view.billEvidence).toEqual(data.billEvidence);
   expect(view.comparison.previousMonth.expense).toBe(data.comparison.previousMonth.expense);
@@ -158,7 +165,7 @@ async function expectConsistentMonth(year: number, m: number) {
   const period = { month: String(m), year: String(year) };
   const top = await explore(period);
   expect(top.level).toBe("category");
-  expect(top.total).toBe(data.summary.expense);
+  expect(top.total).toBe(expense);
   expect(sum(groups(top).map((row) => row.total))).toBe(top.total);
   expect(top.comparison).toMatchObject(view.comparison.expense);
   for (const category of groups(top)) {
@@ -209,7 +216,7 @@ beforeEach(() => {
   Object.assign(context, { userId: "user-1", spaceId: null, role: "ADMIN", error: null });
   calls.length = 0;
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 describe("somas iguais em todos os níveis e no resumo", () => {
   it("estorno, sem categoria, parcelas, centavos e último dia do mês", async () => {
@@ -267,9 +274,10 @@ describe("somas iguais em todos os níveis e no resumo", () => {
     add({ amount: -150, date: noon(2026, 12, 22) });
     add({ amount: -300, date: noon(2026, 12, 28), description: "Agendado" });
     const { view, top } = await expectConsistentMonth(2026, 12);
-    expect(view.totals).toMatchObject({ expense: 450, expenseToDate: 150, expenseScheduled: 300 });
+    expect(view.totals).toMatchObject({ expense: 150, expenseToDate: 150, expenseScheduled: 300 });
+    expect(top.scheduled).toBe(300);
     expect(view.comparison).toMatchObject({ basis: "sameDay", throughDay: 22, previousThroughDay: 22, expense: { current: 150, previous: 100, difference: 50, change: 50 } });
-    expect(groups(top)[0]).toMatchObject({ total: 450, comparison: { current: 150, previous: 100 } });
+    expect(groups(top)[0]).toMatchObject({ total: 150, comparison: { current: 150, previous: 100 } });
   });
 });
 
@@ -494,6 +502,21 @@ describe("acesso", () => {
     }
   });
 
+  it("não infere renda ou compras privadas do outro membro nem pela fatura nomeada", async () => {
+    Object.assign(context, { spaceId: "space-1", role: "ADMIN" });
+    const secret = { spaceId: "space-1", userId: "user-2", createdByUserId: "user-2", isPrivate: true };
+    db.origin.push({ spaceId: "space-1", name: "Cartão Aurora", type: "CREDIT_CARD", billingCycleDay: 20 });
+    add({ spaceId: "space-1", amount: -110, description: "Fatura Aurora", date: noon(2026, 11, 24) });
+    add({ ...secret, description: "Renda privada", type: "INCOME", amount: 1000 });
+    add({ ...secret, description: "Loja privada", origin: "Cartão Aurora", amount: -90 });
+    const view = await month(2026, 11);
+    expect(view.totals).toMatchObject({ expense: 175, income: 3000 });
+    expect(view.billEvidence).toMatchObject({ ignoredTotal: 0, undetailedTotal: 110 });
+    const list = await explore({ month: "11", year: "2026", level: "transaction" });
+    expect(list.total).toBe(view.totals.expense);
+    expect(JSON.stringify([view, list])).not.toMatch(/Renda privada|Loja privada/);
+  });
+
   it("membro limitado vê só os próprios lançamentos, sem renda nem orçamento", async () => {
     Object.assign(context, { spaceId: "space-1", role: "LIMITED" });
     const view = await month(2026, 11);
@@ -528,12 +551,42 @@ describe("agrupamento por conta", () => {
 });
 
 describe("custo", () => {
-  it("sem fatura no período faz três consultas na visão do mês e duas na exploração", async () => {
+  it("sem fatura no período faz cinco consultas na visão do mês incluindo meta e atualização e duas na exploração", async () => {
     add();
     await month(2026, 11);
-    expect([...calls].sort()).toEqual(["billPayment", "budget", "transaction"]);
+    expect([...calls].sort()).toEqual(["billPayment", "budget", "settings", "transaction", "transaction.latest"]);
     calls.length = 0;
     await explore({ month: "11", year: "2026" });
     expect([...calls].sort()).toEqual(["billPayment", "transaction"]);
+  });
+});
+
+describe("dados do calendário", () => {
+  it("não usa o lançamento futuro como última atualização do realizado ou como gasto do orçamento", async () => {
+    const updatedAt = noon(2026, 12, 2);
+    add({ date: noon(2026, 12, 1), amount: -15, updatedAt });
+    add({ date: noon(2026, 12, 23), amount: -60, updatedAt: noon(2026, 12, 5) });
+    addBudget("compras", 50);
+    db.settings.push({ key: "savingsGoal", userId: "user-1", value: "20.01" });
+    const view = await month(2026, 12);
+    expect(view.updatedAt).toBe(updatedAt.toISOString());
+    expect(view.extras).toMatchObject({ savingsGoal: 20.01, budgets: [{ spent: 15, budgetAmount: 50 }] });
+    expect(view.alerts).toEqual([]);
+  });
+
+  it.each([8, 9, 10, 11])("sinaliza ciclo incerto nas duas simulações de fechamento do mês %i", async m => {
+    const card = { name: "Cartão Aurora", type: "CREDIT_CARD", billingCycleDay: 28, userId: "user-1" };
+    db.origin.push(card);
+    add({ origin: card.name, amount: -55, date: noon(2026, m - 1, 20) });
+    add({ description: "Fatura Aurora", amount: -80, date: noon(2026, m, 5) });
+    const before = await month(2026, m);
+    expect(before.billEvidence).toMatchObject({ ignoredTotal: 55, undetailedTotal: 25 });
+    card.billingCycleDay = 12;
+    const after = await month(2026, m);
+    for (const view of [before, after]) {
+      expect(view.cycleUncertain?.current).toBe(true);
+      expect(view.totals.expense).toBe(view.billEvidence?.undetailedTotal);
+    }
+    expect((await explore({ month: String(m), year: "2026" })).total).toBe(after.totals.expense);
   });
 });

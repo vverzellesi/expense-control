@@ -4,6 +4,7 @@ import {
   buildSpendingLedger,
   entriesBetween,
   isRefundTransaction,
+  isPendingCardEntry,
   countPurchases,
   perTransaction,
   refundsOf,
@@ -308,5 +309,15 @@ describe("buildSpendingLedger", () => {
     expect(totalOf(ledger.expenses)).toBe(0);
     expect(segmentsOf(ledger.expenses)).toEqual({ current: 0, fixed: 0, inheritedInstallments: 0, debtCost: 0, total: 0 });
     expect(totalsByCategory(ledger.expenses)).toEqual([]);
+  });
+});
+
+describe("confirmação no cartão", () => {
+  const pending = { creditKind: null, sourceStatus: "PENDING", disposition: "created" };
+  it("só destaca pendência ativa e sem confirmação posterior", () => {
+    expect(isPendingCardEntry(tx())).toBe(false);
+    expect(isPendingCardEntry(tx({ pluggyLinks: [pending] }))).toBe(true);
+    expect(isPendingCardEntry(tx({ pluggyLinks: [{ ...pending, disposition: "superseded" }] }))).toBe(false);
+    expect(isPendingCardEntry(tx({ pluggyLinks: [pending, { ...pending, sourceStatus: "POSTED" }] }))).toBe(false);
   });
 });

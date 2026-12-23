@@ -347,4 +347,25 @@ sequenceDiagram
 
 Visão do mês (`/api/spending/month`) e exploração (`/api/spending/explore`) partem do mesmo resultado. `src/lib/spending-views/` guarda o período equivalente (`period.ts`), as permissões do espaço (`access.ts`), os alertas (`alerts.ts`) e a montagem das respostas (`month.ts` e `explore.ts`).
 
-Doze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta. O cálculo de gastos (12) é compartilhado por todos os endpoints que mostram gasto.
+## 13. Visões financeiras
+
+```mermaid
+flowchart TD
+    AUTH["Titular, espaço e permissões"] --> M["GET /api/spending/month e /api/spending/explore"]
+    M --> L["Consumo e receitas até a data de corte"]
+    AUTH --> C["GET /api/cash-flow"]
+    C --> E["Extrato por conta e data da liquidação"]
+    L --> D["Diferença entre gastos e saídas"]
+    E --> D
+    AUTH --> F["GET /api/bills/statements"]
+    F --> B["Cartão e mês de vencimento"]
+    B --> S["Evidência bancária pessoal ou estimativa identificada"]
+    AUTH --> T["GET /api/purchase-trail · pessoal"]
+    T --> S
+    AUTH --> P["GET /api/commitments"]
+    P --> R["Previsão e hipóteses de duplicidade"]
+```
+
+A fatura bancária exige associação única entre vínculo, contagem, débitos e créditos. A confirmação de pagamento exige o débito correspondente. O PDF é conferido no navegador. Nenhuma dessas consultas grava dados financeiros.
+
+Treze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta. O cálculo de gastos (12) é compartilhado por todos os endpoints que mostram gasto.

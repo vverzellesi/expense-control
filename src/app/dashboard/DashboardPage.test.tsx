@@ -40,7 +40,18 @@ const LONG_NAME = "Reforma e manutenção do apartamento com um nome bem comprid
 function month(overrides: Record<string, unknown> = {}) {
   return {
     period: { month: 12, year: 2026, status: "current" },
-    totals: { expense: 130000, expenseToDate: 123456.78, expenseScheduled: 6543.22, income: 200000, balance: 70000 },
+    totals: { expense: 123456.78, expenseToDate: 123456.78, expenseScheduled: 6543.22, income: 200000, balance: 76543.22 },
+    details: { expenses: [], incomes: [], futureExpenses: [], futureIncomes: [] },
+    asOf: "2026-12-23T20:00:00Z",
+    scope: "personal",
+    categories: [row("uncategorized", "Sem categoria", 90, 10, 3), row("c1", LONG_NAME, 80, 70)],
+    merchants: [row("Pão & Cia", "Pão & Cia", 80, 0, 2)],
+    extras: {
+      savingsGoal: 1000,
+      budgets: [{ categoryId: "c1", categoryName: "Moradia", budgetAmount: 100, spent: 50 }],
+      fixedExpensesTotal: 10,
+      installmentsTotal: 10,
+    },
     comparison: {
       basis: "sameDay",
       throughDay: 23,
@@ -81,14 +92,6 @@ const commitments = {
   unlinkedCharges: [],
 };
 
-const summary = {
-  summary: { income: 200000, expense: 130000 },
-  savingsGoal: { goal: 1000, current: 500, percentage: 50, isAchieved: false },
-  allBudgets: [{ categoryId: "c1", categoryName: "Moradia", budgetAmount: 100, spent: 50, percentage: 50, isOver: false }],
-  fixedExpensesTotal: 10,
-  installmentsTotal: 10,
-};
-
 type Reply = { status?: number; body?: unknown };
 let replies: Record<string, () => Reply>;
 const requested: string[] = [];
@@ -113,12 +116,7 @@ beforeEach(() => {
   replies = {
     "/api/settings": () => ({ body: { value: "true" } }),
     "/api/spending/month": () => ({ body: month() }),
-    "level=category": () => ({
-      body: { rows: [row("uncategorized", "Sem categoria", 90, 10, 3), row("c1", LONG_NAME, 80, 70)] },
-    }),
-    "level=merchant": () => ({ body: { rows: [row("Pão & Cia", "Pão & Cia", 80, 0, 2)] } }),
     "/api/commitments": () => ({ body: commitments }),
-    "/api/summary": () => ({ body: summary }),
     "financial-score": () => ({ body: { score: 53, factors: {} } }),
     "installment-alerts": () => ({ body: { ending: [], starting: [] } }),
   };
@@ -136,30 +134,30 @@ async function open() {
   return view;
 }
 
-const line = (label: string) => screen.queryByText(label)?.closest("div");
-
 describe("Visão do mês", () => {
-  it("mostra gasto até hoje, renda, o que vence e o que fica livre", async () => {
+  it("mostra gasto até hoje, renda e resultado sem abater a previsão", async () => {
     await open();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("dezembro 2026");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Visão do mês");
+    expect(screen.getByText(/01 a 23 de dezembro de 2026/)).toBeInTheDocument();
     const resumo = screen.getByRole("region", { name: "Resumo do mês" });
-    expect(resumo).toHaveTextContent("Gasto até hoje, 23 de dezembro");
+    expect(resumo).toHaveTextContent("Gasto registrado até hoje");
     expect(resumo).toHaveTextContent("123.456,78");
-    expect(line("Ainda vence até 31/12")).toHaveTextContent("1.000,00");
-    // 200.000,00 − 123.456,78 − 1.000,00
-    expect(line("Livre até o fim do mês")).toHaveTextContent("75.543,22");
+    expect(within(resumo).getByRole("link", { name: /Receitas do período/ })).toHaveTextContent("200.000,00");
+    expect(within(resumo).getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("76.543,22");
+    expect(screen.getByRole("link", { name: /Internet/ })).toHaveTextContent("1.000,00");
   });
 
-  it("faz cinco buscas no mês atual, sem repetir, e deixa o resto para quando abrir", async () => {
+  it("busca o mês uma vez e deixa os demais indicadores para quando abrir", async () => {
     await open();
-    expect(calls()).toHaveLength(5);
-    expect(new Set(calls()).size).toBe(5);
+    expect(calls()).toHaveLength(2);
+    expect(new Set(calls()).size).toBe(2);
     fireEvent.click(screen.getByRole("button", { name: /Mais sobre o mês/ }));
     expect(await screen.findByRole("link", { name: /Moradia/ })).toHaveTextContent("50% do limite");
     expect(await screen.findByText("Saúde financeira: 53 de 100")).toBeInTheDocument();
     expect(screen.getByText("Meta de economia")).toBeInTheDocument();
     expect(screen.getByText("cartão de investimentos")).toBeInTheDocument();
-    expect(calls()).toHaveLength(8);
+    expect(calls()).toHaveLength(4);
+    expect(calls("/api/summary")).toHaveLength(0);
   });
 
   it("leva categoria e estabelecimento para gastos e mostra a revisão por último", async () => {
@@ -199,31 +197,35 @@ describe("Visão do mês", () => {
     replies["/api/spending/month"] = () => ({
       body: month({
         period: { month: 11, year: 2026, status: "closed" },
-        comparison: { ...month().comparison, basis: "fullMonth", previousMonth: { month: 10, year: 2026, expense: 1 } },
+        totals: { ...month().totals, expense: 130000, expenseToDate: 130000, expenseScheduled: 0, balance: 70000 },
+        comparison: { ...month().comparison, basis: "fullMonth", throughDay: 30, previousMonth: { month: 10, year: 2026, expense: 1 } },
       }),
     });
     await open();
     const resumo = screen.getByRole("region", { name: "Resumo do mês" });
-    expect(resumo).toHaveTextContent("Gasto no mês");
+    expect(resumo).toHaveTextContent("Gasto registrado no mês");
     expect(resumo).toHaveTextContent("130.000,00");
-    expect(line("Saldo do mês")).toHaveTextContent("70.000,00");
+    expect(within(resumo).getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("70.000,00");
     expect(screen.queryByText("Ainda vence")).toBeNull();
-    expect(calls()).toHaveLength(3);
+    expect(calls()).toHaveLength(1);
   });
 });
 
 describe("permissões", () => {
-  it("sem ver renda, esconde Entrou, Livre, meta e saúde financeira", async () => {
+  it("sem ver renda, esconde receitas, resultado, meta e saúde financeira", async () => {
     vi.mocked(useSpacePermissions).mockReturnValue({
       ...permissions, canViewIncomes: false, canViewBudgets: false, canViewInvestments: false, canEditTransactions: false,
     });
     replies["/api/spending/month"] = () => ({
-      body: month({ totals: { ...month().totals, income: null, balance: null } }),
+      body: month({
+        scope: "own", totals: { ...month().totals, income: null, balance: null },
+        details: { ...month().details, incomes: null, futureIncomes: null },
+      }),
     });
     await open();
-    expect(screen.queryByText("Entrou no mês")).toBeNull();
-    expect(screen.queryByText("Livre até o fim do mês")).toBeNull();
-    expect(line("Ainda vence até 31/12")).toHaveTextContent("1.000,00");
+    expect(screen.queryByText("Receitas do período")).toBeNull();
+    expect(screen.queryByText("Receitas menos gastos")).toBeNull();
+    expect(screen.getByRole("link", { name: /Internet/ })).toHaveTextContent("1.000,00");
     expect(screen.queryByRole("link", { name: "Adicionar" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Mais sobre o mês/ }));
@@ -257,10 +259,10 @@ describe("estados", () => {
     expect(await screen.findByRole("region", { name: "Resumo do mês" })).toBeInTheDocument();
   });
 
-  it("falha dos compromissos não derruba o resto nem inventa o valor livre", async () => {
+  it("falha dos compromissos preserva o resultado registrado", async () => {
     replies["/api/commitments"] = () => ({ status: 500 });
     await open();
-    expect(line("Livre até o fim do mês")).toHaveTextContent("Indisponível");
+    expect(screen.getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("76.543,22");
     expect(screen.getByRole("alert")).toHaveTextContent("compromissos");
     expect(screen.getByRole("link", { name: /Pão & Cia/ })).toBeInTheDocument();
   });

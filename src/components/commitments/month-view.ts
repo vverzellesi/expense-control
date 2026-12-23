@@ -28,6 +28,7 @@ export interface MonthItem {
   date: string;
   amount: number;
   isPaid: boolean;
+  confirmed?: boolean;
   /** Só em parcelas. */
   parcelNumber?: number;
   source: CommitmentSource;
@@ -105,6 +106,15 @@ export function monthItems(data: CommitmentsResponse, key: string, today: string
     ["subscription", data.subscriptions],
   ] as const) {
     for (const item of list) {
+      if (key === data.currentMonth && data.forecast?.reviews.some(({ recurringId }) => recurringId === item.id)) continue;
+      const records = item.charges?.filter(({ date }) => date.startsWith(key));
+      if (records?.length) {
+        records.filter(({ isInstallment }) => !isInstallment).forEach(({ date, amount }, index) => items.push({
+          key: `${item.id}-${date}-${index}`, kind, description: item.description,
+          date, amount, isPaid: date <= today, confirmed: date > today, source: { type: "recurring", item },
+        }));
+        continue;
+      }
       const add = (date: string, isPaid: boolean) =>
         items.push({
           key: `${item.id}-${date}`,
@@ -138,6 +148,7 @@ export function monthItems(data: CommitmentsResponse, key: string, today: string
         date: parcel.date,
         amount: parcel.amount,
         isPaid: parcel.status === "charged",
+        confirmed: parcel.status === "recorded",
         parcelNumber: parcel.number,
         source: { type: "installment", item },
       });
@@ -153,6 +164,7 @@ export function monthItems(data: CommitmentsResponse, key: string, today: string
       date: item.date,
       amount: item.amount,
       isPaid: item.date <= today,
+      confirmed: item.date > today,
       source: { type: "unlinked", item },
     });
   }
@@ -237,7 +249,7 @@ export interface Note {
 /** O que a pessoa precisa ver primeiro na linha. */
 export function alertFor(item: MonthItem, data: CommitmentsResponse, today: string): Note | null {
   const days = daysBetween(today, item.date);
-  if (!item.isPaid && days < 0) return { text: "Vencida", tone: "destructive" };
+  if (!item.isPaid && days < 0) return { text: "Sem lançamento", tone: "warning" };
   if (item.source.type === "recurring") {
     const increase = increaseFor(data, item.source.item.id);
     if (increase && isRelevantIncrease(increase)) {

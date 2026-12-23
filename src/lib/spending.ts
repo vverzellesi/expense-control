@@ -53,7 +53,21 @@ export interface SpendingTransaction {
   recurringExpenseId?: string | null;
   installment?: { startDate: Date; totalInstallments: number } | null;
   investmentTransaction?: { id: string } | null;
-  pluggyLinks?: Array<{ creditKind: string | null }>;
+  pluggyLinks?: Array<{
+    creditKind: string | null;
+    sourceStatus?: string;
+    disposition?: string;
+    billId?: string | null;
+  }>;
+}
+
+/** Um mesmo lançamento pode conservar vínculos de sincronizações anteriores. */
+export function isPendingCardEntry(tx: SpendingTransaction): boolean {
+  const active = (tx.pluggyLinks ?? []).filter(
+    (link) => !link.disposition || ["created", "adopted", "pending"].includes(link.disposition)
+  );
+  return active.some((link) => link.sourceStatus === "PENDING") &&
+    !active.some((link) => link.sourceStatus === "POSTED");
 }
 
 export interface BillPaymentRecord {
