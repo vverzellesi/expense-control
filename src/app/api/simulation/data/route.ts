@@ -4,6 +4,7 @@ import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/a
 import { visibleRecurring, visibleTransactions } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
+import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 
@@ -35,9 +36,10 @@ export async function GET() {
         : 0;
 
     // 2. Active recurring expenses with effective amounts
-    const activeRecurring = await prisma.recurringExpense.findMany({
-      where: { ...visibleRecurring(ctx), isActive: true },
-    });
+    const activeRecurring = await withoutDetailedBills(
+      ctx,
+      await prisma.recurringExpense.findMany({ where: { ...visibleRecurring(ctx), isActive: true } })
+    );
 
     // Busca o valor mais recente de cada recurring numa query só (evita N+1).
     const recurringIds = activeRecurring.map((r) => r.id);

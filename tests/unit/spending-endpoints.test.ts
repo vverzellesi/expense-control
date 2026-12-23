@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import type { Row } from "../mocks/memory-db";
 
 /**
  * Garantias entre endpoints: o mesmo mês tem o mesmo gasto em todas as telas. O banco é
  * um arquivo em memória que aplica os filtros de verdade (datas, dono, exclusão).
  */
-type Row = Record<string, unknown>;
 
 const { db, context } = vi.hoisted(() => ({
   db: {
-    transaction: [] as Row[],
-    billPayment: [] as Row[],
-    installment: [] as Row[],
-    recurringExpense: [] as Row[],
-    origin: [] as Row[],
-    budget: [] as Row[],
-    category: [] as Row[],
-    settings: [] as Row[],
-    investmentSnapshot: [] as Row[],
-  } as Record<string, Row[]>,
+    transaction: [] as Record<string, unknown>[],
+    billPayment: [] as Record<string, unknown>[],
+    installment: [] as Record<string, unknown>[],
+    recurringExpense: [] as Record<string, unknown>[],
+    origin: [] as Record<string, unknown>[],
+    budget: [] as Record<string, unknown>[],
+    category: [] as Record<string, unknown>[],
+    settings: [] as Record<string, unknown>[],
+    investmentSnapshot: [] as Record<string, unknown>[],
+  } as Record<string, Record<string, unknown>[]>,
   context: { userId: "user-1", spaceId: null as string | null },
 }));
 
@@ -39,43 +39,7 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
-vi.mock("@/lib/db", () => {
-  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
-  const matches = (row: Row, where: Row = {}): boolean =>
-    Object.entries(where).every(([field, condition]) => {
-      if (condition === undefined || field === "user") return true;
-      if (field === "OR") return (condition as Row[]).some((option) => matches(row, option));
-      const value = comparable(row[field] ?? null) as number;
-      if (condition === null || typeof condition !== "object" || condition instanceof Date) {
-        return value === comparable(condition);
-      }
-      return Object.entries(condition).every(([operator, raw]) => {
-        const expected = comparable(raw) as number;
-        if (operator === "in") return (raw as unknown[]).includes(row[field]);
-        if (operator === "not") return value !== expected;
-        if (operator === "gte") return value >= expected;
-        if (operator === "lte") return value <= expected;
-        if (operator === "gt") return value > expected;
-        throw new Error(`operador não suportado no teste: ${operator}`);
-      });
-    });
-  const model = (name: string) => ({
-    findMany: async ({ where, include, select }: { where?: Row; include?: Row; select?: Row } = {}) =>
-      db[name]
-        .filter((row) => matches(row, where))
-        .map((row) => {
-          const nested = ((include ?? select)?.transactions as { where?: Row } | undefined)?.where;
-          if (!nested) return row;
-          const key = name === "installment" ? "installmentId" : "recurringExpenseId";
-          return { ...row, transactions: db.transaction.filter((t) => t[key] === row.id && matches(t, nested)) };
-        }),
-    findUnique: async ({ where }: { where: { key_userId: Row } }) =>
-      db[name].find((row) => matches(row, where.key_userId)) ?? null,
-    aggregate: async () => ({ _sum: { currentValue: 0 } }),
-    upsert: async () => ({}),
-  });
-  return { default: new Proxy({}, { get: (_target, name: string) => model(name in db ? name : "settings") }) };
-});
+vi.mock("@/lib/db", async () => ({ default: (await import("../mocks/memory-db")).createMemoryPrisma(db) }));
 
 import { GET as summary } from "@/app/api/summary/route";
 import { GET as annual } from "@/app/api/reports/annual/route";
@@ -309,6 +273,59 @@ describe("gasto igual em todos os endpoints", () => {
         "Loja Exemplo (4/6)", "Loja Exemplo (5/6)", "Loja Exemplo (6/6)",
       ]);
       expect(new Set(upcomingInstallments.map((parcel: Row) => parcel.id)).size).toBe(3);
+    });
+  });
+
+  describe("recorrente que é fatura de cartão", () => {
+    const addRecurring = (description: string, amount: number) =>
+      db.recurringExpense.push({
+        id: description, description, defaultAmount: amount, dayOfMonth: 28, type: "EXPENSE", origin: "Conta Exemplo", categoryId: null,
+        category: null, isActive: true, autoGenerate: true, userId: "user-1", spaceId: null,
+      });
+    /** Recorrentes de despesa em dez/2026 e no mês seguinte, nos três endpoints. */
+    async function projected() {
+      const { months } = await get(projection, "months=2");
+      const simulated = (await get(simulationData)).months;
+      const insight = await get(insightProjection, "month=12&year=2026");
+      return {
+        projection: months.map((month: Row) => month.recurringExpenses),
+        simulation: simulated.slice(0, 2).map((month: Row) => month.recurringExpenses),
+        insight: insight.pendingTotal,
+      };
+    }
+    const only = (amount: number) => ({ projection: [amount, amount], simulation: [amount, amount], insight: amount });
+
+    beforeEach(() => {
+      db.origin.push(
+        { name: "Cartão Exemplo", type: "CREDIT_CARD", billingCycleDay: 28, userId: "user-1", spaceId: null },
+        { name: "Conta Exemplo", type: "DEBIT", billingCycleDay: null, userId: "user-1", spaceId: null }
+      );
+      addRecurring("Aluguel", 1000);
+    });
+
+    it.each(["Fatura Exemplo", "Pagamento Fatura Exemplo", "Fatura do cartão"])("%s não soma quando as compras estão gravadas", async (description) => {
+      add({ origin: "Cartão Exemplo", date: noon(2026, 11, 20) });
+      addRecurring(description, 900);
+      expect(await projected()).toEqual(only(1000));
+    });
+
+    it("sem compras recentes gravadas continua somando", async () => {
+      add({ origin: "Cartão Exemplo", date: noon(2026, 9, 20) });
+      addRecurring("Fatura Exemplo", 900);
+      expect(await projected()).toEqual(only(1900));
+    });
+
+    it("receita com nome de fatura não é fatura de cartão", async () => {
+      add({ origin: "Cartão Exemplo", date: noon(2026, 11, 20) });
+      addRecurring("Fatura Exemplo", 900);
+      db.recurringExpense[1].type = "INCOME";
+      expect((await get(projection, "months=2")).months.map((month: Row) => month.recurringIncome)).toEqual([900, 900]);
+    });
+
+    it("fatura de internet continua somando", async () => {
+      add({ origin: "Cartão Exemplo", date: noon(2026, 11, 20) });
+      addRecurring("Fatura de internet", 90);
+      expect(await projected()).toEqual(only(1090));
     });
   });
 

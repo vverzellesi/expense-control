@@ -4,6 +4,7 @@ import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/a
 import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
+import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 import type {
@@ -47,13 +48,15 @@ export async function GET(request: NextRequest) {
     const recordedInstallments = ledger.expenses.filter(({ transaction, isRefund }) => transaction.isInstallment && !isRefund);
 
     // Fetch active recurring expenses/incomes
-    const activeRecurring = await prisma.recurringExpense.findMany({
+    const savedRecurring = await prisma.recurringExpense.findMany({
       where: {
         ...visibleRecurring(ctx),
         isActive: true,
         ...(!canViewIncomes(ctx) && { type: { not: "INCOME" } }),
       },
     });
+
+    const activeRecurring = await withoutDetailedBills(ctx, savedRecurring);
 
     // Busca o valor mais recente de cada recurring numa query só (evita N+1).
     const recurringIds = activeRecurring.map((r) => r.id);
