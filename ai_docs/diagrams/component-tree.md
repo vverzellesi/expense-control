@@ -66,9 +66,13 @@ flowchart TB
 
     subgraph TRANS["Transactions"]
         TP["TransactionsPage"]
+        TP --> PPK["PeriodPicker"]
+        TP --> FBR["FilterBar e FilterTags"]
+        TP --> MFL["MoreFilters (DetailPanel)"]
+        TP --> TLI["TransactionList"]
+        TP --> CPK["CategoryPicker"]
+        TP --> TPN["TransactionPanel (DetailPanel)"]
         TP --> TF["TransactionForm"]
-        TP --> DRP["DateRangePicker"]
-        TP --> FD["FilterDrawer"]
     end
 
     subgraph INV["Investments"]
@@ -241,6 +245,16 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
   ]}
 />
 ```
+
+## Transações
+
+A tela fica em `src/app/transactions/page.tsx` e os componentes em `src/components/transactions/`.
+
+- O estado dos filtros é o endereço. `filters.ts` lê e escreve `categoryId`, `type`, `origin`, `isFixed`, `isInstallment`, `month`, `year`, `startDate`, `endDate`, `search`, `tag`, `minAmount` e `maxAmount`. `new=true` abre o formulário.
+- A API aplica todos os filtros, menos `search`. A busca roda na tela para ignorar maiúsculas e acentos.
+- `categoryId=uncategorized` liga a revisão: cada linha traz as categorias mais prováveis, calculadas em `ledger.ts` a partir dos últimos três meses.
+- `useTransactions` troca a categoria na tela antes de gravar e desfaz se a gravação falhar.
+- Cada dia usa `content-visibility: auto`, então os dias fora da tela não são desenhados.
 
 ## Resumo
 
