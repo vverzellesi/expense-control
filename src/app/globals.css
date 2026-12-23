@@ -2,50 +2,90 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tokens do MyPocket, em canais HSL usados via Tailwind (ex.: bg-muted).
+ *
+ * - primary e chart-current: período atual, ação principal, foco e entradas
+ * - chart-compare: período comparado. chart-track: trilha das barras
+ * - warning: algo que a pessoa pode resolver
+ * - destructive: vencido, falha, erro de formulário e exclusão
+ *
+ * Gasto e saldo usam foreground, mesmo quando sobem ou ficam negativos.
+ */
 @layer base {
   :root {
+    color-scheme: light;
+
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --sidebar: 240 5% 97.5%;
+    --foreground: 240 6% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 240 6% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 160.1 84.1% 39.4%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 160.1 84.1% 39.4%;
-    --radius: 0.5rem;
+    --popover-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 42%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+    --border: 240 6% 91%;
+    --input: 240 4% 56%;
+    --primary: 161 88% 24%;
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 160 30% 94%;
+    --ring: 161 88% 24%;
+    --positive: 161 88% 24%;
+    --positive-foreground: 0 0% 100%;
+    --positive-soft: 160 30% 94%;
+    --warning: 28 92% 32%;
+    --warning-soft: 42 80% 94%;
+    --destructive: 0 72% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 70% 96%;
+    --chart-current: 161 76% 32%;
+    --chart-compare: 240 4% 56%;
+    --chart-track: 240 5% 92%;
+
+    --radius: 0.75rem;
+    --shadow-float: 0 8px 24px hsl(240 6% 10% / 0.1);
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    color-scheme: dark;
+
+    --background: 240 6% 7%;
+    --sidebar: 240 6% 5.5%;
+    --foreground: 240 5% 94%;
+    --card: 240 5% 11%;
+    --card-foreground: 240 5% 94%;
+    --popover: 240 5% 11%;
+    --popover-foreground: 240 5% 94%;
+    --muted: 240 5% 14%;
+    --muted-foreground: 240 5% 66%;
+    --secondary: 240 5% 14%;
+    --secondary-foreground: 240 5% 94%;
+    --accent: 240 5% 14%;
+    --accent-foreground: 240 5% 94%;
+    --border: 240 5% 18%;
+    --input: 240 4% 46%;
+    --primary: 158 50% 54%;
+    --primary-foreground: 160 60% 6%;
+    --primary-soft: 160 24% 15%;
+    --ring: 158 50% 54%;
+    --positive: 158 50% 54%;
+    --positive-foreground: 160 60% 6%;
+    --positive-soft: 160 24% 15%;
+    --warning: 40 86% 62%;
+    --warning-soft: 36 34% 15%;
+    --destructive: 0 84% 74%;
+    --destructive-foreground: 0 60% 9%;
+    --destructive-soft: 0 30% 17%;
+    --chart-current: 158 48% 50%;
+    --chart-compare: 240 4% 50%;
+    --chart-track: 240 5% 19%;
+
+    --shadow-float: 0 8px 24px hsl(0 0% 0% / 0.5);
   }
 }
 
@@ -56,22 +96,166 @@
   html {
     scroll-behavior: smooth;
   }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: hsl(var(--primary));
+  }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-/* Mobile touch scrolling improvements */
-@media (max-width: 768px) {
-  /* Ensure smooth momentum scrolling on iOS */
-  .overflow-auto,
-  .overflow-y-auto,
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
+@layer components {
+  .page-title {
+    @apply text-lg font-semibold leading-6 tracking-[-0.015em] text-foreground;
   }
 
-  /* Prevent horizontal overflow on mobile */
-  body {
-    overflow-x: hidden;
+  .section-title {
+    @apply text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground;
   }
+
+  /* Destaque da linha inteira, com 10 px de respiro além do conteúdo. */
+  .row-interactive {
+    @apply rounded-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring;
+  }
+  @media (hover: hover) {
+    .row-interactive:hover {
+      background: linear-gradient(hsl(var(--muted)), hsl(var(--muted))) padding-box;
+      box-shadow: -10px 0 hsl(var(--muted)), 10px 0 hsl(var(--muted));
+    }
+  }
+
+  /*
+   * Lista comparativa. A largura do próprio bloco decide entre duas linhas por
+   * item e colunas, para funcionar também em meia página.
+   */
+  .comparison-list {
+    container-type: inline-size;
+  }
+  .comparison-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 92px;
+    grid-template-areas:
+      "icon name value"
+      ".    bar  diff";
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 3px;
+    padding: 11px 0 12px;
+  }
+  .comparison-row[data-icons="false"] {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    grid-template-areas:
+      "name value"
+      "bar  diff";
+  }
+  .comparison-bar {
+    grid-area: bar;
+    margin-right: 14px;
+  }
+  .comparison-wide {
+    display: none;
+  }
+  @container (min-width: 600px) {
+    .comparison-row {
+      --name: clamp(116px, 17%, 200px);
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 56px 88px 104px;
+      grid-template-areas: "icon name bar share diff value";
+      min-height: 42px;
+      padding: 0;
+    }
+    .comparison-row[data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 56px 88px 104px;
+      grid-template-areas: "name bar share diff value";
+    }
+    .comparison-row[data-compare="false"] {
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 56px 104px;
+      grid-template-areas: "icon name bar share value";
+    }
+    .comparison-row[data-compare="false"][data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 56px 104px;
+      grid-template-areas: "name bar share value";
+    }
+    .comparison-bar {
+      margin: 0 12px 0 4px;
+    }
+    .comparison-wide {
+      display: block;
+    }
+    .comparison-narrow {
+      display: none;
+    }
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * Recharts: grade, eixos, legenda e dica seguem o tema por aqui, então os
+ * gráficos só definem a cor das séries (hsl(var(--chart-current)) etc.).
+ */
+.recharts-cartesian-grid line,
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: hsl(var(--border));
+}
+
+.recharts-text.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}
+
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: hsl(var(--muted));
+}
+
+.recharts-curve.recharts-tooltip-cursor {
+  stroke: hsl(var(--chart-compare));
+  stroke-dasharray: 3 3;
+}
+
+/* O Recharts aplica estas cores em style inline, por isso o !important. */
+.recharts-default-tooltip {
+  background-color: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  padding: 8px 10px !important;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.recharts-tooltip-label {
+  color: hsl(var(--muted-foreground));
+}
+
+.recharts-tooltip-item {
+  padding: 0 !important;
+}
+
+.recharts-tooltip-item,
+.recharts-legend-item-text {
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+.recharts-legend-item-text {
+  font-size: 0.75rem;
 }

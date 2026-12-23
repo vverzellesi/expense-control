@@ -29,7 +29,7 @@ function ErrorContent() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl text-center text-red-600">
+        <CardTitle className="text-2xl text-center text-destructive">
           Erro de Autenticação
         </CardTitle>
         <CardDescription className="text-center">
@@ -37,7 +37,7 @@ function ErrorContent() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="p-4 text-center text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
+        <div className="p-4 text-center text-sm text-destructive bg-destructive-soft border border-destructive/30 rounded-md">
           {errorMessage}
         </div>
       </CardContent>
@@ -57,7 +57,7 @@ function ErrorFallback() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl text-center text-red-600">
+        <CardTitle className="text-2xl text-center text-destructive">
           Erro de Autenticação
         </CardTitle>
         <CardDescription className="text-center">
@@ -70,7 +70,7 @@ function ErrorFallback() {
 
 export default function AuthErrorPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-muted/50 px-4">
       <Suspense fallback={<ErrorFallback />}>
         <ErrorContent />
       </Suspense>

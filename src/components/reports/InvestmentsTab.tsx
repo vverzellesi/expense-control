@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon, ComparisonBar, ComparisonList } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { InvestmentEvolutionChart } from "@/components/Charts/InvestmentEvolutionChart";
-import { InvestmentPieChart } from "@/components/Charts/InvestmentPieChart";
 import { formatCurrency } from "@/lib/utils";
-import {
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  PiggyBank,
-  Target,
-} from "lucide-react";
 
 interface Snapshot {
   month: number;
@@ -86,14 +80,14 @@ export function InvestmentsTab() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!summaryData) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -105,161 +99,79 @@ export function InvestmentsTab() {
     ...(snapshotsData?.current ? [snapshotsData.current] : []),
   ];
 
-  const pieData = summaryData.byCategory.map((cat) => ({
-    name: cat.name,
-    value: cat.value,
-    color: cat.color,
-  }));
-
-  const isPositiveReturn = summaryData.totalReturn >= 0;
-
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Valor Total</CardTitle>
-            <Wallet className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {formatCurrency(summaryData.totalValue)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {summaryData.investmentCount}{" "}
+      <StatGroup>
+        <Stat label="Valor total" hint={<>{summaryData.investmentCount}{" "}
               {summaryData.investmentCount === 1
                 ? "investimento"
-                : "investimentos"}
-            </p>
-          </CardContent>
-        </Card>
+                : "investimentos"}</>}>
+          {formatCurrency(summaryData.totalValue)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Investido
-            </CardTitle>
-            <PiggyBank className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(summaryData.totalInvested)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Total investido">
+          {formatCurrency(summaryData.totalInvested)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retorno Total</CardTitle>
-            {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
-            )}
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {formatCurrency(summaryData.totalReturn)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Retorno total">
+          {formatCurrency(summaryData.totalReturn)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retorno %</CardTitle>
-            {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
-            )}
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {summaryData.totalReturnPercent >= 0 ? "+" : ""}
-              {summaryData.totalReturnPercent.toFixed(2)}%
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Retorno %">
+          {summaryData.totalReturnPercent >= 0 ? "+" : ""}
+          {summaryData.totalReturnPercent.toFixed(2)}%
+        </Stat>
+      </StatGroup>
 
       {/* Charts */}
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Evolução do Patrimônio</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Evolução do patrimônio</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             {chartData.length > 0 ? (
               <InvestmentEvolutionChart data={chartData} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Distribuição por Categoria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {pieData.length > 0 ? (
-              <>
-                <InvestmentPieChart data={pieData} />
-                <div className="mt-4 space-y-2">
-                  {summaryData.byCategory.map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between text-sm"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span>{cat.name}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-muted-foreground">
-                          {cat.percent.toFixed(1)}%
-                        </span>
-                        <span className="font-semibold">
-                          {formatCurrency(cat.value)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Distribuição por categoria</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
+            {summaryData.byCategory.length > 0 ? (
+              <ComparisonList
+                nameLabel="Tipo"
+                items={summaryData.byCategory.map((category) => ({
+                  id: category.id,
+                  name: category.name,
+                  value: category.value,
+                  icon: <CategoryIcon name={category.name} />,
+                }))}
+              />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       </div>
 
       {/* Goals Progress */}
       {summaryData.goalsProgress.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-emerald-500" />
-              Progresso das Metas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Progresso das metas</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             <div className="space-y-4">
               {summaryData.goalsProgress.map((goal) => (
                 <div key={goal.investmentId} className="space-y-2">
@@ -271,29 +183,16 @@ export function InvestmentsTab() {
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          goal.percent >= 100
-                            ? "bg-emerald-500"
-                            : goal.percent >= 50
-                              ? "bg-blue-500"
-                              : "bg-orange-500"
-                        }`}
-                        style={{
-                          width: `${Math.min(goal.percent, 100)}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="min-w-[50px] text-right text-sm font-semibold">
-                      {goal.percent.toFixed(1)}%
+                    <ComparisonBar value={goal.percent} max={100} className="flex-1" />
+                    <span className="min-w-10 text-right text-[13px] text-muted-foreground">
+                      {goal.percent.toFixed(0)}%
                     </span>
                   </div>
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
     </div>
   );

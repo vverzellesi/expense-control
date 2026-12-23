@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   FinancialHealthSection,
+  IncomeSplit,
   calculateFinancialHealth,
   getCommitmentLevel,
 } from "./FinancialHealthSection";
@@ -62,66 +63,53 @@ describe("calculateFinancialHealth", () => {
   });
 });
 
+const defaultProps = {
+  income: 5000,
+  expense: 3000,
+  fixedExpensesTotal: 1500,
+  installmentsTotal: 300,
+};
+
 describe("FinancialHealthSection", () => {
-  const defaultProps = {
-    income: 5000,
-    expense: 3000,
-    fixedExpensesTotal: 1500,
-    installmentsTotal: 300,
-  };
-
-  it("renders all four metric cards", () => {
-    render(<FinancialHealthSection {...defaultProps} />);
-    expect(screen.getByText("Renda do Mês")).toBeDefined();
-    expect(screen.getByText("Total Gasto")).toBeDefined();
-    expect(screen.getByText("Comprometimento")).toBeDefined();
-    expect(screen.getByText("Sobra Disponível")).toBeDefined();
+  it("mostra os quatro números, sem vermelho nem verde", () => {
+    const { container } = render(<FinancialHealthSection income={3000} expense={4000} />);
+    expect(screen.getByText("Renda do mês")).toBeInTheDocument();
+    expect(screen.getByText("Total gasto")).toBeInTheDocument();
+    expect(screen.getByText("Sobra disponível")).toBeInTheDocument();
+    expect(screen.getByText("133%")).toBeInTheDocument();
+    expect(container.querySelector(".text-destructive, .text-positive")).toBeNull();
   });
 
-  it("shows commitment percentage", () => {
-    render(<FinancialHealthSection {...defaultProps} />);
-    expect(screen.getByText("60%")).toBeDefined();
+  it("não calcula comprometimento sem renda", () => {
+    render(<FinancialHealthSection income={0} expense={100} />);
+    expect(screen.getByText("\u2014")).toBeInTheDocument();
   });
 
-  it("shows empty state when income is zero", () => {
-    render(<FinancialHealthSection {...defaultProps} income={0} expense={0} fixedExpensesTotal={0} installmentsTotal={0} />);
-    expect(
-      screen.getByText("Adicione suas receitas para ver o comprometimento da renda"),
-    ).toBeDefined();
-    expect(screen.getByText("\u2014")).toBeDefined();
+  it("abre as transações de renda e de gasto", () => {
+    const onNavigate = vi.fn();
+    render(<FinancialHealthSection income={3000} expense={1000} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole("button", { name: "Renda do mês" }));
+    fireEvent.click(screen.getByRole("button", { name: "Total gasto" }));
+    expect(onNavigate.mock.calls).toEqual([["type=INCOME"], ["type=EXPENSE"]]);
+  });
+});
+
+describe("IncomeSplit", () => {
+  const names = () => screen.getAllByRole("listitem").map((item) => item.textContent?.match(/^[^0-9]+/)?.[0]);
+
+  it("divide a renda em partes, com percentual sobre a renda", () => {
+    render(<IncomeSplit {...defaultProps} />);
+    expect(names()).toEqual(["Fixas", "Parcelas", "Variável", "Sobra"]);
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("30%");
   });
 
-  it("shows red styling when expenses exceed income", () => {
-    render(<FinancialHealthSection {...defaultProps} income={3000} expense={4000} />);
-    expect(screen.getByText("133%")).toBeDefined();
+  it("esconde partes zeradas e a sobra negativa", () => {
+    render(<IncomeSplit {...defaultProps} income={3000} expense={5000} installmentsTotal={0} />);
+    expect(names()).toEqual(["Fixas", "Variável"]);
   });
 
-  it("renders commitment bar with correct segments", () => {
-    const { container } = render(<FinancialHealthSection {...defaultProps} />);
-    const bar = container.querySelector(".rounded-full.bg-gray-100");
-    expect(bar).toBeDefined();
-    expect(bar?.children.length).toBeGreaterThan(0);
-  });
-
-  it("renders legend items for non-zero segments", () => {
-    render(<FinancialHealthSection {...defaultProps} />);
-    expect(screen.getByText(/Fixas:/)).toBeDefined();
-    expect(screen.getByText(/Parcelas:/)).toBeDefined();
-    expect(screen.getByText(/Variável:/)).toBeDefined();
-    expect(screen.getByText(/Sobra:/)).toBeDefined();
-  });
-
-  it("hides parcelas from legend when zero", () => {
-    render(<FinancialHealthSection {...defaultProps} installmentsTotal={0} />);
-    expect(screen.queryByText(/Parcelas:/)).toBeNull();
-  });
-
-  it("renders bar when expenses exceed income (overflow normalized)", () => {
-    const { container } = render(
-      <FinancialHealthSection {...defaultProps} income={3000} expense={5000} />,
-    );
-    const bar = container.querySelector(".rounded-full.bg-gray-100");
-    expect(bar).toBeDefined();
-    expect(bar?.children.length).toBeGreaterThan(0);
+  it("pede as receitas quando não há renda", () => {
+    render(<IncomeSplit income={0} expense={0} fixedExpensesTotal={0} installmentsTotal={0} />);
+    expect(screen.getByText("Adicione suas receitas para ver o comprometimento da renda")).toBeInTheDocument();
   });
 });

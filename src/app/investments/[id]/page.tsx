@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -25,21 +24,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { InvestmentCategoryBadge } from "@/components/InvestmentCategoryBadge";
+import { Money } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { useToast } from "@/components/ui/use-toast";
 import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
-import {
-  ArrowLeft,
-  Pencil,
-  Trash2,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  Target,
-  Plus,
-  Minus,
-  RefreshCw,
-  Building2,
-} from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Plus, Minus, RefreshCw, Building2 } from "lucide-react";
 import type { InvestmentWithTransactions, InvestmentTransaction } from "@/types";
 
 interface InvestmentDetail extends InvestmentWithTransactions {
@@ -263,16 +253,16 @@ export default function InvestmentDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!investment) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Investimento não encontrado</div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-muted-foreground">Investimento não encontrado</div>
       </div>
     );
   }
@@ -283,7 +273,7 @@ export default function InvestmentDetailPage() {
       : 0;
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -293,18 +283,13 @@ export default function InvestmentDetailPage() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="page-title">
               {investment.name}
             </h1>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <Badge
-                style={{ backgroundColor: investment.category.color }}
-                className="text-white"
-              >
-                {investment.category.name}
-              </Badge>
+              <InvestmentCategoryBadge name={investment.category.name} />
               {investment.broker && (
-                <span className="flex items-center gap-1 text-sm text-gray-500">
+                <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <Building2 className="h-4 w-4" />
                   {investment.broker}
                 </span>
@@ -320,118 +305,52 @@ export default function InvestmentDetailPage() {
         </Link>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">Valor Atual</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {formatCurrency(investment.currentValue)}
-                </p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center">
-                <Wallet className="h-6 w-6 text-emerald-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">
-                  Total Investido
-                </p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {formatCurrency(investment.totalInvested)}
-                </p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
-                <Plus className="h-6 w-6 text-blue-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">Rendimento</p>
-                <p
-                  className={`text-2xl font-bold ${
-                    investment.totalReturn >= 0
-                      ? "text-green-600"
-                      : "text-red-600"
-                  }`}
-                >
-                  {formatCurrency(investment.totalReturn)}
-                </p>
-                <p
-                  className={`text-sm ${
-                    investment.totalReturnPercent >= 0
-                      ? "text-green-600"
-                      : "text-red-600"
-                  }`}
-                >
-                  {investment.totalReturnPercent >= 0 ? "+" : ""}
-                  {investment.totalReturnPercent.toFixed(2)}%
-                </p>
-              </div>
-              <div
-                className={`h-12 w-12 rounded-full flex items-center justify-center ${
-                  investment.totalReturn >= 0 ? "bg-green-100" : "bg-red-100"
-                }`}
-              >
-                {investment.totalReturn >= 0 ? (
-                  <TrendingUp className="h-6 w-6 text-green-600" />
-                ) : (
-                  <TrendingDown className="h-6 w-6 text-red-600" />
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatGroup>
+        <Stat label="Valor atual">
+          <Money value={investment.currentValue} />
+        </Stat>
+        <Stat label="Total investido">
+          <Money value={investment.totalInvested} />
+        </Stat>
+        <Stat
+          label="Rendimento"
+          hint={`${investment.totalReturnPercent.toFixed(2).replace(".", ",")}%`}
+        >
+          <Money value={investment.totalReturn} />
+        </Stat>
+      </StatGroup>
 
       {/* Goal Progress */}
       {investment.goalAmount && investment.goalProgress !== null && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5" />
-              Meta
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Meta</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Progresso</span>
+                <span className="text-muted-foreground">Progresso</span>
                 <span className="font-medium">
                   {investment.goalProgress.toFixed(1)}%
                 </span>
               </div>
               <Progress
                 value={Math.min(investment.goalProgress, 100)}
-                className="h-3"
-              />
+                />
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">
+                <span className="text-muted-foreground">
                   {formatCurrency(investment.currentValue)} /{" "}
                   {formatCurrency(investment.goalAmount)}
                 </span>
                 {amountToGoal > 0 && (
-                  <span className="text-gray-500">
+                  <span className="text-muted-foreground">
                     Faltam {formatCurrency(amountToGoal)} para atingir a meta
                   </span>
                 )}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
 
       {/* Action Buttons */}
@@ -448,15 +367,15 @@ export default function InvestmentDetailPage() {
           Atualizar Valor
         </Button>
         <Button
-          className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700"
+          className="min-h-[44px] bg-primary hover:bg-primary/90"
           onClick={() => setDepositDialogOpen(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
-          Novo Aporte
+          Novo aporte
         </Button>
         <Button
           variant="outline"
-          className="min-h-[44px] text-red-600 border-red-200 hover:bg-red-50"
+          className="min-h-[44px]"
           onClick={() => setWithdrawDialogOpen(true)}
         >
           <Minus className="mr-2 h-4 w-4" />
@@ -465,45 +384,33 @@ export default function InvestmentDetailPage() {
       </div>
 
       {/* Transaction History */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Histórico de Transações</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Histórico de transações</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {investment.transactions.length === 0 ? (
-            <p className="text-center text-gray-500 py-8">
+            <p className="text-center text-muted-foreground py-8">
               Nenhuma transação registrada
             </p>
           ) : (
-            <div className="space-y-3">
+            <div>
               {investment.transactions.map((transaction: InvestmentTransaction) => (
                 <div
                   key={transaction.id}
-                  className="flex items-center justify-between rounded-lg border p-4"
+                  className="flex items-center justify-between border-t py-3"
                 >
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                        transaction.type === "DEPOSIT"
-                          ? "bg-green-100"
-                          : "bg-red-100"
-                      }`}
-                    >
-                      {transaction.type === "DEPOSIT" ? (
-                        <Plus className="h-5 w-5 text-green-600" />
-                      ) : (
-                        <Minus className="h-5 w-5 text-red-600" />
-                      )}
-                    </div>
+                    
                     <div>
                       <p className="font-medium">
                         {transaction.type === "DEPOSIT" ? "Aporte" : "Resgate"}
                       </p>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-muted-foreground">
                         {formatDate(transaction.date)}
                       </p>
                       {transaction.notes && (
-                        <p className="text-sm text-gray-400">
+                        <p className="text-sm text-muted-foreground">
                           {transaction.notes}
                         </p>
                       )}
@@ -512,8 +419,8 @@ export default function InvestmentDetailPage() {
                   <span
                     className={`font-semibold ${
                       transaction.type === "DEPOSIT"
-                        ? "text-green-600"
-                        : "text-red-600"
+                        ? "text-positive"
+                        : "text-foreground"
                     }`}
                   >
                     {transaction.type === "DEPOSIT" ? "+" : "-"}
@@ -523,28 +430,28 @@ export default function InvestmentDetailPage() {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Description */}
       {investment.description && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Descrição</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-gray-600 whitespace-pre-wrap">
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Descrição</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
+            <p className="text-muted-foreground whitespace-pre-wrap">
               {investment.description}
             </p>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
 
       {/* Delete Button */}
       <div className="pt-4 border-t">
         <Button
           variant="ghost"
-          className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 min-h-[44px]"
+          className="w-full text-destructive hover:text-destructive hover:bg-destructive-soft min-h-[44px]"
           onClick={() => setDeleteDialogOpen(true)}
         >
           <Trash2 className="mr-2 h-4 w-4" />
@@ -556,7 +463,7 @@ export default function InvestmentDetailPage() {
       <Dialog open={updateValueDialogOpen} onOpenChange={setUpdateValueDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Atualizar Valor</DialogTitle>
+            <DialogTitle>Atualizar valor</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleUpdateValue} className="space-y-4">
             <div>
@@ -570,7 +477,7 @@ export default function InvestmentDetailPage() {
                 onChange={(e) => setNewValue(e.target.value)}
                 placeholder="0,00"
               />
-              <p className="text-sm text-gray-500 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Atualiza o valor atual do investimento sem criar uma transação de aporte ou resgate.
               </p>
             </div>
@@ -595,7 +502,7 @@ export default function InvestmentDetailPage() {
       <Dialog open={depositDialogOpen} onOpenChange={setDepositDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Novo Aporte</DialogTitle>
+            <DialogTitle>Novo aporte</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleDeposit} className="space-y-4">
             <div>
@@ -640,7 +547,7 @@ export default function InvestmentDetailPage() {
               <Button
                 type="submit"
                 disabled={formLoading}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                className="flex-1 bg-primary hover:bg-primary/90"
               >
                 {formLoading ? "Salvando..." : "Registrar Aporte"}
               </Button>
@@ -653,7 +560,7 @@ export default function InvestmentDetailPage() {
       <Dialog open={withdrawDialogOpen} onOpenChange={setWithdrawDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Fazer Resgate</DialogTitle>
+            <DialogTitle>Fazer resgate</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleWithdraw} className="space-y-4">
             <div>
@@ -698,7 +605,7 @@ export default function InvestmentDetailPage() {
               <Button
                 type="submit"
                 disabled={formLoading}
-                className="flex-1 bg-red-600 hover:bg-red-700"
+                className="flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 {formLoading ? "Salvando..." : "Registrar Resgate"}
               </Button>
@@ -720,7 +627,7 @@ export default function InvestmentDetailPage() {
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-red-600"
+              className="bg-destructive"
               disabled={deleting}
             >
               {deleting ? "Excluindo..." : "Excluir"}

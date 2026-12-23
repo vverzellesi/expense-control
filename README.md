@@ -204,8 +204,9 @@ src/
 │   ├── reports/                  # 11 abas de relatórios
 │   ├── emails/                   # Templates de email (Welcome, PasswordReset)
 │   ├── ui/                       # 18 primitivos UI (Radix UI + Tailwind)
-│   ├── AppLayout.tsx             # Layout principal com sidebar
-│   ├── Sidebar.tsx               # Navegação lateral
+│   ├── common/                   # Componentes comuns das telas (valor, listas, gráficos, painel)
+│   ├── navigation/               # Menu lateral, barra inferior e destinos
+│   ├── AppLayout.tsx             # Layout principal com navegação
 │   ├── TransactionForm.tsx       # Formulário de transações
 │   ├── BillPaymentModal.tsx      # Modal de pagamento de fatura
 │   ├── OnboardingModal.tsx       # Onboarding de novos usuários

@@ -140,7 +140,7 @@ export function DateRangePicker({
               <Label className="text-sm font-medium">Período personalizado</Label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs text-gray-500">De</Label>
+                  <Label className="text-xs text-muted-foreground">De</Label>
                   <Input
                     type="date"
                     value={tempStartDate}
@@ -149,7 +149,7 @@ export function DateRangePicker({
                   />
                 </div>
                 <div>
-                  <Label className="text-xs text-gray-500">Até</Label>
+                  <Label className="text-xs text-muted-foreground">Até</Label>
                   <Input
                     type="date"
                     value={tempEndDate}

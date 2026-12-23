@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -34,7 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { formatCurrency } from "@/lib/utils";
-import { Plus, Pencil, Trash2, RefreshCw, Calendar, Check, Lightbulb, Sparkles, CreditCard } from "lucide-react";
+import { Plus, Pencil, Trash2, RefreshCw, Sparkles, CreditCard } from "lucide-react";
 import type { Category, Origin, RecurringExpense, Transaction } from "@/types";
 
 interface RecurringSuggestion {
@@ -394,8 +395,8 @@ export default function RecurringPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -424,11 +425,11 @@ export default function RecurringPage() {
   const monthName = currentDate.toLocaleDateString("pt-BR", { month: "long" });
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Despesas Recorrentes</h1>
-          <p className="text-gray-500">
+          <h1 className="page-title">Despesas recorrentes</h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             Gerencie suas despesas fixas mensais com valores variáveis
           </p>
         </div>
@@ -440,34 +441,34 @@ export default function RecurringPage() {
           }}
         >
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto min-h-[44px]">
+            <Button variant="outline" size="sm" className="min-h-11 md:min-h-8">
               <Plus className="mr-2 h-4 w-4" />
-              Nova Recorrente
+              Nova recorrente
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingExpense ? "Editar Despesa Recorrente" : "Nova Despesa Recorrente"}
+                {editingExpense ? "Editar despesa recorrente" : "Nova despesa recorrente"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div
-                  className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+                  className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
                     type === "EXPENSE"
-                      ? "border-red-500 bg-red-50 text-red-700"
-                      : "border-gray-200 hover:border-gray-300"
+                      ? "border-foreground bg-muted text-foreground"
+                      : "border-border hover:border-foreground/30"
                   }`}
                   onClick={() => setType("EXPENSE")}
                 >
                   Despesa
                 </div>
                 <div
-                  className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+                  className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
                     type === "INCOME"
-                      ? "border-green-500 bg-green-50 text-green-700"
-                      : "border-gray-200 hover:border-gray-300"
+                      ? "border-foreground bg-muted text-foreground"
+                      : "border-border hover:border-foreground/30"
                   }`}
                   onClick={() => setType("INCOME")}
                 >
@@ -530,10 +531,7 @@ export default function RecurringPage() {
                     {categories.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <div className="flex items-center gap-2">
-                          <div
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: c.color }}
-                          />
+                          <CategoryIcon name={c.name} />
                           {c.name}
                         </div>
                       </SelectItem>
@@ -542,10 +540,10 @@ export default function RecurringPage() {
                 </Select>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border p-3">
+              <div className="flex items-center justify-between border-t py-3">
                 <div>
                   <Label className="text-base">Gerar automaticamente</Label>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-muted-foreground">
                     Desative para despesas que vem na fatura do cartão
                   </p>
                 </div>
@@ -577,12 +575,11 @@ export default function RecurringPage() {
       </div>
 
       {/* Generate for current month */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5" />
+      <Section>
+        <SectionHeader className="flex flex-row items-center justify-between">
+          <SectionTitle>
             <span className="capitalize">{monthName} {currentYear}</span>
-          </CardTitle>
+          </SectionTitle>
           {(() => {
             const pendingCount = recurringExpenses.filter(
               (e) => e.isActive && e.autoGenerate && !hasTransactionThisMonth(e)
@@ -590,40 +587,41 @@ export default function RecurringPage() {
             return (
               <Button
                 size="sm"
-                className="min-h-[44px]"
+                variant="outline"
+                className="min-h-11 md:min-h-8"
                 disabled={pendingCount === 0 || generatingAll}
                 onClick={handleGenerateAll}
               >
                 <RefreshCw className={`mr-2 h-4 w-4 ${generatingAll ? "animate-spin" : ""}`} />
-                {generatingAll ? "Gerando..." : `Gerar Todas (${pendingCount})`}
+                {generatingAll ? "Gerando..." : `Gerar todas (${pendingCount})`}
               </Button>
             );
           })()}
-        </CardHeader>
-        <CardContent>
+        </SectionHeader>
+        <SectionContent>
           <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <div className="flex items-center gap-1.5">
-              <span className="text-gray-500">{hasIncomeRecurrences ? "Despesas geradas:" : "Gerado neste mês:"}</span>
-              <span className="font-semibold text-red-600">{formatCurrency(generatedExpenseThisMonth)}</span>
+              <span className="text-muted-foreground">{hasIncomeRecurrences ? "Despesas geradas:" : "Gerado neste mês:"}</span>
+              <span className="font-semibold text-foreground">{formatCurrency(generatedExpenseThisMonth)}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-gray-500">{hasIncomeRecurrences ? "Despesas previstas:" : "Previsto:"}</span>
+              <span className="text-muted-foreground">{hasIncomeRecurrences ? "Despesas previstas:" : "Previsto:"}</span>
               <span className="font-semibold">{formatCurrency(totalActiveExpenseAmount)}</span>
             </div>
             {hasIncomeRecurrences && (
               <>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-gray-500">Receitas geradas:</span>
-                  <span className="font-semibold text-green-600">{formatCurrency(generatedIncomeThisMonth)}</span>
+                  <span className="text-muted-foreground">Receitas geradas:</span>
+                  <span className="font-semibold">{formatCurrency(generatedIncomeThisMonth)}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-gray-500">Receitas previstas:</span>
+                  <span className="text-muted-foreground">Receitas previstas:</span>
                   <span className="font-semibold">{formatCurrency(totalActiveIncomeAmount)}</span>
                 </div>
               </>
             )}
           </div>
-          <div className="space-y-2">
+          <div>
             {recurringExpenses.filter(e => e.isActive).map((expense) => {
               const hasThisMonth = hasTransactionThisMonth(expense);
               const lastAmount = getLastTransactionAmount(expense);
@@ -631,20 +629,15 @@ export default function RecurringPage() {
               return (
                 <div
                   key={expense.id}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between rounded-lg border p-3 gap-3 ${
-                    hasThisMonth ? "bg-green-50" : ""
-                  }`}
+                  className="flex flex-wrap items-center justify-between gap-3 border-t py-3"
                 >
                   <div className="flex items-center gap-3">
                     {expense.category && (
-                      <div
-                        className="h-4 w-4 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: expense.category.color }}
-                      />
+                      <CategoryIcon name={expense.category.name} />
                     )}
                     <div className="min-w-0">
                       <span className="font-medium block truncate">{expense.description}</span>
-                      <div className="text-sm text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         Padrão: {formatCurrency(expense.defaultAmount)}
                         {lastAmount && lastAmount !== expense.defaultAmount && (
                           <span className="ml-2">
@@ -655,13 +648,8 @@ export default function RecurringPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    {hasThisMonth ? (
-                      <Badge className="bg-green-500 min-h-[44px] px-3">
-                        <Check className="mr-1 h-3 w-3" />
-                        {expense.autoGenerate ? "Gerado" : "Vinculado"}
-                      </Badge>
-                    ) : !expense.autoGenerate ? (
-                      <Badge variant="outline" className="text-gray-500 min-h-[44px] px-3">
+                    {hasThisMonth ? null : !expense.autoGenerate ? (
+                      <Badge variant="positive">
                         <CreditCard className="mr-1 h-3 w-3" />
                         Aguardando fatura
                       </Badge>
@@ -704,24 +692,24 @@ export default function RecurringPage() {
               );
             })}
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* All recurring expenses */}
-      <Card>
-        <CardHeader>
+      <Section>
+        <SectionHeader>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <CardTitle>Todas as Despesas Recorrentes ({recurringExpenses.length})</CardTitle>
+            <SectionTitle>Todas as despesas recorrentes ({recurringExpenses.length})</SectionTitle>
             {recurringExpenses.length > 0 && (
-              <div className="text-sm font-medium text-gray-600">
-                Total: <span className="text-red-600">{formatCurrency(
+              <div className="text-sm font-medium text-muted-foreground">
+                Total: <span className="text-foreground">{formatCurrency(
                   recurringExpenses
                     .filter((e) => e.isActive && e.type === "EXPENSE")
                     .reduce((sum, e) => sum + e.defaultAmount, 0)
                 )}</span>
                 {recurringExpenses.some((e) => e.isActive && e.type === "INCOME") && (
                   <span className="ml-3">
-                    Receita: <span className="text-green-600">{formatCurrency(
+                    Receita: <span>{formatCurrency(
                       recurringExpenses
                         .filter((e) => e.isActive && e.type === "INCOME")
                         .reduce((sum, e) => sum + e.defaultAmount, 0)
@@ -731,10 +719,10 @@ export default function RecurringPage() {
               </div>
             )}
           </div>
-        </CardHeader>
-        <CardContent>
+        </SectionHeader>
+        <SectionContent>
           {recurringExpenses.length === 0 ? (
-            <div className="text-center text-gray-500">
+            <div className="text-center text-muted-foreground">
               Nenhuma despesa recorrente cadastrada
             </div>
           ) : (
@@ -742,20 +730,17 @@ export default function RecurringPage() {
               {recurringExpenses.map((expense) => (
                 <div
                   key={expense.id}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between rounded-lg border p-4 gap-4 ${
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between border-t py-3 gap-4 ${
                     !expense.isActive ? "opacity-50" : ""
                   }`}
                 >
                   <div className="flex items-center gap-4 min-w-0">
                     {expense.category && (
-                      <div
-                        className="h-5 w-5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: expense.category.color }}
-                      />
+                      <CategoryIcon name={expense.category.name} />
                     )}
                     <div className="min-w-0">
                       <div className="font-medium truncate">{expense.description}</div>
-                      <div className="text-sm text-gray-500">
+                      <div className="text-sm text-muted-foreground">
                         Dia {expense.dayOfMonth} - {expense.origin}
                         {expense.category && ` - ${expense.category.name}`}
                       </div>
@@ -771,14 +756,12 @@ export default function RecurringPage() {
                     )}
                     <div className="text-right">
                       <div
-                        className={`font-semibold ${
-                          expense.type === "INCOME" ? "text-green-600" : "text-red-600"
-                        }`}
+                        className={`font-semibold `}
                       >
                         {expense.type === "INCOME" ? "+" : "-"}
                         {formatCurrency(expense.defaultAmount)}
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {expense.transactions.length} lançamento(s)
                       </div>
                     </div>
@@ -806,52 +789,49 @@ export default function RecurringPage() {
                       className="min-h-[44px] min-w-[44px]"
                       onClick={() => setDeletingId(expense.id)}
                     >
-                      <Trash2 className="h-4 w-4 text-red-500" />
+                      <Trash2 className="h-4 w-4 text-muted-foreground" />
                     </Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Suggestions Section */}
       {suggestions.length > 0 && (
-        <Card className="border-purple-200 bg-purple-50">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-purple-800">
-              <Lightbulb className="h-5 w-5" />
-              Sugestões de Despesas Recorrentes
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-4 text-sm text-purple-700">
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Sugestões de despesas recorrentes</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
+            <p className="mb-4 text-sm text-muted-foreground">
               Detectamos padrões de gastos que podem ser recorrentes. Clique para adicionar.
             </p>
-            <div className="space-y-2">
+            <div>
               {suggestions.map((suggestion) => (
                 <div
                   key={suggestion.normalizedDescription}
-                  className="rounded-lg bg-white p-3 shadow-sm"
+                  className="border-t py-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="font-medium truncate">{suggestion.description}</div>
-                      <div className="text-sm text-gray-500">
+                      <div className="text-sm text-muted-foreground">
                         {suggestion.occurrences}x nos últimos 6 meses - Dia ~{suggestion.avgDayOfMonth}
                       </div>
-                      <div className="text-sm text-gray-500 truncate">
+                      <div className="text-sm text-muted-foreground truncate">
                         {suggestion.origin}
                         {suggestion.categoryName && ` - ${suggestion.categoryName}`}
                       </div>
                     </div>
                     <div className="flex items-center justify-between sm:justify-end gap-3 flex-shrink-0">
                       <div className="text-left sm:text-right">
-                        <div className="font-semibold text-red-600">
+                        <div className="font-semibold text-foreground">
                           ~{formatCurrency(suggestion.avgAmount)}
                         </div>
-                        <div className="text-xs text-gray-500">media</div>
+                        <div className="text-xs text-muted-foreground">média</div>
                       </div>
                       <Button
                         size="sm"
@@ -876,8 +856,8 @@ export default function RecurringPage() {
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
 
       {/* Delete Confirmation */}
@@ -892,7 +872,7 @@ export default function RecurringPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>

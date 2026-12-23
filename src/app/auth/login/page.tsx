@@ -64,7 +64,7 @@ function LoginForm() {
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           {error && (
-            <div className="p-3 text-sm text-red-500 bg-red-50 border border-red-200 rounded-md">
+            <div className="p-3 text-sm text-destructive bg-destructive-soft border border-destructive/30 rounded-md">
               {error}
             </div>
           )}
@@ -94,7 +94,7 @@ function LoginForm() {
             <div className="text-right">
               <Link
                 href="/auth/forgot-password"
-                className="text-sm text-emerald-600 hover:text-emerald-700 hover:underline"
+                className="text-sm text-primary hover:text-primary hover:underline"
               >
                 Esqueci minha senha
               </Link>
@@ -135,10 +135,10 @@ function LoginFormFallback() {
 
 export default function LoginPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gray-50 px-4 overflow-hidden">
+    <div className="relative min-h-screen flex items-center justify-center bg-muted/50 px-4 overflow-hidden">
       {/* Decorative elements */}
-      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-emerald-100 opacity-40 blur-3xl" />
-      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-emerald-50 opacity-60 blur-3xl" />
+      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-primary-soft opacity-40 blur-3xl" />
+      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-primary-soft opacity-60 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-8 flex justify-center">

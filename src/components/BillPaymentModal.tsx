@@ -247,10 +247,10 @@ export function BillPaymentModal({
           {/* Payment Mode Selection */}
           <div className="space-y-3">
             <div
-              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+              className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
                 paymentMode === "full"
-                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950"
-                  : "border-input hover:border-emerald-300"
+                  ? "border-foreground bg-muted"
+                  : "border-input hover:border-foreground/30"
               }`}
               onClick={() => setPaymentMode("full")}
             >
@@ -259,7 +259,7 @@ export function BillPaymentModal({
                 name="paymentMode"
                 checked={paymentMode === "full"}
                 onChange={() => setPaymentMode("full")}
-                className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                className="h-5 w-5 text-primary focus:ring-primary/50"
               />
               <div>
                 <p className="font-medium">Pagar valor total</p>
@@ -270,10 +270,10 @@ export function BillPaymentModal({
             </div>
 
             <div
-              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+              className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
                 paymentMode === "partial"
-                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950"
-                  : "border-input hover:border-emerald-300"
+                  ? "border-foreground bg-muted"
+                  : "border-input hover:border-foreground/30"
               }`}
               onClick={() => setPaymentMode("partial")}
             >
@@ -282,7 +282,7 @@ export function BillPaymentModal({
                 name="paymentMode"
                 checked={paymentMode === "partial"}
                 onChange={() => setPaymentMode("partial")}
-                className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                className="h-5 w-5 text-primary focus:ring-primary/50"
               />
               <div>
                 <p className="font-medium">Pagar parcialmente</p>
@@ -295,15 +295,15 @@ export function BillPaymentModal({
 
           {/* Partial Payment Options */}
           {paymentMode === "partial" && (
-            <div className="space-y-4 p-4 rounded-lg border bg-muted/30">
+            <div className="space-y-4 p-4 rounded-md border bg-muted/30">
               <p className="font-medium text-sm">Como deseja pagar?</p>
 
               {/* Rollover Option */}
               <div
-                className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                className={`p-3 rounded-md border cursor-pointer transition-colors ${
                   partialType === "rollover"
-                    ? "border-emerald-500 bg-background"
-                    : "border-input hover:border-emerald-300 bg-background"
+                    ? "border-foreground bg-background"
+                    : "border-input hover:border-foreground/30 bg-background"
                 }`}
                 onClick={() => setPartialType("rollover")}
               >
@@ -313,7 +313,7 @@ export function BillPaymentModal({
                     name="partialType"
                     checked={partialType === "rollover"}
                     onChange={() => setPartialType("rollover")}
-                    className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                    className="h-5 w-5 text-primary focus:ring-primary/50"
                   />
                   <p className="font-medium">Rolar saldo para próxima fatura</p>
                 </div>
@@ -356,10 +356,10 @@ export function BillPaymentModal({
 
               {/* Finance Option */}
               <div
-                className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                className={`p-3 rounded-md border cursor-pointer transition-colors ${
                   partialType === "finance"
-                    ? "border-emerald-500 bg-background"
-                    : "border-input hover:border-emerald-300 bg-background"
+                    ? "border-foreground bg-background"
+                    : "border-input hover:border-foreground/30 bg-background"
                 }`}
                 onClick={() => setPartialType("finance")}
               >
@@ -369,7 +369,7 @@ export function BillPaymentModal({
                     name="partialType"
                     checked={partialType === "finance"}
                     onChange={() => setPartialType("finance")}
-                    className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                    className="h-5 w-5 text-primary focus:ring-primary/50"
                   />
                   <p className="font-medium">Parcelar o restante</p>
                 </div>

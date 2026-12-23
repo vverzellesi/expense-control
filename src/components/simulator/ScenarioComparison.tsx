@@ -16,28 +16,28 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
 
   return (
     <div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-3">Comparação de cenários</h3>
+      <h3 className="section-title mb-3">Comparação de cenários</h3>
       <div className="grid gap-4 md:grid-cols-3">
         {scenarios.map((scenario) => (
           <Card
             key={scenario.id}
             className={cn(
-              "cursor-pointer transition-all hover:shadow-md",
-              scenario.isOriginal && "border-emerald-500 border-2",
+              "cursor-pointer transition-colors hover:border-foreground/30",
+              scenario.isOriginal && "border-foreground",
             )}
             onClick={() => onSelectScenario(scenario.totalInstallments)}
           >
-            <CardContent className="pt-6">
+            <CardContent className="pt-5">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="font-semibold text-gray-900">{scenario.name}</h4>
+                <h4 className="font-semibold text-foreground">{scenario.name}</h4>
                 <div className="flex gap-1">
                   {scenario.hasRisk && (
-                    <Badge variant="destructive" className="text-xs">
+                    <Badge variant="warning" className="text-xs">
                       Risco
                     </Badge>
                   )}
                   {scenario.isRecommended && (
-                    <Badge className="bg-emerald-100 text-emerald-700 text-xs">
+                    <Badge className="text-xs">
                       Recomendado
                     </Badge>
                   )}
@@ -46,17 +46,17 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
 
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Parcela:</span>
+                  <span className="text-muted-foreground">Parcela:</span>
                   <span className="font-medium">
                     {formatCurrency(scenario.monthlyAmount)}/mês
                   </span>
                 </div>
                 {scenario.tightestMonth && (
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Mês mais apertado:</span>
+                    <span className="text-muted-foreground">Mês mais apertado:</span>
                     <span className={cn(
                       "font-medium",
-                      scenario.tightestMonth.freeBalance < 0 ? "text-red-600" : "text-gray-900"
+                      scenario.tightestMonth.freeBalance < 0 ? "text-warning" : "text-foreground"
                     )}>
                       {scenario.tightestMonth.label}
                     </span>
@@ -64,21 +64,20 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
                 )}
                 {scenario.tightestMonth && (
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Saldo no pior mês:</span>
+                    <span className="text-muted-foreground">Saldo no pior mês:</span>
                     <span className={cn(
                       "font-medium",
-                      scenario.tightestMonth.freeBalance < 0 ? "text-red-600" : "text-gray-900"
+                      scenario.tightestMonth.freeBalance < 0 ? "text-warning" : "text-foreground"
                     )}>
                       {formatCurrency(scenario.tightestMonth.freeBalance)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Comprometimento:</span>
+                  <span className="text-muted-foreground">Comprometimento:</span>
                   <span className={cn(
                     "font-medium",
-                    scenario.avgCommitment > 100 ? "text-red-600" :
-                    scenario.avgCommitment > 80 ? "text-yellow-600" : "text-gray-900"
+                    scenario.avgCommitment > 80 ? "text-warning" : "text-foreground"
                   )}>
                     {scenario.avgCommitment.toFixed(0)}%
                   </span>

@@ -74,7 +74,7 @@ export function AiQuotaBadge() {
 
   return (
     <Badge variant="outline" className="text-xs font-normal">
-      <Sparkles className="mr-1 h-3 w-3 text-emerald-600" />
+      <Sparkles className="mr-1 h-3 w-3 text-primary" />
       IA: {usage.used}/{usage.limit} usos · reseta em {resetDays}d
     </Badge>
   );

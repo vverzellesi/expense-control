@@ -130,7 +130,7 @@ export function InvestmentWithdrawModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Registrar Resgate</DialogTitle>
+          <DialogTitle>Registrar resgate</DialogTitle>
           <DialogDescription>
             Registre um resgate do investimento{" "}
             <span className="font-medium">{investmentName}</span>
@@ -149,11 +149,11 @@ export function InvestmentWithdrawModal({
               id="withdraw-amount"
               value={amount}
               onChange={setAmount}
-              className={validationError ? "border-red-500" : ""}
+              className={validationError ? "border-destructive" : ""}
               autoFocus
             />
             {validationError && (
-              <p className="text-sm text-red-500">{validationError}</p>
+              <p className="text-sm text-destructive">{validationError}</p>
             )}
           </div>
 

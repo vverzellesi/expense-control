@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon, ComparisonBar, MonthlyBars } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
-import { Trash2, Calendar, CreditCard, Receipt, Pencil, Ban } from "lucide-react";
+import { Trash2, Pencil, Ban } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -244,23 +244,23 @@ export default function InstallmentsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Parcelas</h1>
-          <p className="text-gray-500">Gerencie suas compras parceladas</p>
+          <h1 className="page-title">Parcelas</h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Gerencie suas compras parceladas</p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Label className="whitespace-nowrap">Origem</Label>
           <Select value={filterOrigin} onValueChange={setFilterOrigin}>
-            <SelectTrigger className="w-full sm:w-40 min-h-[44px]">
+            <SelectTrigger className="border-border w-full sm:w-40 min-h-[44px]">
               <SelectValue placeholder="Todas" />
             </SelectTrigger>
             <SelectContent>
@@ -277,68 +277,52 @@ export default function InstallmentsPage() {
 
       {/* Future Summary */}
       {sortedMonths.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Compromissos Futuros
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-6">
-              {sortedMonths.slice(0, 6).map((month) => {
-                const [year, m] = month.split("-");
-                const date = new Date(parseInt(year), parseInt(m) - 1);
-                const monthName = date.toLocaleDateString("pt-BR", {
-                  month: "short",
-                  year: "2-digit",
-                });
-
-                return (
-                  <div
-                    key={month}
-                    className="rounded-lg border bg-red-50 p-4 text-center"
-                  >
-                    <div className="text-sm text-gray-600 capitalize">{monthName}</div>
-                    <div className="text-lg font-bold text-red-600">
-                      {formatCurrency(futureSummary[month])}
-                    </div>
-                  </div>
-                );
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Compromissos futuros</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
+            <MonthlyBars
+              label="Parcelas por mês"
+              selected={{ month: now.getMonth() + 1, year: now.getFullYear() }}
+              months={sortedMonths.slice(0, 6).map((key) => {
+                const [year, month] = key.split("-").map(Number);
+                return { year, month, value: futureSummary[key] };
               })}
-            </div>
-          </CardContent>
-        </Card>
+            />
+            <p className="mt-3 text-xs text-muted-foreground">
+              Total: {formatCurrency(sortedMonths.slice(0, 6).reduce((sum, key) => sum + futureSummary[key], 0))}
+            </p>
+          </SectionContent>
+        </Section>
       )}
 
       {/* Installments List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CreditCard className="h-5 w-5" />
-            Compras Parceladas Ativas ({installments.length + activeStandaloneInstallments.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>
+            Compras parceladas ativas ({installments.length + activeStandaloneInstallments.length})
+          </SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {installments.length === 0 && activeStandaloneInstallments.length === 0 ? (
-            <div className="text-center text-gray-500">
+            <div className="text-center text-muted-foreground">
               Nenhuma compra parcelada ativa
             </div>
           ) : (
-            <div className="space-y-4">
+            <div>
               {/* Grouped installments */}
               {installments.map((inst) => {
                 const paidCount = inst.transactions.filter(
                   (t) => new Date(t.date) < now
                 ).length;
-                const progress = (paidCount / inst.totalInstallments) * 100;
 
                 return (
-                  <div key={inst.id} className="rounded-lg border p-4">
+                  <div key={inst.id} className="border-t py-3">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="min-w-0">
                         <h3 className="font-semibold truncate">{inst.description}</h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                           <span>{inst.origin}</span>
                           <span>-</span>
                           <span>
@@ -346,12 +330,12 @@ export default function InstallmentsPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
-                        <div className="text-right">
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <div className="flex-1 whitespace-nowrap pr-3 sm:text-right">
                           <div className="font-semibold">
                             {formatCurrency(inst.installmentAmount)} / parcela
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-muted-foreground">
                             Total: {formatCurrency(inst.totalAmount)}
                           </div>
                         </div>
@@ -362,7 +346,7 @@ export default function InstallmentsPage() {
                           title="Cancelar parcelas futuras"
                           onClick={() => setCancellingInstallment(inst)}
                         >
-                          <Ban className="h-4 w-4 text-orange-500" />
+                          <Ban className="h-4 w-4 text-muted-foreground" />
                         </Button>
                         <Button
                           variant="ghost"
@@ -371,45 +355,16 @@ export default function InstallmentsPage() {
                           title="Excluir tudo"
                           onClick={() => setDeletingId(inst.id)}
                         >
-                          <Trash2 className="h-4 w-4 text-red-500" />
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </div>
                     </div>
 
-                    <div className="mt-4">
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span>
-                          {paidCount} de {inst.totalInstallments} parcelas pagas
-                        </span>
-                        <Badge variant={paidCount === inst.totalInstallments ? "default" : "outline"}>
-                          {Math.round(progress)}%
-                        </Badge>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-                        <div
-                          className="h-full bg-green-500 transition-all"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-4 sm:grid-cols-6 gap-2 md:grid-cols-12">
-                      {inst.transactions.map((t) => {
-                        const isPast = new Date(t.date) < now;
-                        return (
-                          <div
-                            key={t.id}
-                            className={`rounded p-2 text-center text-xs min-h-[36px] flex items-center justify-center ${
-                              isPast
-                                ? "bg-green-100 text-green-700"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                            title={formatDate(t.date)}
-                          >
-                            {t.currentInstallment}
-                          </div>
-                        );
-                      })}
+                    <div className="mt-3 space-y-1.5">
+                      <ComparisonBar value={paidCount} max={inst.totalInstallments} />
+                      <p className="text-xs text-muted-foreground">
+                        {paidCount} de {inst.totalInstallments} parcelas pagas
+                      </p>
                     </div>
                   </div>
                 );
@@ -426,24 +381,20 @@ export default function InstallmentsPage() {
                   t.totalInstallments || 1
                 );
                 const total = t.totalInstallments || 1;
-                const progress = (paidCount / total) * 100;
                 const totalAmount = Math.abs(t.amount) * total;
                 const effectiveDate = new Date(transactionDate);
                 effectiveDate.setMonth(transactionDate.getMonth() + monthsElapsed);
 
                 return (
-                  <div key={t.id} className="rounded-lg border p-4">
+                  <div key={t.id} className="border-t py-3">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
                         {t.category && (
-                          <div
-                            className="h-4 w-4 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: t.category.color }}
-                          />
+                          <CategoryIcon name={t.category.name} />
                         )}
                         <div className="min-w-0">
                           <h3 className="font-semibold truncate">{t.description}</h3>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             <span>{t.origin}</span>
                             <span>-</span>
                             <span>Parcela atual: {formatDate(effectiveDate)}</span>
@@ -456,12 +407,12 @@ export default function InstallmentsPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
-                        <div className="text-right">
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <div className="flex-1 whitespace-nowrap pr-3 sm:text-right">
                           <div className="font-semibold">
                             {formatCurrency(Math.abs(t.amount))} / parcela
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-muted-foreground">
                             Total: {formatCurrency(totalAmount)}
                           </div>
                         </div>
@@ -473,7 +424,7 @@ export default function InstallmentsPage() {
                             title="Cancelar parcelas futuras"
                             onClick={() => setCancellingStandalone(t)}
                           >
-                            <Ban className="h-4 w-4 text-orange-500" />
+                            <Ban className="h-4 w-4 text-muted-foreground" />
                           </Button>
                         )}
                         <Button
@@ -482,59 +433,24 @@ export default function InstallmentsPage() {
                           className="min-h-[44px] min-w-[44px]"
                           onClick={() => openEditStandalone(t)}
                         >
-                          <Pencil className="h-4 w-4 text-gray-500" />
+                          <Pencil className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </div>
                     </div>
 
-                    <div className="mt-4">
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span>
-                          {paidCount} de {total} parcelas pagas
-                        </span>
-                        <Badge variant={paidCount === total ? "default" : "outline"}>
-                          {Math.round(progress)}%
-                        </Badge>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-                        <div
-                          className="h-full bg-green-500 transition-all"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-4 sm:grid-cols-6 gap-2 md:grid-cols-12">
-                      {Array.from({ length: total }, (_, i) => {
-                        const installmentNum = i + 1;
-                        const isPaid = installmentNum <= paidCount;
-                        // Calculate projected date for each installment relative to original
-                        const baseDate = new Date(t.date);
-                        const installmentDate = new Date(baseDate);
-                        installmentDate.setMonth(baseDate.getMonth() + (installmentNum - (t.currentInstallment || 0)));
-
-                        return (
-                          <div
-                            key={installmentNum}
-                            className={`rounded p-2 text-center text-xs min-h-[36px] flex items-center justify-center ${
-                              isPaid
-                                ? "bg-green-100 text-green-700"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                            title={isPaid ? "Paga" : formatDate(installmentDate)}
-                          >
-                            {installmentNum}
-                          </div>
-                        );
-                      })}
+                    <div className="mt-3 space-y-1.5">
+                      <ComparisonBar value={paidCount} max={total} />
+                      <p className="text-xs text-muted-foreground">
+                        {paidCount} de {total} parcelas pagas
+                      </p>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>
@@ -548,7 +464,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -583,7 +499,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancel} className="bg-orange-600 hover:bg-orange-700">
+            <AlertDialogAction onClick={handleCancel} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Cancelar Parcelas
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -623,7 +539,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancelStandalone} className="bg-orange-600 hover:bg-orange-700">
+            <AlertDialogAction onClick={handleCancelStandalone} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Cancelar Parcelas
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -634,10 +550,10 @@ export default function InstallmentsPage() {
       <Dialog open={!!editingStandalone} onOpenChange={() => setEditingStandalone(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar Parcela</DialogTitle>
+            <DialogTitle>Editar parcela</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-muted-foreground">
               {editingStandalone?.description}
             </div>
             <div className="grid grid-cols-2 gap-4">

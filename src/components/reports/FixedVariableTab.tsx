@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { FixedVariableChart } from "@/components/Charts/FixedVariableChart";
 import { formatCurrency, formatDate, parseDateLocal } from "@/lib/utils";
-import { Lock, Shuffle, Percent, DollarSign, Shield, Scale, Zap, HelpCircle, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 interface FlexibilityBreakdown {
@@ -81,14 +82,14 @@ export function FixedVariableTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -133,86 +134,50 @@ function FlexibilityView({
   return (
     <>
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Essenciais</CardTitle>
-            <Shield className="h-4 w-4 text-slate-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-slate-600">
-              {formatCurrency(flexBreakdown.essential)}
-            </div>
-            {total > 0 && (
-              <p className="text-xs text-gray-500">
+      <StatGroup>
+        <Stat label="Essenciais" hint={<>{total > 0 && (
+              <>
                 {((flexBreakdown.essential / total) * 100).toFixed(1)}% do total
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {formatCurrency(flexBreakdown.essential)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Negociáveis</CardTitle>
-            <Scale className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(flexBreakdown.negotiable)}
-            </div>
-            {total > 0 && (
-              <p className="text-xs text-gray-500">
+        <Stat label="Negociáveis" hint={<>{total > 0 && (
+              <>
                 {((flexBreakdown.negotiable / total) * 100).toFixed(1)}% do total
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {formatCurrency(flexBreakdown.negotiable)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Variáveis</CardTitle>
-            <Zap className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
-              {formatCurrency(flexBreakdown.variable)}
-            </div>
-            {total > 0 && (
-              <p className="text-xs text-gray-500">
+        <Stat label="Variáveis" hint={<>{total > 0 && (
+              <>
                 {((flexBreakdown.variable / total) * 100).toFixed(1)}% do total
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {formatCurrency(flexBreakdown.variable)}
+        </Stat>
 
         {flexBreakdown.unclassified > 0 && (
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Sem Classificação</CardTitle>
-              <HelpCircle className="h-4 w-4 text-gray-400" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-500">
-                {formatCurrency(flexBreakdown.unclassified)}
-              </div>
-              {total > 0 && (
-                <p className="text-xs text-gray-500">
+          <Stat label="Sem classificação" hint={<>{total > 0 && (
+                <>
                   {((flexBreakdown.unclassified / total) * 100).toFixed(1)}% do total
-                </p>
-              )}
-            </CardContent>
-          </Card>
+                </>
+              )}</>}>
+            {formatCurrency(flexBreakdown.unclassified)}
+          </Stat>
         )}
-      </div>
+      </StatGroup>
 
       {/* Simulator */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Simulador de Economia</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Simulador de economia</SectionTitle>
+        </SectionHeader>
+        <SectionContent className="space-y-4">
           <div className="flex items-center gap-4">
-            <label htmlFor="reduction-slider" className="text-sm font-medium text-gray-700 whitespace-nowrap">
+            <label htmlFor="reduction-slider" className="text-sm font-medium text-foreground whitespace-nowrap">
               Redução em variáveis:
             </label>
             <input
@@ -223,52 +188,52 @@ function FlexibilityView({
               step={5}
               value={reductionPercent}
               onChange={(e) => setReductionPercent(Number(e.target.value))}
-              className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+              className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
             />
-            <span className="text-sm font-bold text-emerald-600 min-w-[3rem] text-right">
+            <span className="text-sm font-semibold min-w-[3rem] text-right">
               {reductionPercent}%
             </span>
           </div>
-          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4">
-            <p className="text-sm text-emerald-800">
+          <div className="rounded-md bg-muted p-4">
+            <p className="text-sm">
               Se reduzir variáveis em <strong>{reductionPercent}%</strong>, economiza{" "}
               <strong>{formatCurrency(savings)}/mês</strong>
               {" "}({formatCurrency(savings * 12)}/ano)
             </p>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Evolução por Flexibilidade (12 meses)</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Evolução por flexibilidade (12 meses)</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {flexMonthly.length > 0 ? (
             <FixedVariableChart data={data.monthlyBreakdown} flexibilityData={flexMonthly} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem dados para exibir
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Expense Lists (binary view still useful) */}
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Despesas Fixas do Mês</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Despesas fixas do mês</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             {data.fixedExpenses.length > 0 ? (
               <div className="space-y-3">
                 {data.fixedExpenses.map((expense, idx) => (
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">{expense.categoryName}</div>
+                      <div className="text-xs text-muted-foreground">{expense.categoryName}</div>
                     </div>
                     <span className="font-semibold text-sm">
                       {formatCurrency(expense.amount)}
@@ -277,25 +242,25 @@ function FlexibilityView({
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa fixa neste mês
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Top 10 Despesas Variáveis</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Top 10 despesas variáveis</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             {data.topVariableExpenses.length > 0 ? (
               <div className="space-y-3">
                 {data.topVariableExpenses.map((expense, idx) => (
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {expense.categoryName} - {formatDate(parseDateLocal(expense.date))}
                       </div>
                     </div>
@@ -306,12 +271,12 @@ function FlexibilityView({
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa variável neste mês
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       </div>
     </>
   );
@@ -322,109 +287,77 @@ function BinaryView({ data }: { data: FixedVariableData }) {
   return (
     <>
       {/* CTA to classify categories */}
-      <Card className="border-emerald-200 bg-emerald-50">
-        <CardContent className="pt-6">
+      <Section>
+        <SectionContent>
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-emerald-800">
+              <p className="font-medium">
                 Classifique suas categorias para ver análise detalhada
               </p>
-              <p className="text-sm text-emerald-600 mt-1">
+              <p className="mt-1 text-sm text-muted-foreground">
                 Com a classificação de flexibilidade, você verá 3 camadas (essencial, negociável, variável) e um simulador de economia.
               </p>
             </div>
             <Link
               href="/categories"
-              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              className="inline-flex items-center shrink-0 gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
             >
               Categorias
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Despesas Fixas</CardTitle>
-            <Lock className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(data.currentMonth.fixed)}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Despesas fixas">
+          {formatCurrency(data.currentMonth.fixed)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Despesas Variáveis</CardTitle>
-            <Shuffle className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
-              {formatCurrency(data.currentMonth.variable)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Despesas variáveis">
+          {formatCurrency(data.currentMonth.variable)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">% Fixas</CardTitle>
-            <Percent className="h-4 w-4 text-purple-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {data.currentMonth.fixedPercentage.toFixed(1)}%
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="% Fixas">
+          {data.currentMonth.fixedPercentage.toFixed(1)}%
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatCurrency(data.currentMonth.total)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Total">
+          {formatCurrency(data.currentMonth.total)}
+        </Stat>
+      </StatGroup>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Evolução Fixas vs Variáveis (12 meses)</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Evolução fixas vs variáveis (12 meses)</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data.monthlyBreakdown.length > 0 ? (
             <FixedVariableChart data={data.monthlyBreakdown} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem dados para exibir
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Expense Lists */}
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Despesas Fixas do Mês</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Despesas fixas do mês</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             {data.fixedExpenses.length > 0 ? (
               <div className="space-y-3">
                 {data.fixedExpenses.map((expense, idx) => (
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">{expense.categoryName}</div>
+                      <div className="text-xs text-muted-foreground">{expense.categoryName}</div>
                     </div>
                     <span className="font-semibold text-sm">
                       {formatCurrency(expense.amount)}
@@ -433,25 +366,25 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa fixa neste mês
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Top 10 Despesas Variáveis</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Top 10 despesas variáveis</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             {data.topVariableExpenses.length > 0 ? (
               <div className="space-y-3">
                 {data.topVariableExpenses.map((expense, idx) => (
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {expense.categoryName} - {formatDate(parseDateLocal(expense.date))}
                       </div>
                     </div>
@@ -462,12 +395,12 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa variável neste mês
               </div>
             )}
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       </div>
     </>
   );

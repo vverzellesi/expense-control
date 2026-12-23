@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { InstallmentTimelineChart } from "@/components/Charts/InstallmentTimelineChart";
 import { formatCurrency } from "@/lib/utils";
-import { Layers, DollarSign, Clock } from "lucide-react";
 
 interface InstallmentData {
   id: string;
@@ -64,14 +64,14 @@ export function InstallmentsTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -80,76 +80,46 @@ export function InstallmentsTab({ filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Parcelas Ativas
-            </CardTitle>
-            <Layers className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
-              {data.summary.activeCount}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Parcelas ativas">
+          {data.summary.activeCount}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Comprometimento Mensal
-            </CardTitle>
-            <DollarSign className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {formatCurrency(data.summary.monthlyTotal)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Comprometimento mensal">
+          {formatCurrency(data.summary.monthlyTotal)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Restante
-            </CardTitle>
-            <Clock className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
-              {formatCurrency(data.summary.totalRemaining)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Total restante">
+          {formatCurrency(data.summary.totalRemaining)}
+        </Stat>
+      </StatGroup>
 
       {/* Timeline Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Projeção de Parcelas (12 meses)</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Projeção de parcelas (12 meses)</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data.timeline.some((t) => t.total > 0) ? (
             <InstallmentTimelineChart data={data.timeline} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem parcelas ativas
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Installments Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Todas as Parcelas</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Todas as parcelas</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data.installments.length > 0 ? (
             <>
               {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden">
                 {data.installments.map((inst) => {
                   const progressPct =
                     inst.totalInstallments > 0
@@ -157,27 +127,27 @@ export function InstallmentsTab({ filterYear }: Props) {
                       : 0;
 
                   return (
-                    <div key={inst.id} className="rounded-lg border p-3 space-y-2">
+                    <div key={inst.id} className="border-t py-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-sm">{inst.description}</span>
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                             inst.isActive
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-gray-100 text-gray-600"
+                              ? "bg-muted text-foreground"
+                              : "bg-muted text-muted-foreground"
                           }`}
                         >
                           {inst.isActive ? "Ativa" : "Concluída"}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-emerald-500"
+                            className="h-full rounded-sm bg-chart-current"
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-muted-foreground">
                           {inst.paidInstallments}/{inst.totalInstallments}
                         </span>
                       </div>
@@ -201,19 +171,19 @@ export function InstallmentsTab({ filterYear }: Props) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
-                      <th className="pb-2 font-medium text-gray-500">
+                      <th className="pb-2 text-xs font-normal text-muted-foreground">
                         Descrição
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Valor
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Progresso
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Restante
                       </th>
-                      <th className="pb-2 text-center font-medium text-gray-500">
+                      <th className="pb-2 text-center text-xs font-normal text-muted-foreground">
                         Status
                       </th>
                     </tr>
@@ -238,13 +208,13 @@ export function InstallmentsTab({ filterYear }: Props) {
                           </td>
                           <td className="py-2 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              <div className="h-2 w-20 overflow-hidden rounded-full bg-gray-200">
+                              <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
                                 <div
-                                  className="h-full rounded-full bg-emerald-500"
+                                  className="h-full rounded-sm bg-chart-current"
                                   style={{ width: `${progressPct}%` }}
                                 />
                               </div>
-                              <span className="min-w-[50px] text-xs text-gray-500">
+                              <span className="min-w-[50px] text-xs text-muted-foreground">
                                 {inst.paidInstallments}/{inst.totalInstallments}
                               </span>
                             </div>
@@ -256,8 +226,8 @@ export function InstallmentsTab({ filterYear }: Props) {
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                                 inst.isActive
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : "bg-gray-100 text-gray-600"
+                                  ? "bg-muted text-foreground"
+                                  : "bg-muted text-muted-foreground"
                               }`}
                             >
                               {inst.isActive ? "Ativa" : "Concluída"}
@@ -271,12 +241,12 @@ export function InstallmentsTab({ filterYear }: Props) {
               </div>
             </>
           ) : (
-            <div className="flex h-32 items-center justify-center text-gray-500">
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
               Nenhuma parcela encontrada
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

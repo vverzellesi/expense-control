@@ -28,10 +28,10 @@ export function OnboardingDots({ total, current, onDotClick }: OnboardingDotsPro
             onClick={() => onDotClick(index)}
             className={cn(
               "rounded-full transition-all duration-300 ease-out",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2",
               isActive
-                ? "h-3 w-3 bg-emerald-500"
-                : "h-2.5 w-2.5 border-2 border-gray-300 bg-transparent hover:border-emerald-300"
+                ? "h-3 w-3 bg-primary"
+                : "h-2.5 w-2.5 border-2 border-border bg-transparent hover:border-primary/30"
             )}
           />
         );

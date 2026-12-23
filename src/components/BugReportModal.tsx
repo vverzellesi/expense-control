@@ -185,7 +185,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Reportar Bug</DialogTitle>
+          <DialogTitle>Reportar bug</DialogTitle>
           <DialogDescription>
             Descreva o problema encontrado. Sua mensagem será enviada para análise.
           </DialogDescription>
@@ -226,15 +226,15 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
               onClick={() => fileInputRef.current?.click()}
               className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 sm:p-4 transition-colors ${
                 isDragOver
-                  ? "border-emerald-500 bg-emerald-50"
-                  : "border-gray-300 hover:border-gray-400"
+                  ? "border-foreground bg-muted"
+                  : "border-border hover:border-foreground/30"
               } ${loading ? "pointer-events-none opacity-50" : ""}`}
             >
-              <ImagePlus className="mb-2 h-6 w-6 text-gray-400" />
-              <p className="text-sm text-gray-500">
+              <ImagePlus className="mb-2 h-6 w-6 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
                 Arraste imagens ou clique para selecionar
               </p>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-muted-foreground">
                 PNG, JPG ou GIF (máx. 5MB, até 3 imagens)
               </p>
             </div>
@@ -265,7 +265,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white opacity-100 sm:opacity-0 transition-opacity sm:group-hover:opacity-100"
+                    className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground opacity-100 sm:opacity-0 transition-opacity sm:group-hover:opacity-100"
                     disabled={loading}
                   >
                     <X className="h-4 w-4" />

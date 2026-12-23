@@ -1,16 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { NetWorthChart } from "@/components/Charts/NetWorthChart";
 import { formatCurrency } from "@/lib/utils";
-import {
-  Wallet,
-  Landmark,
-  PiggyBank,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react";
 
 interface MonthData {
   monthLabel: string;
@@ -60,14 +54,14 @@ export function NetWorthTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.months.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -79,89 +73,37 @@ export function NetWorthTab({ filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Patrimônio Líquido
-            </CardTitle>
-            <Wallet className="h-4 w-4 text-purple-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {formatCurrency(current.netWorth)}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Patrimônio líquido">
+          {formatCurrency(current.netWorth)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Saldo Acumulado
-            </CardTitle>
-            <Landmark className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                current.cashBalance >= 0 ? "text-blue-600" : "text-red-600"
-              }`}
-            >
-              {formatCurrency(current.cashBalance)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Saldo acumulado">
+          {formatCurrency(current.cashBalance)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Investimentos
-            </CardTitle>
-            <PiggyBank className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {formatCurrency(current.investmentValue)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Investimentos">
+          {formatCurrency(current.investmentValue)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Variação Mensal
-            </CardTitle>
-            {changeIsPositive ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
-            )}
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                changeIsPositive ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {changeIsPositive ? "+" : ""}
-              {formatCurrency(current.monthlyChange)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Variação mensal">
+          {changeIsPositive ? "+" : ""}
+          {formatCurrency(current.monthlyChange)}
+        </Stat>
+      </StatGroup>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Evolução do Patrimônio</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Evolução do patrimônio</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <NetWorthChart data={data.months} />
           <p className="mt-3 text-center text-xs text-muted-foreground">
             Saldo acumulado relativo ao início do ano
           </p>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

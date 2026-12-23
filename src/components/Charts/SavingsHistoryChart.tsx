@@ -43,11 +43,11 @@ export function SavingsHistoryChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
-      <ComposedChart
+      <ComposedChart maxBarSize={40}
         data={chartData}
-        margin={isMobile ? { left: -10, right: 5 } : undefined}
+        margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -72,11 +72,6 @@ export function SavingsHistoryChart({ data }: Props) {
             formatCurrency(value),
             name === "actual" ? "Economizado" : "Meta",
           ]}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           verticalAlign={isMobile ? "bottom" : "top"}
@@ -84,11 +79,11 @@ export function SavingsHistoryChart({ data }: Props) {
           wrapperStyle={isMobile ? { fontSize: "12px" } : undefined}
           formatter={(value) => (value === "actual" ? "Economizado" : "Meta")}
         />
-        <Bar dataKey="actual" name="actual" radius={[4, 4, 0, 0]}>
+        <Bar dataKey="actual" name="actual" fill="hsl(var(--chart-current))" radius={[2, 2, 0, 0]}>
           {chartData.map((entry, index) => (
             <Cell
               key={`cell-${index}`}
-              fill={entry.isAchieved ? "#22c55e" : "#ef4444"}
+              fill={entry.isAchieved ? "hsl(var(--chart-current))" : "hsl(var(--chart-compare))"}
             />
           ))}
         </Bar>
@@ -96,7 +91,7 @@ export function SavingsHistoryChart({ data }: Props) {
           type="monotone"
           dataKey="goal"
           name="goal"
-          stroke="#9ca3af"
+          stroke="hsl(var(--muted-foreground))"
           strokeDasharray="5 5"
           strokeWidth={2}
           dot={false}

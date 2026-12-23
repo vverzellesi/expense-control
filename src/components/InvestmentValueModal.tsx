@@ -111,7 +111,7 @@ export function InvestmentValueModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Atualizar Valor</DialogTitle>
+          <DialogTitle>Atualizar valor</DialogTitle>
           <DialogDescription>
             Atualize o valor atual do investimento{" "}
             <span className="font-medium">{investmentName}</span>
@@ -137,7 +137,7 @@ export function InvestmentValueModal({
             {hasValueChange && (
               <p
                 className={`text-sm ${
-                  valueDiff > 0 ? "text-green-600" : "text-red-600"
+                  "text-muted-foreground"
                 }`}
               >
                 {valueDiff > 0 ? "+" : ""}

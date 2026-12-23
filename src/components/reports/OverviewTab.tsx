@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CategoryPieChart } from "@/components/Charts/CategoryPieChart";
+import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon, ComparisonList, EmptyState } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { MonthlyBarChart } from "@/components/Charts/MonthlyBarChart";
 import { formatCurrency } from "@/lib/utils";
-import { TrendingUp, TrendingDown } from "lucide-react";
 
 interface SummaryData {
   summary: {
@@ -59,7 +59,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -67,131 +67,49 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total de Receitas
-            </CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(data?.summary.income || 0)}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Total de receitas">
+          {formatCurrency(data?.summary.income || 0)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total de Despesas
-            </CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatCurrency(data?.summary.expense || 0)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Total de despesas">
+          {formatCurrency(data?.summary.expense || 0)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Saldo do Mês</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                (data?.summary.balance || 0) >= 0
-                  ? "text-green-600"
-                  : "text-red-600"
-              }`}
-            >
-              {formatCurrency(data?.summary.balance || 0)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Saldo do mês">
+          {formatCurrency(data?.summary.balance || 0)}
+        </Stat>
+      </StatGroup>
 
-      {/* Charts */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Despesas por Categoria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.categoryBreakdown && data.categoryBreakdown.length > 0 ? (
-              <CategoryPieChart data={data.categoryBreakdown} />
-            ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
-                Nenhuma despesa neste período
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Despesas por categoria</SectionTitle>
+        </SectionHeader>
+        {data?.categoryBreakdown && data.categoryBreakdown.length > 0 ? (
+          <ComparisonList
+            items={data.categoryBreakdown.map((category) => ({
+              id: category.categoryId,
+              name: category.categoryName,
+              value: category.total,
+              icon: <CategoryIcon name={category.categoryName} />,
+              href: `/transactions?categoryId=${category.categoryId}&month=${filterMonth}&year=${filterYear}`,
+            }))}
+          />
+        ) : (
+          <EmptyState title="Nenhuma despesa neste período" />
+        )}
+      </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Evolução Mensal</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.monthlyData && data.monthlyData.length > 0 ? (
-              <MonthlyBarChart data={data.monthlyData} />
-            ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
-                Sem dados para exibir
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Category Breakdown Table */}
-      {data?.categoryBreakdown && data.categoryBreakdown.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Detalhamento por Categoria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {data.categoryBreakdown.map((item) => (
-                <div
-                  key={item.categoryId}
-                  className="flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="h-4 w-4 rounded-full"
-                      style={{ backgroundColor: item.categoryColor }}
-                    />
-                    <span className="font-medium">{item.categoryName}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="w-32">
-                      <div className="h-2 overflow-hidden rounded-full bg-gray-200">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${item.percentage}%`,
-                            backgroundColor: item.categoryColor,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <span className="min-w-[60px] text-right text-sm text-gray-500">
-                      {item.percentage.toFixed(1)}%
-                    </span>
-                    <span className="min-w-[100px] text-right font-semibold">
-                      {formatCurrency(item.total)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Evolução mensal</SectionTitle>
+        </SectionHeader>
+        {data?.monthlyData && data.monthlyData.length > 0 ? (
+          <MonthlyBarChart data={data.monthlyData} />
+        ) : (
+          <EmptyState title="Sem dados para exibir" />
+        )}
+      </Section>
     </div>
   );
 }

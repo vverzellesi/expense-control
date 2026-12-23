@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import { CategoryIcon } from "@/components/common";
 import { formatCurrency } from "@/lib/utils";
-import { DollarSign, CalendarDays, Hash } from "lucide-react";
 
 interface SubscriptionItem {
   id: string;
@@ -47,14 +48,14 @@ export function SubscriptionsTab() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.subscriptions.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Nenhuma assinatura ativa encontrada
       </div>
     );
@@ -63,60 +64,36 @@ export function SubscriptionsTab() {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Mensal</CardTitle>
-            <DollarSign className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {formatCurrency(data.totalMonthly)}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Total mensal">
+          {formatCurrency(data.totalMonthly)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Anual</CardTitle>
-            <CalendarDays className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(data.totalAnnual)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Total anual">
+          {formatCurrency(data.totalAnnual)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Assinaturas Ativas</CardTitle>
-            <Hash className="h-4 w-4 text-purple-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {data.count}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Assinaturas ativas">
+          {data.count}
+        </Stat>
+      </StatGroup>
 
       {/* Subscriptions Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Assinaturas e Recorrentes</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Assinaturas e recorrentes</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-gray-500">Descrição</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right">Mensal</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Anual</th>
-                  <th className="pb-2 font-medium text-gray-500 hidden md:table-cell">Categoria</th>
-                  <th className="pb-2 font-medium text-gray-500 hidden md:table-cell">Origem</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Dia</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground">Descrição</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right">Mensal</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right hidden sm:table-cell">Anual</th>
+                  <th className="pb-2 pl-6 text-xs font-normal text-muted-foreground hidden md:table-cell">Categoria</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground hidden md:table-cell">Origem</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right hidden sm:table-cell">Dia</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,23 +104,20 @@ export function SubscriptionsTab() {
                     <td className="py-2 text-right hidden sm:table-cell">
                       {formatCurrency(sub.annualAmount)}
                     </td>
-                    <td className="py-2 hidden md:table-cell">
+                    <td className="py-2 pl-6 hidden md:table-cell">
                       {sub.categoryName ? (
                         <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: sub.categoryColor || "#9ca3af" }}
-                          />
+                          <CategoryIcon name={sub.categoryName} />
                           {sub.categoryName}
                         </span>
                       ) : (
-                        <span className="text-gray-400">Sem categoria</span>
+                        <span className="text-muted-foreground">Sem categoria</span>
                       )}
                     </td>
-                    <td className="py-2 hidden md:table-cell text-gray-600">
+                    <td className="py-2 hidden md:table-cell text-muted-foreground">
                       {sub.origin}
                     </td>
-                    <td className="py-2 text-right hidden sm:table-cell text-gray-600">
+                    <td className="py-2 text-right hidden sm:table-cell text-muted-foreground">
                       {sub.dayOfMonth}
                     </td>
                   </tr>
@@ -151,8 +125,8 @@ export function SubscriptionsTab() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

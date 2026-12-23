@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -202,18 +202,18 @@ export default function CategoriesPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Categorias</h1>
-          <p className="text-gray-500">Gerencie suas categorias de gastos</p>
+          <h1 className="page-title">Categorias</h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Gerencie suas categorias de gastos</p>
         </div>
         <Dialog
           open={isFormOpen}
@@ -223,15 +223,15 @@ export default function CategoriesPage() {
           }}
         >
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto min-h-[44px]">
+            <Button variant="outline" size="sm" className="min-h-11 md:min-h-8">
               <Plus className="mr-2 h-4 w-4" />
-              Nova Categoria
+              Nova categoria
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingCategory ? "Editar Categoria" : "Nova Categoria"}
+                {editingCategory ? "Editar categoria" : "Nova categoria"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -253,7 +253,7 @@ export default function CategoriesPage() {
                       key={c}
                       type="button"
                       className={`h-7 w-7 rounded-full transition-transform hover:scale-110 ${
-                        color === c ? "ring-2 ring-offset-2 ring-gray-400 scale-110" : ""
+                        color === c ? "ring-2 ring-offset-2 ring-ring scale-110" : ""
                       }`}
                       style={{ backgroundColor: c }}
                       onClick={() => setColor(c)}
@@ -302,16 +302,16 @@ export default function CategoriesPage() {
         </Dialog>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{categories.length} categorias</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{categories.length} categorias</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
+          <div className="grid gap-x-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (
               <div
                 key={category.id}
-                className="flex items-center justify-between rounded-lg border p-4"
+                className="flex items-center justify-between border-t py-3"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -338,14 +338,14 @@ export default function CategoriesPage() {
                     className="min-h-[44px] min-w-[44px]"
                     onClick={() => setDeletingId(category.id)}
                   >
-                    <Trash2 className="h-4 w-4 text-red-500" />
+                    <Trash2 className="h-4 w-4 text-muted-foreground" />
                   </Button>
                 </div>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>
@@ -359,7 +359,7 @@ export default function CategoriesPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
