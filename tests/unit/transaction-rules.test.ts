@@ -28,6 +28,7 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
+import { POST as generateRecurring } from "@/app/api/recurring/[id]/generate/route";
 import { GET as recurringDetail } from "@/app/api/recurring/[id]/route";
 import { PUT as updateTransaction } from "@/app/api/transactions/[id]/route";
 
@@ -91,5 +92,68 @@ describe("detalhe da recorrente", () => {
     add({ id: "excluido", recurringExpenseId: "mensal", deletedAt: new Date(2026, 11, 11) });
     const { data } = await call(recurringDetail, "mensal");
     expect(data.transactions.map((transaction: Row) => transaction.id)).toEqual(["ativo"]);
+  });
+});
+
+describe("lançamento privado em um espaço", () => {
+  beforeEach(() => {
+    context.spaceId = "space-1";
+  });
+
+  describe("gerado por recorrente", () => {
+    const generated = async () => (await call(generateRecurring, "mensal", { month: 3, year: 2027 })).data.isPrivate ?? false;
+
+    it("nasce privado quando ela só tem lançamentos privados", async () => {
+      addRecurring("mensal");
+      add({ recurringExpenseId: "mensal", isPrivate: true });
+      expect(await generated()).toBe(true);
+    });
+
+    it.each([
+      ["não tem lançamentos", []],
+      ["tem algum lançamento comum", [true, false]],
+    ])("nasce comum quando ela %s", async (_name, flags) => {
+      addRecurring("mensal");
+      for (const isPrivate of flags) add({ recurringExpenseId: "mensal", isPrivate });
+      expect(await generated()).toBe(false);
+    });
+
+    it("na conta pessoal não muda", async () => {
+      context.spaceId = null;
+      addRecurring("mensal");
+      add({ recurringExpenseId: "mensal", isPrivate: true });
+      expect(await generated()).toBe(false);
+    });
+  });
+
+  describe("marca de privado", () => {
+    it("quem criou pode marcar e desmarcar", async () => {
+      const { id } = add();
+      expect((await call(updateTransaction, id as string, edit({ isPrivate: true }))).data.isPrivate).toBe(true);
+      expect((await call(updateTransaction, id as string, edit({ isPrivate: false }))).data.isPrivate).toBe(false);
+    });
+
+    it.each(["ADMIN", "MEMBER"])("%s não muda a de outra pessoa, mas edita o resto", async (role) => {
+      const row = add();
+      Object.assign(context, { userId: "bob", role });
+      expect((await call(updateTransaction, row.id as string, edit({ isPrivate: true, amount: 70 }))).status).toBe(403);
+      expect(row).toMatchObject({ isPrivate: false, amount: -100 });
+      for (const unchanged of [{}, { isPrivate: false }]) {
+        expect((await call(updateTransaction, row.id as string, edit({ amount: 70, ...unchanged }))).status).toBe(200);
+      }
+      expect(row).toMatchObject({ isPrivate: false, amount: -70 });
+    });
+
+    it("sem autor gravado, ninguém muda", async () => {
+      const row = add({ createdByUserId: null });
+      expect((await call(updateTransaction, row.id as string, edit({ isPrivate: true }))).status).toBe(403);
+      expect(row.isPrivate).toBe(false);
+    });
+
+    it("na conta pessoal não há restrição", async () => {
+      context.spaceId = null;
+      const row = add({ createdByUserId: null });
+      expect((await call(updateTransaction, row.id as string, edit({ isPrivate: true }))).status).toBe(200);
+    });
   });
 });

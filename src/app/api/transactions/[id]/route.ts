@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError, forbiddenResponse } from "@/lib/auth-utils";
-import { withoutOthersPrivate } from "@/lib/space-access";
+import { canChangePrivacy, withoutOthersPrivate } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function GET(
@@ -89,6 +89,11 @@ export async function PUT(
       if (existingTransaction.createdByUserId !== ctx.userId) {
         return NextResponse.json({ error: 'Sem permissao' }, { status: 403 });
       }
+    }
+
+    // Os formulários reenviam a marca atual, então só a mudança é barrada.
+    if (isPrivate !== undefined && isPrivate !== existingTransaction.isPrivate && !canChangePrivacy(ctx, existingTransaction)) {
+      return NextResponse.json({ error: "Só quem criou o lançamento pode mudar a marca de privado" }, { status: 403 });
     }
 
     // Validate categoryTagId belongs to user and matches category
