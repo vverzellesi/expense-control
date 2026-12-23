@@ -94,14 +94,14 @@ export function FilterDrawer({
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 z-40 bg-black/50"
+        className="fixed inset-0 z-40 !mt-0 bg-black/50 md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Drawer */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl shadow-xl"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl shadow-lg md:hidden"
         style={{ height: "70vh" }}
       >
         {/* Drag handle */}
@@ -189,7 +189,7 @@ export function FilterDrawer({
           {/* Type */}
           <div className="space-y-2">
             <Label className="text-sm font-medium">Tipo</Label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${

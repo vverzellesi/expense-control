@@ -108,10 +108,6 @@ function TransactionsContent() {
       setFilterStartDate(toLocalDateString(currentMonthStart));
       setFilterEndDate(toLocalDateString(currentMonthEnd));
     }
-
-    if (categoryId || type || isFixed || isInstallment || origin) {
-      setShowFilterDrawer(true);
-    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -763,7 +759,7 @@ function TransactionsContent() {
                     {group.transactions.map((transaction) => (
                       <div
                         key={transaction.id}
-                        className="-mx-2 rounded-md px-2 py-3 transition-colors hover:bg-muted/60"
+                        className="-mx-2 px-2 py-3 transition-colors hover:bg-muted/60"
                       >
                         <div className="flex items-start gap-3">
                           {/* Category dot */}

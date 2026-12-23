@@ -35,8 +35,16 @@ describe("/transactions: filtro sem categoria", () => {
       expect(url).toContain("categoryId=uncategorized");
       expect(url).toContain("startDate=2026-03-01");
     });
-    // Seletor do computador, etiqueta do filtro ativo e gaveta do celular
+    // Seletor do computador e etiqueta do filtro ativo
     expect((await screen.findAllByText("Sem categoria")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("chegar com filtro na URL não abre a gaveta por cima da lista", async () => {
+    query.current = new URLSearchParams("categoryId=uncategorized");
+    const fetchMock = mockFetch();
+    render(<TransactionsPage />);
+    await waitFor(() => expect(transactionCalls(fetchMock).length).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", { name: "Aplicar Filtros" })).toBeNull();
   });
 
   it("não envia categoria quando não há filtro", async () => {
