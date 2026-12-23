@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError, forbiddenResponse } from "@/lib/auth-utils";
 import { canChangePrivacy, withoutOthersPrivate } from "@/lib/space-access";
+import { signedAmount } from "@/lib/transaction-amount";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function GET(
@@ -63,6 +64,7 @@ export async function PUT(
       currentInstallment,
       totalInstallments,
       isPrivate,
+      transferDirection,
     } = body;
 
     // Process tags - accept array or string, store as JSON string
@@ -118,14 +120,11 @@ export async function PUT(
     const newCategoryId = categoryId || null;
     const categoryChanged = newCategoryId !== existingTransaction.categoryId;
 
-    // Transferência pode sair ou entrar, e o formulário envia o valor sem sinal.
-    const isOutgoing = type === "EXPENSE" || (type === "TRANSFER" && (amount < 0 || existingTransaction.amount < 0));
-
     const transaction = await prisma.transaction.update({
       where: { id },
       data: {
         description,
-        amount: isOutgoing ? -Math.abs(amount) : Math.abs(amount),
+        amount: signedAmount({ type, amount, transferDirection }, existingTransaction.amount),
         date: parseDateLocal(date),
         type,
         origin,

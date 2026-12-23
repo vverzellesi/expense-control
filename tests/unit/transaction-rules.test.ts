@@ -33,7 +33,8 @@ import { POST as generateRecurring } from "@/app/api/recurring/[id]/generate/rou
 import { GET as recurringDetail } from "@/app/api/recurring/[id]/route";
 import { PUT as updateTransaction } from "@/app/api/transactions/[id]/route";
 import { GET as countTransactions } from "@/app/api/transactions/count/route";
-import { GET as listTransactions } from "@/app/api/transactions/route";
+import { GET as listTransactions, POST as createTransaction } from "@/app/api/transactions/route";
+import { GET as summary } from "@/app/api/summary/route";
 
 function add(overrides: Row = {}): Row {
   const row = {
@@ -60,7 +61,7 @@ const addRecurring = (id: string, overrides: Row = {}) =>
   });
 
 beforeEach(() => {
-  for (const name of ["transaction", "recurringExpense", "category", "categoryTag", "billPayment", "origin"]) db[name] = [];
+  for (const name of ["transaction", "recurringExpense", "category", "categoryTag", "billPayment", "origin", "installment", "budget", "settings"]) db[name] = [];
   Object.assign(context, { userId: "ana", spaceId: null, role: "ADMIN" });
 });
 
@@ -85,6 +86,47 @@ describe("sentido do valor ao editar", () => {
   ])("%s", async (_name, type, saved, nextType, expected) => {
     const { id } = add({ type, amount: saved });
     expect((await call(updateTransaction, id as string, edit({ type: nextType }))).data.amount).toBe(expected);
+  });
+});
+
+describe("transferência que saiu ou entrou", () => {
+  const transfer = (overrides: Row = {}) => edit({ type: "TRANSFER", ...overrides });
+
+  it.each([
+    ["sem informar, saiu", {}, -100],
+    ["saiu", { transferDirection: "OUT" }, -100],
+    ["entrou", { transferDirection: "IN" }, 100],
+    ["sentido desconhecido vale como não informado", { transferDirection: "x" }, -100],
+  ])("ao criar: %s", async (_name, overrides, expected) => {
+    const { status, data } = await call(createTransaction, "", transfer(overrides));
+    expect(status).toBe(201);
+    expect(data).toMatchObject({ type: "TRANSFER", amount: expected });
+  });
+
+  it("vale para cada parcela", async () => {
+    await call(createTransaction, "", transfer({ isInstallment: true, totalInstallments: 2 }));
+    expect(db.transaction.map((row) => row.amount)).toEqual([-100, -100]);
+  });
+
+  it.each([
+    ["saída corrigida para entrada", -100, "IN", 100],
+    ["entrada corrigida para saída", 100, "OUT", -100],
+  ])("ao editar: %s", async (_name, saved, transferDirection, expected) => {
+    const { id } = add({ type: "TRANSFER", amount: saved });
+    expect((await call(updateTransaction, id as string, transfer({ transferDirection }))).data.amount).toBe(expected);
+  });
+
+  it("gasto e receita ignoram o sentido", async () => {
+    expect((await call(createTransaction, "", edit({ transferDirection: "IN" }))).data.amount).toBe(-100);
+    expect((await call(createTransaction, "", edit({ type: "INCOME", transferDirection: "OUT" }))).data.amount).toBe(100);
+  });
+
+  it("fica fora dos totais de gasto e renda", async () => {
+    add({ amount: -40 });
+    await call(createTransaction, "", transfer());
+    await call(createTransaction, "", transfer({ transferDirection: "IN" }));
+    const response = await summary(new NextRequest("http://localhost/api?month=12&year=2026"));
+    expect((await response.json()).summary).toEqual({ income: 0, expense: 40, balance: -40 });
   });
 });
 

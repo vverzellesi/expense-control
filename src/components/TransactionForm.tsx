@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { CategoryIcon } from "@/components/common";
+import { CategoryIcon, SegmentedControl } from "@/components/common";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import type { Transaction, Category, Origin } from "@/types";
+import type { TransferDirection } from "@/lib/transaction-amount";
 import { toLocalDateString } from "@/lib/utils";
+
+const TRANSFER_DIRECTIONS = [
+  { value: "OUT", label: "Saiu da conta" },
+  { value: "IN", label: "Entrou na conta" },
+] as const;
 
 interface Props {
   categories: Category[];
@@ -47,6 +53,9 @@ export function TransactionForm({
   );
   const [type, setType] = useState<"INCOME" | "EXPENSE" | "TRANSFER">(
     transaction?.type as "INCOME" | "EXPENSE" | "TRANSFER" || "EXPENSE"
+  );
+  const [transferDirection, setTransferDirection] = useState<TransferDirection>(
+    transaction && transaction.type !== "EXPENSE" && transaction.amount > 0 ? "IN" : "OUT"
   );
   const [origin, setOrigin] = useState(transaction?.origin || "");
   const [categoryId, setCategoryId] = useState(transaction?.categoryId || "");
@@ -107,6 +116,7 @@ export function TransactionForm({
         amount: parseFloat(amount),
         date,
         type,
+        ...(type === "TRANSFER" && { transferDirection }),
         origin,
         categoryId: categoryId || null,
         isFixed,
@@ -187,6 +197,16 @@ export function TransactionForm({
           Transferência
         </div>
       </div>
+
+      {type === "TRANSFER" && (
+        <SegmentedControl
+          label="Sentido da transferência"
+          options={TRANSFER_DIRECTIONS}
+          value={transferDirection}
+          onChange={setTransferDirection}
+          className="md:w-full"
+        />
+      )}
 
       <div>
         <Label htmlFor="description">Descrição *</Label>
