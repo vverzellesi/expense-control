@@ -17,6 +17,9 @@ import { useScrollLock } from "@/lib/hooks";
 import { toLocalDateString } from "@/lib/utils";
 import type { Category, Origin } from "@/types";
 
+/** Identificador que a API de transações usa para lançamentos sem categoria. */
+export const UNCATEGORIZED_FILTER = "uncategorized";
+
 interface FilterValues {
   startDate: string;
   endDate: string;
@@ -162,6 +165,12 @@ export function FilterDrawer({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas</SelectItem>
+                <SelectItem value={UNCATEGORIZED_FILTER}>
+                  <div className="flex items-center gap-2">
+                    <div className="h-3 w-3 flex-shrink-0 rounded-full border border-dashed border-muted-foreground" />
+                    Sem categoria
+                  </div>
+                </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     <div className="flex items-center gap-2">

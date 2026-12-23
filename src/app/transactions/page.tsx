@@ -37,7 +37,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
 import { Plus, Pencil, Trash2, Filter, Search, X, Tag, Repeat, DollarSign } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
-import { FilterDrawer } from "@/components/FilterDrawer";
+import { FilterDrawer, UNCATEGORIZED_FILTER } from "@/components/FilterDrawer";
 import type { Transaction, Category, Origin } from "@/types";
 
 function TransactionsContent() {
@@ -489,6 +489,12 @@ function TransactionsContent() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as categorias</SelectItem>
+                <SelectItem value={UNCATEGORIZED_FILTER}>
+                  <div className="flex items-center gap-2">
+                    <div className="h-3 w-3 flex-shrink-0 rounded-full border border-dashed border-muted-foreground" />
+                    Sem categoria
+                  </div>
+                </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     <div className="flex items-center gap-2">
@@ -619,7 +625,9 @@ function TransactionsContent() {
               className="cursor-pointer gap-1 pr-1"
               onClick={() => setFilterCategory("all")}
             >
-              {categories.find((c) => c.id === filterCategory)?.name || "Categoria"}
+              {filterCategory === UNCATEGORIZED_FILTER
+                ? "Sem categoria"
+                : categories.find((c) => c.id === filterCategory)?.name || "Categoria"}
               <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
