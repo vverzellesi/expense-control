@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { useParams } from 'next/navigation'
+import { Section, SectionContent, SectionHeader, SectionTitle, SectionDescription } from '@/components/ui/section'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -57,19 +58,15 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const ROLE_COLORS: Record<string, string> = {
-  ADMIN: 'bg-primary-soft text-primary border-primary/30',
-  MEMBER: 'bg-info-soft text-info border-info/30',
-  LIMITED: 'bg-muted text-foreground border-border',
+  ADMIN: 'text-foreground',
+  MEMBER: '',
+  LIMITED: '',
 }
 
-export default function SpaceSettingsPage({
-  params,
-}: {
-  params: Promise<{ spaceId: string }>
-}) {
+export default function SpaceSettingsPage() {
+  const { spaceId } = useParams<{ spaceId: string }>()
   const { toast } = useToast()
 
-  const [spaceId, setSpaceId] = useState<string | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [loading, setLoading] = useState(true)
@@ -79,10 +76,6 @@ export default function SpaceSettingsPage({
   const [createdInviteLink, setCreatedInviteLink] = useState<string | null>(null)
   const [migrating, setMigrating] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
-
-  useEffect(() => {
-    params.then((p) => setSpaceId(p.spaceId))
-  }, [params])
 
   useEffect(() => {
     if (spaceId) fetchData()
@@ -216,7 +209,7 @@ export default function SpaceSettingsPage({
           Voltar
         </Link>
         <div>
-          <h1 className="page-title">Configurações do Espaço</h1>
+          <h1 className="page-title">Configurações do espaço</h1>
           <p className="text-sm text-muted-foreground">
             Gerencie membros, convites e dados do espaço compartilhado.
           </p>
@@ -224,7 +217,7 @@ export default function SpaceSettingsPage({
       </div>
 
       <Tabs defaultValue="members">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="-mx-3 w-auto">
           <TabsTrigger value="members">Membros</TabsTrigger>
           <TabsTrigger value="invites">Convites</TabsTrigger>
           <TabsTrigger value="migration">Migração</TabsTrigger>
@@ -232,25 +225,22 @@ export default function SpaceSettingsPage({
 
         {/* Members Tab */}
         <TabsContent value="members">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                Membros do Espaço
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Membros do espaço</SectionTitle>
+              <SectionDescription>
                 Gerencie os membros e seus níveis de acesso.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <div className="space-y-3">
                 {members.map((member) => (
                   <div
                     key={member.id}
-                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3"
+                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t py-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08]">
                         {member.user.image ? (
                           <img
                             src={member.user.image}
@@ -258,7 +248,7 @@ export default function SpaceSettingsPage({
                             className="h-10 w-10 rounded-full"
                           />
                         ) : (
-                          <span className="text-sm font-medium text-primary">
+                          <span className="text-sm font-medium">
                             {(member.user.name || member.user.email || '?')[0].toUpperCase()}
                           </span>
                         )}
@@ -312,23 +302,20 @@ export default function SpaceSettingsPage({
                   </p>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         {/* Invites Tab */}
         <TabsContent value="invites">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5 text-primary" />
-                Convites Pendentes
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Convites pendentes</SectionTitle>
+              <SectionDescription>
                 Envie convites por email ou gere links de convite.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent className="space-y-6">
               {/* Create invite form */}
               <form onSubmit={createInvite} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -356,22 +343,22 @@ export default function SpaceSettingsPage({
                     </Select>
                   </div>
                 </div>
-                <Button type="submit" disabled={inviting} className="bg-primary hover:bg-primary/90">
+                <Button type="submit" disabled={inviting}>
                   {inviting ? 'Enviando...' : 'Criar Convite'}
                 </Button>
               </form>
 
               {createdInviteLink && (
-                <div className="rounded-lg border border-primary/30 bg-primary-soft p-4 space-y-2">
-                  <p className="text-sm font-medium text-primary">Convite criado! Compartilhe o link:</p>
+                <div className="rounded-md bg-muted p-4 space-y-2">
+                  <p className="text-sm font-medium">Convite criado! Compartilhe o link:</p>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 rounded bg-card px-3 py-2 text-sm text-foreground border border-primary/30 truncate">
+                    <code className="flex-1 rounded border bg-background px-3 py-2 text-sm truncate">
                       {createdInviteLink}
                     </code>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="shrink-0 border-primary/30 text-primary hover:bg-primary-soft"
+                      className="shrink-0"
                       onClick={async () => {
                         await navigator.clipboard.writeText(createdInviteLink)
                         toast({ title: 'Link copiado!' })
@@ -383,7 +370,7 @@ export default function SpaceSettingsPage({
                   </div>
                   <button
                     onClick={() => setCreatedInviteLink(null)}
-                    className="text-xs text-primary hover:text-primary underline"
+                    className="text-xs text-muted-foreground hover:text-foreground underline"
                   >
                     Fechar
                   </button>
@@ -397,7 +384,7 @@ export default function SpaceSettingsPage({
                   {invites.map((invite) => (
                     <div
                       key={invite.id}
-                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3"
+                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t py-3"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">
@@ -427,26 +414,23 @@ export default function SpaceSettingsPage({
                   Nenhum convite pendente.
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         {/* Migration Tab */}
         <TabsContent value="migration">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Upload className="h-5 w-5 text-primary" />
-                Copiar dados pessoais
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Copiar dados pessoais</SectionTitle>
+              <SectionDescription>
                 Copie suas transações pessoais para o espaço compartilhado. Categorias e origens
                 já foram copiadas na criação do espaço.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="rounded-lg border border-warning/30 bg-warning-soft p-4">
-                <p className="text-sm text-warning">
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent className="space-y-4">
+              <div className="rounded-md bg-muted p-4">
+                <p className="text-sm text-muted-foreground">
                   <strong>Atenção:</strong> Esta ação copia todas as suas transações pessoais para
                   o espaço. As transações originais na sua conta pessoal não serão afetadas.
                   Executar múltiplas vezes pode criar duplicatas.
@@ -455,12 +439,12 @@ export default function SpaceSettingsPage({
               <Button
                 onClick={migrateData}
                 disabled={migrating}
-                className="bg-primary hover:bg-primary/90"
+               
               >
                 {migrating ? 'Migrando...' : 'Copiar transações para o espaço'}
               </Button>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
       </Tabs>
 
