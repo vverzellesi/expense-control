@@ -100,6 +100,8 @@ flowchart TB
 
     subgraph MISC_API["API Outros"]
         M1["/api/summary GET"]
+        M1a["/api/spending/month GET"]
+        M1b["/api/spending/explore GET"]
         M2["/api/projection GET"]
         M3["/api/simulation/data GET"]
         M4["/api/simulations GET POST"]
