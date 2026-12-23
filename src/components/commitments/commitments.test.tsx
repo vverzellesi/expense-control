@@ -287,10 +287,53 @@ describe("/compromissos", () => {
     expect(summary()).toHaveTextContent("O valor cai");
   });
 
+  it("simula vários cortes sem gravar e limpa a seleção ao sair", async () => {
+    data.subscriptions.push(subscription("Música", { monthlyAmount: 19.99, annualAmount: 239.88 }));
+    data.totals.subscriptions = { monthly: 119.99, annual: 1439.88, incomePercentage: 12 };
+    data.totals.committed.monthly = 519.99;
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Assinaturas" }));
+    expect(screen.getByText("12% da renda média")).toBeVisible();
+    const start = () => fireEvent.click(screen.getByRole("button", { name: "Simular corte" }));
+    start();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Revista/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Música/ }));
+    const result = text(screen.getByRole("status"));
+    expect(result).toContain("R$ 119,99 por mês");
+    expect(result).toContain("R$ 1.439,88 por ano");
+    expect(result).toContain("de R$ 519,99 para R$ 400,00");
+    fireEvent.click(screen.getByRole("button", { name: "Sair da simulação" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    start();
+    expect(screen.getAllByRole("checkbox", { checked: false })).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("permite só uma seleção por duplicidade e exclui cobranças parceladas", async () => {
+    data.subscriptions.push(subscription("Outra"), subscription("Curso", {
+      charges: [{ date: "2026-12-10", amount: 100, isInstallment: true }],
+    }));
+    data.possibleDuplicates = [{ service: "Revista", recurringIds: ["Revista", "Outra"], month: "2026-11", possibleMonthlySaving: 100, message: "" }];
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Assinaturas" }));
+    fireEvent.click(screen.getByText("Simular corte"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Revista/ }));
+    expect(screen.getByRole("checkbox", { name: /Outra/ })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: /Curso/ })).toBeNull();
+    expect(text(screen.getByRole("status"))).toContain("R$ 100,00 por mês");
+  });
+
+  it.each(["NO_INCOME", "NOT_ALLOWED"] as const)("omite o peso das assinaturas com %s", async (reason) => {
+    data.income = { ...data.income, monthlyAverage: null, unavailableReason: reason };
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Assinaturas" }));
+    expect(screen.queryByText(/da renda média/)).toBeNull();
+  });
+
   it("troca o tipo e guarda no endereço", async () => {
     await open();
     fireEvent.click(screen.getByRole("radio", { name: "Assinaturas" }));
-    expect(screen.getByText("Por mês, ou 1.200,00 por ano")).toBeInTheDocument();
+    expect(screen.getByText(/por mês ·/)).toHaveTextContent("R$100,00 por mês · R$1.200,00 por ano");
     expect(window.location.search).toBe("?ver=assinaturas");
     fireEvent.click(screen.getByRole("radio", { name: "Parcelas" }));
     expect(screen.getByText("Ainda faltam 400,00")).toBeInTheDocument();
