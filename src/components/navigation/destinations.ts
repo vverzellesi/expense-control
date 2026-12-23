@@ -62,10 +62,9 @@ export const primaryDestinations: Destination[] = [
     name: "Compromissos",
     shortName: "Compromissos",
     icon: CalendarClock,
-    pages: [
-      { name: "Recorrentes", href: "/recurring" },
-      { name: "Parcelas", href: "/installments" },
-    ],
+    pages: [{ name: "Compromissos", href: "/compromissos" }],
+    // Abertas por "Gerenciar", em /compromissos.
+    alsoActiveOn: ["/recurring", "/installments"],
   },
   {
     key: "cards",

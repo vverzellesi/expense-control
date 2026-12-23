@@ -34,10 +34,11 @@ import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
 import { AppNavigation } from "./AppNavigation";
 import { initialsOf } from "./ProfileMenu";
 import { SectionNav } from "./SectionNav";
+import { ManageMenu } from "@/components/commitments/ManageMenu";
 
 // /reports é aberta por /gastos, e o teste daquela tela cobre o link.
 const ALL_ROUTES = [
-  "/dashboard", "/gastos", "/transactions", "/recurring", "/installments", "/cartoes", "/bills",
+  "/dashboard", "/gastos", "/transactions", "/compromissos", "/recurring", "/installments", "/cartoes", "/bills",
   "/projection", "/simulador", "/investments", "/settings", "/categories", "/import", "/trash",
 ];
 
@@ -69,6 +70,16 @@ const mobileNav = () => screen.getAllByRole("navigation", { name: "Principal" })
 function openMore() {
   fireEvent.click(within(mobileNav()).getByRole("button", { name: "Mais" }));
   return screen.getByRole("dialog");
+}
+
+/** Rotas de /compromissos abertas por "Gerenciar". */
+async function manageRoutes() {
+  const { unmount } = render(<ManageMenu />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Gerenciar" }), { key: "Enter" });
+  const items = await screen.findAllByRole("menuitem");
+  const found = items.map((item) => item.getAttribute("href"));
+  unmount();
+  return found;
 }
 
 beforeEach(() => {
@@ -129,8 +140,8 @@ describe("menu lateral", () => {
 describe("todas as rotas continuam acessíveis", () => {
   it("no computador, pelo menu e pela navegação de cada destino", async () => {
     await renderNavigation();
-    const found = new Set<string | null>([...hrefs(desktopNav()), "/settings"]);
-    for (const pathname of ["/recurring", "/cartoes", "/projection", "/settings"]) {
+    const found = new Set<string | null>([...hrefs(desktopNav()), "/settings", ...(await manageRoutes())]);
+    for (const pathname of ["/cartoes", "/projection", "/settings"]) {
       state.pathname = pathname;
       const { container, unmount } = render(<SectionNav />);
       hrefs(container).forEach((href) => found.add(href));
@@ -144,10 +155,14 @@ describe("todas as rotas continuam acessíveis", () => {
     const found = new Set(hrefs(mobileNav()));
     expect(found.size).toBe(4);
     hrefs(openMore()).forEach((href) => found.add(href));
-    state.pathname = "/recurring";
-    const { container } = render(<SectionNav />);
-    hrefs(container).forEach((href) => found.add(href));
+    (await manageRoutes()).forEach((href) => found.add(href));
     expect(Array.from(found).sort()).toEqual([...ALL_ROUTES].sort());
+  });
+
+  it("mantém Compromissos marcado nas telas abertas por Gerenciar", async () => {
+    state.pathname = "/installments";
+    await renderNavigation();
+    expect(within(desktopNav()).getByRole("link", { current: "page" })).toHaveTextContent("Compromissos");
   });
 });
 

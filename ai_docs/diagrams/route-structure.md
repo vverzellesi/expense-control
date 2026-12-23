@@ -21,6 +21,7 @@ flowchart TB
     subgraph PROTECTED["Paginas Protegidas"]
         DASH["/dashboard"]
         TRANS["/transactions"]
+        COMMIT["/compromissos"]
         INSTALL["/installments"]
         RECUR["/recurring"]
         TRASH["/trash"]
