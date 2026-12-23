@@ -314,17 +314,17 @@ export default function Dashboard() {
   return (
     <div className="space-y-[var(--space-section)]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Dashboard</h1>
           <p className="text-muted-foreground capitalize">{monthName} {currentYear}</p>
         </div>
-        <Link href="/transactions?new=true" className="w-full sm:w-auto">
-          <Button className="w-full sm:w-auto min-h-[44px]">
+        <Button asChild variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9">
+          <Link href="/transactions?new=true">
             <Plus className="mr-2 h-4 w-4" />
             Nova Transação
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       {/* 1. Financial Health Section */}
