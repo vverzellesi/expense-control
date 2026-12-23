@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { addMonthsClamped, getMonthBoundaries } from "@/lib/date-utils";
+import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadProjectedParcels } from "@/lib/installment-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 import type {
@@ -37,62 +39,19 @@ export async function GET(request: NextRequest) {
     const [startOfCurrentMonth, endOfCurrentMonth] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
     const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + numMonths);
 
-    const ledger = await loadSpending(ctx, startOfCurrentMonth, endDate);
-    // Only grouped installments: the standalone ones are projected below
-    const futureInstallments = ledger.expenses.filter(
-      ({ transaction, isRefund }) => transaction.isInstallment && transaction.installmentId && !isRefund
-    );
-
-    // Fetch standalone installments (manually marked, without group)
-    // These need to have their future installments projected
-    const standaloneInstallments = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        isInstallment: true,
-        installmentId: null,
-        totalInstallments: { not: null },
-        currentInstallment: { not: null },
-        deletedAt: null,
-      },
-    });
-
-    // Project future installments from standalone transactions
-    interface ProjectedInstallment {
-      description: string;
-      amount: number;
-      date: Date;
-      currentInstallment: number;
-      totalInstallments: number;
-    }
-
-    const projectedStandaloneInstallments: ProjectedInstallment[] = [];
-    standaloneInstallments.forEach((t) => {
-      if (!t.currentInstallment || !t.totalInstallments) return;
-
-      const remainingInstallments = t.totalInstallments - t.currentInstallment;
-      const transactionDate = new Date(t.date);
-
-      for (let i = 1; i <= remainingInstallments; i++) {
-        const futureDate = addMonthsClamped(transactionDate, i);
-
-        // Only include if within projection range
-        if (futureDate >= startOfCurrentMonth && futureDate <= endDate) {
-          projectedStandaloneInstallments.push({
-            description: t.description,
-            amount: Math.abs(t.amount),
-            date: futureDate,
-            currentInstallment: t.currentInstallment + i,
-            totalInstallments: t.totalInstallments,
-          });
-        }
-      }
-    });
+    // As parcelas gravadas vêm do livro de gastos. As avulsas ainda não gravadas são projetadas.
+    const [ledger, projectedParcels] = await Promise.all([
+      loadSpending(ctx, startOfCurrentMonth, endDate),
+      loadProjectedParcels(ctx, startOfCurrentMonth, endDate),
+    ]);
+    const recordedInstallments = ledger.expenses.filter(({ transaction, isRefund }) => transaction.isInstallment && !isRefund);
 
     // Fetch active recurring expenses/incomes
     const activeRecurring = await prisma.recurringExpense.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleRecurring(ctx),
         isActive: true,
+        ...(!canViewIncomes(ctx) && { type: { not: "INCOME" } }),
       },
     });
 
@@ -102,7 +61,7 @@ export async function GET(request: NextRequest) {
       recurringIds.length > 0
         ? await prisma.transaction.findMany({
             where: {
-              ...ctx.ownerFilter,
+              ...visibleTransactions(ctx),
               recurringExpenseId: { in: recurringIds },
               deletedAt: null,
             },
@@ -132,7 +91,7 @@ export async function GET(request: NextRequest) {
     const actualExpenses = totalOf(currentMonthExpenses);
     const actualIncome = totalOf(currentMonthIncomes);
 
-    // Find which recurring expenses have already been charged this month
+    // Find which recurring expenses have already been charged this month, by anyone in the space
     const chargedRecurring = await prisma.transaction.findMany({
       where: {
         ...ctx.ownerFilter,
@@ -165,27 +124,27 @@ export async function GET(request: NextRequest) {
 
       const monthLabel = `${MONTH_LABELS[normalizedMonth - 1]}/${String(projYear).slice(-2)}`;
 
-      // Get grouped installments for this month
-      const monthInstallments = futureInstallments.filter(({ transaction }) => {
+      // Get recorded installments for this month
+      const monthInstallments = recordedInstallments.filter(({ transaction }) => {
         const tDate = transaction.date;
         return tDate.getMonth() + 1 === normalizedMonth && tDate.getFullYear() === projYear;
       });
 
-      // Get projected standalone installments for this month
-      const monthStandaloneInstallments = projectedStandaloneInstallments.filter((t) => {
+      // Get standalone installments not recorded yet
+      const monthProjectedParcels = projectedParcels.filter((t) => {
         return t.date.getMonth() + 1 === normalizedMonth && t.date.getFullYear() === projYear;
       });
 
       const installmentItems: ProjectionInstallmentItem[] = [
-        // From grouped installments
+        // Recorded
         ...monthInstallments.map(({ transaction: t, amount }) => ({
           description: t.description,
           amount,
           currentInstallment: t.currentInstallment || 1,
-          totalInstallments: t.installment?.totalInstallments || 1,
+          totalInstallments: t.installment?.totalInstallments || t.totalInstallments || 1,
         })),
-        // From projected standalone installments
-        ...monthStandaloneInstallments.map((t) => ({
+        // Projected
+        ...monthProjectedParcels.map((t) => ({
           description: t.description,
           amount: t.amount,
           currentInstallment: t.currentInstallment,
@@ -195,7 +154,7 @@ export async function GET(request: NextRequest) {
 
       const installmentsTotal =
         totalOf(monthInstallments) +
-        monthStandaloneInstallments.reduce((sum, t) => sum + t.amount, 0);
+        monthProjectedParcels.reduce((sum, t) => sum + t.amount, 0);
       totalInstallmentsSum += installmentsTotal;
 
       // For current month: use only pending recurring (not yet charged)
@@ -253,7 +212,7 @@ export async function GET(request: NextRequest) {
         actualExpenses: monthActualExpenses,
         actualIncome: monthActualIncome,
         installmentsTotal,
-        installmentsCount: monthInstallments.length + monthStandaloneInstallments.length,
+        installmentsCount: monthInstallments.length + monthProjectedParcels.length,
         installments: installmentItems,
         recurringExpenses: recurringExpensesPending,
         recurringIncome: recurringIncomePending,

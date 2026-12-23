@@ -1,4 +1,5 @@
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { visibleRecurring } from "@/lib/space-access";
 import prisma from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
 
     const subscriptions = await prisma.recurringExpense.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleRecurring(ctx),
         isActive: true,
         type: "EXPENSE",
       },

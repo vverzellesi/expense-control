@@ -1,0 +1,269 @@
+/** Regras de exibição da Visão do mês. Sem busca e sem React. */
+import { compareMonths, monthName, type MonthValue } from "@/components/common/month";
+import type { CommitmentsResponse } from "@/lib/commitments/types";
+import { MONTH_LABELS, UNCATEGORIZED_ID } from "@/lib/constants";
+import type { SpendingAlert } from "@/lib/spending-views/alerts";
+import type { ExploreGroupRow } from "@/lib/spending-views/explore";
+import type { MonthOverview } from "@/lib/spending-views/month";
+import { formatCurrency } from "@/lib/utils";
+
+export interface Today extends MonthValue {
+  day: number;
+}
+
+const pad = (value: number) => String(value).padStart(2, "0");
+const isoDay = ({ year, month }: MonthValue, day: number) => `${year}-${pad(month)}-${pad(day)}`;
+const toCents = (value: number) => Math.round(value * 100);
+
+export const isCurrentMonth = (period: MonthValue, today: Today) => compareMonths(period, today) === 0;
+export const lastDayOf = ({ month, year }: MonthValue) => new Date(year, month, 0).getDate();
+
+/** Mês do endereço. Ausente, inválido ou futuro, vale o mês atual. */
+export function periodFromParams(params: Pick<URLSearchParams, "get">, today: Today): MonthValue {
+  const month = Number(params.get("month"));
+  const year = Number(params.get("year"));
+  const valid = Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year) && year >= 1900;
+  if (!valid || compareMonths({ month, year }, today) > 0) return { month: today.month, year: today.year };
+  return { month, year };
+}
+
+export const monthQuery = ({ month, year }: MonthValue) => `month=${month}&year=${year}`;
+
+export function spendingHref(period: MonthValue, filter: { categoryId?: string; merchant?: string } = {}): string {
+  const params = new URLSearchParams(monthQuery(period));
+  if (filter.categoryId) params.set("categoryId", filter.categoryId);
+  if (filter.merchant) params.set("merchant", filter.merchant);
+  return `/gastos?${params}`;
+}
+
+export const reviewHref = (period: MonthValue) =>
+  `/transactions?categoryId=${UNCATEGORIZED_ID}&type=EXPENSE&${monthQuery(period)}`;
+
+/** No mês atual a lista para em hoje, para somar o mesmo que o número principal. */
+export function exploreUrl(level: "category" | "merchant", period: MonthValue, today: Today): string {
+  const range = isCurrentMonth(period, today)
+    ? `startDate=${isoDay(period, 1)}&endDate=${isoDay(period, today.day)}`
+    : monthQuery(period);
+  return `/api/spending/explore?${range}&level=${level}&seriesMonths=0`;
+}
+
+export const hasPreviousSpending = ({ comparison }: MonthOverview) =>
+  comparison.previousMonth.expense !== 0 || comparison.expense.previous !== 0;
+
+export function isEmptyMonth({ totals, refunds, comparison }: MonthOverview): boolean {
+  return totals.expense === 0 && !totals.income && refunds.count === 0 && comparison.expense.current === 0;
+}
+
+/** Como "novembro até o dia 23", ou undefined sem gasto no mês anterior. */
+export function previousLabel(overview: MonthOverview): string | undefined {
+  if (!hasPreviousSpending(overview)) return undefined;
+  const { basis, previousMonth, previousThroughDay } = overview.comparison;
+  return basis === "sameDay"
+    ? `${monthName(previousMonth)} até o dia ${previousThroughDay}`
+    : `${monthName(previousMonth)} inteiro`;
+}
+
+/** Nome no meio da frase. Mantém siglas, como PIX. */
+function inSentence({ categoryId, categoryName }: { categoryId: string; categoryName: string }): string {
+  if (categoryId === UNCATEGORIZED_ID) return "gastos sem categoria";
+  const isAcronym = categoryName.length > 1 && categoryName[1] !== categoryName[1].toLowerCase();
+  return isAcronym ? categoryName : categoryName.charAt(0).toLowerCase() + categoryName.slice(1);
+}
+
+/** Frase de regra fixa: a diferença e as duas categorias que mais pesaram nela. */
+export function monthSentence(overview: MonthOverview): { lead: string; rest: string } {
+  const { comparison, drivers, period } = overview;
+  const { difference } = comparison.expense;
+  const { previousMonth } = comparison;
+
+  if (!hasPreviousSpending(overview)) {
+    const [largest] = drivers;
+    const none = `Não há gastos em ${monthName(previousMonth)} para comparar.`;
+    if (!largest || largest.current <= 0) return { lead: "", rest: none };
+    return {
+      lead: `${formatCurrency(largest.current)} em ${inSentence(largest)}`,
+      rest: `, a maior categoria. ${none}`,
+    };
+  }
+
+  const year = previousMonth.year === period.year ? "" : ` de ${previousMonth.year}`;
+  const until = comparison.basis === "sameDay" ? ` até o dia\u00a0${comparison.previousThroughDay}` : "";
+  const reference = ` que em ${monthName(previousMonth)}${year}${until}.`;
+  if (difference === 0) return { lead: "O mesmo valor", rest: reference };
+
+  // drivers já vem da maior para a menor diferença. Só explica quem foi na mesma direção.
+  const names = drivers
+    .filter((driver) => Math.sign(driver.difference) === Math.sign(difference))
+    .slice(0, 2)
+    .map(inSentence);
+  const change = difference > 0 ? "alta" : "queda";
+  const reason =
+    names.length === 2
+      ? ` As maiores ${change}s foram em ${names[0]} e ${names[1]}.`
+      : names.length === 1
+        ? ` A maior ${change} foi em ${names[0]}.`
+        : "";
+  return {
+    lead: `${formatCurrency(Math.abs(difference))} a ${difference > 0 ? "mais" : "menos"}`,
+    rest: reference + reason,
+  };
+}
+
+/** Acumulados do gráfico. O mês anterior inteiro vem da resposta do próprio mês, quando já chegou. */
+export function chartSeries(overview: MonthOverview, previousOverview?: MonthOverview) {
+  const numbers = (values: Array<number | null>) => values.filter((value): value is number => value !== null);
+  return {
+    current: numbers(overview.daily.map(({ current }) => current)),
+    previous: hasPreviousSpending(overview)
+      ? numbers(
+          previousOverview
+            ? previousOverview.daily.map(({ current }) => current)
+            : overview.daily.map(({ previous }) => previous)
+        )
+      : undefined,
+  };
+}
+
+/** Categorias com gasto em algum dos dois períodos. Sem categoria fica por último. */
+export function categoryRows(rows: ExploreGroupRow[]): ExploreGroupRow[] {
+  const visible = rows.filter(({ comparison }) => comparison.current !== 0 || comparison.previous !== 0);
+  return [
+    ...visible.filter(({ key }) => key !== UNCATEGORIZED_ID),
+    ...visible.filter(({ key }) => key === UNCATEGORIZED_ID),
+  ];
+}
+
+export interface DueItem {
+  id: string;
+  title: string;
+  /** Como "Fixa" ou "Parcela 4 de 10". */
+  kind: string;
+  /** AAAA-MM-DD */
+  date: string;
+  amount: number;
+}
+
+const KIND_LABELS = { fixed: "Fixa", subscription: "Assinatura", installment: "Parcela" } as const;
+
+/**
+ * O que falta no mês corrente. O total é o comprometido menos o cobrado, da própria API, que
+ * já exclui fatura cujas compras contam como gasto.
+ */
+export function dueThisMonth(
+  commitments: CommitmentsResponse,
+  today: Today
+): { total: number; items: DueItem[] } {
+  const { currentMonth, months, installments, subscriptions, fixed, unlinkedCharges } = commitments;
+  const month = months.find((item) => item.month === currentMonth);
+  const inMonth = (date: string) => date.startsWith(currentMonth);
+  // unlinkedCharges não traz o estado: o que já foi cobrado tem data até hoje.
+  const pending = unlinkedCharges.filter(({ date }) => inMonth(date) && date > isoDay(today, today.day));
+
+  const items: DueItem[] = [
+    ...installments.flatMap(({ id, description, totalInstallments, parcels }) =>
+      parcels
+        .filter(({ status, date }) => status !== "charged" && inMonth(date))
+        .map(({ number, date, amount }) => ({
+          id: `${id}:${number}`,
+          title: description,
+          kind: `Parcela ${number} de ${totalInstallments}`,
+          date,
+          amount,
+        }))
+    ),
+    ...[...subscriptions, ...fixed]
+      .filter(({ nextChargeDate }) => inMonth(nextChargeDate))
+      .map(({ id, description, classification, nextChargeDate, monthlyAmount }) => ({
+        id,
+        title: description,
+        kind: KIND_LABELS[classification.kind],
+        date: nextChargeDate,
+        amount: monthlyAmount,
+      })),
+    ...pending.map(({ transactionId, description, kind, date, amount }) => ({
+      id: transactionId,
+      title: description,
+      kind: KIND_LABELS[kind],
+      date,
+      amount,
+    })),
+  ];
+  return {
+    total: month ? (toCents(month.total) - toCents(month.charged)) / 100 : 0,
+    items: items.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount),
+  };
+}
+
+/** Aviso de prazo. null quando faltam mais de dois dias. */
+export function dueNotice(date: string, today: Today): string | null {
+  const [year, month, day] = date.split("-").map(Number);
+  const days = Math.round(
+    (Date.UTC(year, month - 1, day) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000
+  );
+  if (days < 0) return "sem lançamento";
+  if (days === 0) return "vence hoje";
+  if (days === 1) return "vence amanhã";
+  return days === 2 ? "vence em 2 dias" : null;
+}
+
+/** "2026-12-26" vira "26 dez". */
+export function shortDay(date: string): string {
+  const [, month, day] = date.split("-").map(Number);
+  return `${pad(day)} ${MONTH_LABELS[month - 1].toLowerCase()}`;
+}
+
+export interface AlertView {
+  id: string;
+  title: string;
+  description: string;
+  impact: number;
+  impactLabel: string;
+  categoryName: string;
+  href: string;
+}
+
+const listDays = (days: string[]) =>
+  days.length < 2 ? days.join("") : `${days.slice(0, -1).join(", ")} e ${days[days.length - 1]}`;
+
+/**
+ * Alertas na ordem da API, do maior para o menor impacto. "Sem categoria" fica de fora:
+ * já aparece com "Revisar" na lista de categorias.
+ */
+export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertView[] {
+  return alerts.flatMap((alert): AlertView[] => {
+    const base = { id: alert.id, impact: alert.impact, categoryName: alert.categoryName };
+    switch (alert.type) {
+      case "overBudget": {
+        const unusual = alert.unusualTransactions.length;
+        const extra = unusual === 0 ? "" : unusual === 1 ? ", com 1 compra incomum" : `, com ${unusual} compras incomuns`;
+        return [{
+          ...base,
+          title: alert.categoryName,
+          description: `Orçamento de ${formatCurrency(alert.budgetAmount)}${extra}`,
+          impactLabel: "acima do limite",
+          href: spendingHref(period, { categoryId: alert.categoryId }),
+        }];
+      }
+      case "unusual":
+        return [{
+          ...base,
+          title: alert.merchant,
+          description: `Compra de ${formatCurrency(alert.transaction.amount)}. ${alert.categoryName} costuma somar ${formatCurrency(alert.categoryAverage)} por mês`,
+          impactLabel: "acima da média",
+          href: spendingHref(period, { merchant: alert.merchant }),
+        }];
+      case "duplicate": {
+        const days = Array.from(new Set(alert.transactions.map(({ date }) => date).sort())).map((date) => String(Number(date.slice(8))));
+        return [{
+          ...base,
+          title: alert.merchant,
+          description: `${alert.count} cobranças iguais de ${formatCurrency(alert.amount)}, ${days.length > 1 ? "dias" : "dia"} ${listDays(days)}`,
+          impactLabel: "talvez repetido",
+          href: spendingHref(period, { merchant: alert.merchant }),
+        }];
+      }
+      default:
+        return [];
+    }
+  });
+}

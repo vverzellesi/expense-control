@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { editableInstallments, isInSpace, visibleInstallments, visibleTransactions, visibleTransactionsOnly } from "@/lib/space-access";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const active = searchParams.get("active");
     const origin = searchParams.get("origin");
 
-    const where: Record<string, unknown> = { ...ctx.ownerFilter };
+    const where: Record<string, unknown> = visibleInstallments(ctx);
     if (origin) {
       where.origin = origin;
     }
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         transactions: {
+          where: visibleTransactionsOnly(ctx),
           include: {
             category: true,
           },
@@ -72,9 +74,13 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    if (isInSpace(ctx) && !(await prisma.installment.findFirst({ where: { ...editableInstallments(ctx), id }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Parcelamento não encontrado" }, { status: 404 });
+    }
+
     // Delete all transactions and the installment
     await prisma.transaction.deleteMany({
-      where: { installmentId: id, ...ctx.ownerFilter },
+      where: { installmentId: id, ...visibleTransactions(ctx) },
     });
 
     await prisma.installment.delete({

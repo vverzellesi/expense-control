@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { isInSpace, visibleTransactions } from "@/lib/space-access";
 
 // GET - List deleted transactions
 export async function GET() {
@@ -9,7 +10,7 @@ export async function GET() {
 
     const transactions = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         deletedAt: { not: null },
       },
       include: {
@@ -52,8 +53,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    if (isInSpace(ctx) && !(await prisma.transaction.findFirst({ where: { ...visibleTransactions(ctx), id }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Transação não encontrada" }, { status: 404 });
+    }
+
     const transaction = await prisma.transaction.update({
-      where: { id, ...ctx.ownerFilter },
+      where: { ...visibleTransactions(ctx), id },
       data: { deletedAt: null },
       include: {
         category: true,
@@ -87,9 +92,13 @@ export async function DELETE(request: NextRequest) {
     const cleanOld = searchParams.get("cleanOld");
 
     if (id) {
+      if (isInSpace(ctx) && !(await prisma.transaction.findFirst({ where: { ...visibleTransactions(ctx), id }, select: { id: true } }))) {
+        return NextResponse.json({ error: "Transação não encontrada" }, { status: 404 });
+      }
+
       // Delete specific transaction permanently
       await prisma.transaction.delete({
-        where: { id, ...ctx.ownerFilter },
+        where: { ...visibleTransactions(ctx), id },
       });
       return NextResponse.json({ success: true, message: "Transação excluída permanentemente" });
     }
@@ -101,7 +110,7 @@ export async function DELETE(request: NextRequest) {
 
       const result = await prisma.transaction.deleteMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           deletedAt: {
             not: null,
             lt: thirtyDaysAgo,

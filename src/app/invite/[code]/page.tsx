@@ -78,9 +78,9 @@ export default function InvitePage({
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gray-50 px-4 overflow-hidden">
-      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-emerald-100 opacity-40 blur-3xl" />
-      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-emerald-50 opacity-60 blur-3xl" />
+    <div className="relative min-h-screen flex items-center justify-center bg-muted/50 px-4 overflow-hidden">
+      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-primary-soft opacity-40 blur-3xl" />
+      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-primary-soft opacity-60 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-8 flex justify-center">
@@ -89,8 +89,8 @@ export default function InvitePage({
 
         <Card>
           <CardHeader className="text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
-              <Users className="h-6 w-6 text-emerald-600" />
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft">
+              <Users className="h-6 w-6 text-primary" />
             </div>
             <CardTitle>Convite para Espaço Compartilhado</CardTitle>
             <CardDescription>
@@ -105,17 +105,17 @@ export default function InvitePage({
           <CardContent className="space-y-4">
             {loading && (
               <div className="flex justify-center py-4">
-                <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             )}
 
             {!loading && error && !invite && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-center">
-                <AlertCircle className="mx-auto mb-2 h-6 w-6 text-red-500" />
-                <p className="text-sm text-red-700">{error}</p>
+              <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-center">
+                <AlertCircle className="mx-auto mb-2 h-6 w-6 text-destructive" />
+                <p className="text-sm text-destructive">{error}</p>
                 <Link
                   href="/dashboard"
-                  className="mt-3 inline-block text-sm font-medium text-emerald-600 hover:text-emerald-700"
+                  className="mt-3 inline-block text-sm font-medium text-primary hover:text-primary"
                 >
                   Ir para o Dashboard
                 </Link>
@@ -124,35 +124,35 @@ export default function InvitePage({
 
             {!loading && invite && !accepted && (
               <>
-                <div className="rounded-lg border bg-gray-50 p-4 space-y-2">
+                <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Espaço</span>
-                    <span className="font-medium text-gray-900">{invite.spaceName}</span>
+                    <span className="text-muted-foreground">Espaço</span>
+                    <span className="font-medium text-foreground">{invite.spaceName}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Seu papel</span>
-                    <span className="font-medium text-gray-900">
+                    <span className="text-muted-foreground">Seu papel</span>
+                    <span className="font-medium text-foreground">
                       {ROLE_LABELS[invite.role] || invite.role}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Expira em</span>
-                    <span className="font-medium text-gray-900">
+                    <span className="text-muted-foreground">Expira em</span>
+                    <span className="font-medium text-foreground">
                       {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}
                     </span>
                   </div>
                 </div>
 
                 {error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-                    <p className="text-sm text-red-700">{error}</p>
+                  <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-3">
+                    <p className="text-sm text-destructive">{error}</p>
                   </div>
                 )}
 
                 <Button
                   onClick={handleAccept}
                   disabled={accepting}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  className="w-full bg-primary hover:bg-primary/90"
                 >
                   {accepting ? (
                     <>
@@ -167,10 +167,10 @@ export default function InvitePage({
             )}
 
             {accepted && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-center">
-                <Check className="mx-auto mb-2 h-6 w-6 text-emerald-600" />
-                <p className="font-medium text-emerald-800">Convite aceito!</p>
-                <p className="mt-1 text-sm text-emerald-600">
+              <div className="rounded-lg border border-primary/30 bg-primary-soft p-4 text-center">
+                <Check className="mx-auto mb-2 h-6 w-6 text-primary" />
+                <p className="font-medium text-primary">Convite aceito!</p>
+                <p className="mt-1 text-sm text-primary">
                   Redirecionando para o dashboard...
                 </p>
               </div>

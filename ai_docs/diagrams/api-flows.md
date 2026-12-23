@@ -268,10 +268,14 @@ sequenceDiagram
         API->>DB: spaceMember.findFirst({ spaceId, userId })
         DB-->>API: member com role
         API->>API: Mapear role -> permissões
-        Note over API: ADMIN: tudo<br/>MEMBER: CRUD transações, ver membros<br/>LIMITED: apenas ver dados
+        Note over API: ADMIN: tudo<br/>MEMBER: CRUD transações, ver membros<br/>LIMITED: só os próprios lançamentos,<br/>sem renda, orçamento e investimentos
         API-->>C: 200 { isPersonal: false, role, permissions }
     end
 ```
+
+Os endpoints de leitura e de escrita aplicam essas permissões com os filtros de `src/lib/space-access.ts`. O gasto calculado por `loadSpending` (`src/lib/spending-data.ts`) já sai filtrado.
+
+O lançamento privado (`isPrivate`) só aparece para quem o criou, em qualquer papel. Por isso os totais podem diferir entre membros do mesmo espaço. Consulta nova de lançamentos, parcelamentos ou recorrentes deve usar os filtros desse módulo.
 
 ## 11. Sincronização Pluggy (cron diário, webhook e script)
 
@@ -340,5 +344,7 @@ sequenceDiagram
     S-->>R: { expenses, incomes, billEvents }
     R->>S: totalOf, totalsByCategory, segmentsOf, refundsOf, billEvidenceOf
 ```
+
+Visão do mês (`/api/spending/month`) e exploração (`/api/spending/explore`) partem do mesmo resultado. `src/lib/spending-views/` guarda o período equivalente (`period.ts`), as permissões do espaço (`access.ts`), os alertas (`alerts.ts`) e a montagem das respostas (`month.ts` e `explore.ts`).
 
 Doze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta. O cálculo de gastos (12) é compartilhado por todos os endpoints que mostram gasto.

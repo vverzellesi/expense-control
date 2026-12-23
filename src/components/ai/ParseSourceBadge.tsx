@@ -24,7 +24,7 @@ type Props = {
 export function ParseSourceBadge({ source, fallbackReason }: Props) {
   if (source === "ai" && !fallbackReason) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 border border-emerald-200">
+      <div className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium">
         <Sparkles className="h-3.5 w-3.5" />
         Extraído com IA
       </div>
@@ -43,7 +43,7 @@ export function ParseSourceBadge({ source, fallbackReason }: Props) {
   const label = messageFor(fallbackReason);
 
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 border border-amber-200">
+    <div className="inline-flex items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-xs font-medium text-warning">
       <AlertTriangle className="h-3.5 w-3.5" />
       {label}
     </div>

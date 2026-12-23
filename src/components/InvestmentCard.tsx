@@ -1,11 +1,9 @@
 "use client";
 
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { InvestmentCategoryBadge } from "@/components/InvestmentCategoryBadge";
+import { ComparisonBar, Money } from "@/components/common";
 import { formatCurrency } from "@/lib/utils";
-import { TrendingUp, TrendingDown, Target } from "lucide-react";
 import type { Investment } from "@/types";
 
 interface InvestmentCardProps {
@@ -13,125 +11,61 @@ interface InvestmentCardProps {
   onUpdateValue?: (investment: Investment) => void;
   onDeposit?: (investment: Investment) => void;
   onWithdraw?: (investment: Investment) => void;
+  /** Editar e excluir, no fim da linha. */
+  actions?: ReactNode;
 }
 
+/** Investimento em uma linha da lista. */
 export function InvestmentCard({
   investment,
   onUpdateValue,
   onDeposit,
   onWithdraw,
+  actions,
 }: InvestmentCardProps) {
-  const isPositiveReturn = investment.totalReturn >= 0;
+  const details = [investment.category.name, investment.broker].filter(Boolean).join(", ");
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-gray-900 truncate">
-            {investment.name}
-          </h3>
-          <InvestmentCategoryBadge
-            name={investment.category.name}
-            color={investment.category.color}
-          />
-        </div>
-        {investment.broker && (
-          <p className="text-xs text-gray-500">{investment.broker}</p>
-        )}
-      </CardHeader>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-t py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,200px)_136px_auto]">
+      <div className="min-w-0">
+        <h3 className="truncate text-[15px] font-medium leading-5 md:text-sm">{investment.name}</h3>
+        <p className="truncate text-xs text-muted-foreground">
+          {details}
+          {investment.totalWithdrawn > 0 && `. Retirado: ${formatCurrency(investment.totalWithdrawn)}`}
+        </p>
+      </div>
 
-      <CardContent className="flex-1 space-y-4">
-        {/* Current Value */}
-        <div>
-          <p className="text-sm text-gray-500">Valor Atual</p>
-          <p className="text-2xl font-bold text-gray-900">
-            {formatCurrency(investment.currentValue)}
-          </p>
-        </div>
-
-        {/* Return */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1">
-            {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-600" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-red-600" />
-            )}
-            <span
-              className={`text-sm font-medium ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {formatCurrency(investment.totalReturn)}
-            </span>
-          </div>
-          <span
-            className={`text-sm font-semibold ${
-              isPositiveReturn ? "text-green-600" : "text-red-600"
-            }`}
-          >
-            ({isPositiveReturn ? "+" : ""}
-            {investment.totalReturnPercent.toFixed(2)}%)
-          </span>
-        </div>
-
-        {/* Goal Progress */}
+      <div className="col-span-2 row-start-2 min-w-0 empty:hidden lg:col-span-1 lg:row-start-auto lg:empty:block">
         {investment.goalAmount != null && investment.goalProgress != null && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-1 text-gray-600">
-                <Target className="h-4 w-4" />
-                <span>Meta</span>
-              </div>
-              <span className="font-medium text-gray-900">
-                {formatCurrency(investment.goalAmount)}
-              </span>
-            </div>
-            <Progress
-              value={Math.min(investment.goalProgress ?? 0, 100)}
-              className="h-2 [&>div]:bg-emerald-500"
-            />
-            <p className="text-xs text-gray-500 text-right">
-              {(investment.goalProgress ?? 0).toFixed(1)}% atingido
+          <>
+            <ComparisonBar value={investment.goalProgress} max={100} />
+            <p className="mt-1.5 truncate text-xs text-muted-foreground">
+              {investment.goalProgress.toFixed(0)}% da meta de {formatCurrency(investment.goalAmount)}
             </p>
-          </div>
+          </>
         )}
+      </div>
 
-        {/* Total Invested Info */}
-        <div className="flex justify-between text-xs text-gray-500 pt-2 border-t">
-          <span>Total Investido: {formatCurrency(investment.totalInvested)}</span>
-          {investment.totalWithdrawn > 0 && (
-            <span>Retirado: {formatCurrency(investment.totalWithdrawn)}</span>
-          )}
-        </div>
-      </CardContent>
+      <div className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto">
+        <Money value={investment.currentValue} className="text-[15px] font-medium md:text-sm" />
+        <p className="text-xs text-muted-foreground">
+          <Money value={investment.totalReturn} sign="always" currency={false} /> (
+          {investment.totalReturnPercent.toFixed(1).replace(".", ",")}%)
+        </p>
+      </div>
 
-      <CardFooter className="flex gap-2 pt-0">
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          onClick={() => onUpdateValue?.(investment)}
-        >
-          Atualizar Valor
+      <div className="col-span-2 -ml-3 flex items-center text-muted-foreground lg:col-span-1 lg:ml-0">
+        <Button variant="ghost" size="sm" onClick={() => onUpdateValue?.(investment)}>
+          Atualizar
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          onClick={() => onDeposit?.(investment)}
-        >
+        <Button variant="ghost" size="sm" onClick={() => onDeposit?.(investment)}>
           Aporte
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          onClick={() => onWithdraw?.(investment)}
-        >
+        <Button variant="ghost" size="sm" onClick={() => onWithdraw?.(investment)}>
           Resgate
         </Button>
-      </CardFooter>
-    </Card>
+        {actions}
+      </div>
+    </div>
   );
 }

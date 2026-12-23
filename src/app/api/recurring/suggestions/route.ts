@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 
 interface PatternMatch {
   description: string;
@@ -46,7 +47,7 @@ export async function GET() {
         type: "EXPENSE",
         isInstallment: false,
         recurringExpenseId: null,
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
       },
       include: {
         category: true,

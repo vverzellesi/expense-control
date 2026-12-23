@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactionsOnly } from "@/lib/space-access";
 
 export async function GET(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function GET(
       where: { id, ...ctx.ownerFilter },
       include: {
         _count: {
-          select: { transactions: true },
+          select: { transactions: { where: visibleTransactionsOnly(ctx) } },
         },
       },
     });

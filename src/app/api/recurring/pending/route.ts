@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleRecurring } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 
 export async function GET(request: NextRequest) {
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
       where: {
         autoGenerate: false,
         isActive: true,
-        ...ctx.ownerFilter,
+        ...visibleRecurring(ctx),
       },
       include: {
         category: true,

@@ -39,19 +39,19 @@ export function InvestmentEvolutionChart({ data }: Props) {
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
       <AreaChart
         data={chartData}
-        margin={isMobile ? { left: -10, right: 5 } : undefined}
+        margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
         <defs>
           <linearGradient id="investEvoColorValue" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-current))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-current))" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="investEvoColorInvested" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-compare))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-compare))" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -76,11 +76,6 @@ export function InvestmentEvolutionChart({ data }: Props) {
             formatCurrency(value),
             name === "totalValue" ? "Valor Atual" : "Total Investido",
           ]}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           verticalAlign={isMobile ? "bottom" : "top"}
@@ -94,7 +89,7 @@ export function InvestmentEvolutionChart({ data }: Props) {
           type="monotone"
           dataKey="totalInvested"
           name="totalInvested"
-          stroke="#3b82f6"
+          stroke="hsl(var(--chart-compare))"
           strokeWidth={2}
           fill="url(#investEvoColorInvested)"
         />
@@ -102,7 +97,7 @@ export function InvestmentEvolutionChart({ data }: Props) {
           type="monotone"
           dataKey="totalValue"
           name="totalValue"
-          stroke="#10b981"
+          stroke="hsl(var(--chart-current))"
           strokeWidth={2}
           fill="url(#investEvoColorValue)"
         />

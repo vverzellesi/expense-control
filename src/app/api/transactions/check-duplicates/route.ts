@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 import { normalizeDescription } from "@/lib/dedup";
 
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
 
       // Check for duplicates: same amount, date range, and normalized description match
       const candidateWhere: Prisma.TransactionWhereInput = {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         amount: {
           gte: t.amount - 0.01,
           lte: t.amount + 0.01,
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
       if (!existing && origin) {
         const recurringDuplicates = await prisma.transaction.findMany({
           where: {
-            ...ctx.ownerFilter,
+            ...visibleTransactions(ctx),
             recurringExpenseId: { not: null },
             origin,
             date: {
@@ -159,7 +160,7 @@ export async function POST(request: NextRequest) {
         // Search for transactions with similar base description that are installments
         const relatedTransaction = await prisma.transaction.findFirst({
           where: {
-            ...ctx.ownerFilter,
+            ...visibleTransactions(ctx),
             isInstallment: true,
             currentInstallment: previousInstallment,
             totalInstallments: installmentInfo.total,
@@ -175,7 +176,7 @@ export async function POST(request: NextRequest) {
         if (!relatedTransaction) {
           const similarTransactions = await prisma.transaction.findMany({
             where: {
-              ...ctx.ownerFilter,
+              ...visibleTransactions(ctx),
               isInstallment: true,
               totalInstallments: installmentInfo.total,
               amount: {

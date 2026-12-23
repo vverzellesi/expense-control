@@ -9,6 +9,8 @@ flowchart TB
         SP["SessionProvider"]
         AL["AppLayout"]
         T["Toaster"]
+        TS["ThemeSync"]
+        HTML --> TS
         HTML --> SP --> AL
         SP --> T
     end
@@ -17,14 +19,22 @@ flowchart TB
     AL -->|"outras rotas"| SHELL
 
     subgraph SHELL["App Shell"]
-        MH["MobileHeader"]
-        SB["Sidebar"]
+        NAV["AppNavigation"]
+        SN["SectionNav: telas do destino atual"]
         MAIN["main > children"]
     end
 
+    NAV -->|"computador"| SB["Sidebar"]
+    NAV -->|"celular"| BN["BottomNav"]
+    NAV --> OBM["OnboardingModal"]
+    NAV --> BRM["BugReportModal"]
     SB --> SSW["SpaceSwitcher"]
     SB --> PI["PendingInvites"]
-    SB --> OBM["OnboardingModal"]
+    SB --> PM["ProfileMenu: tema, ajuda, relatar erro, sair"]
+    BN --> MORE["Mais (DetailPanel)"]
+    MORE --> SSW
+    MORE --> PI
+    MORE --> TT["ThemeToggle"]
     OBM --> OBS["OnboardingSlide"]
     OBM --> OBD["OnboardingDots"]
 ```
@@ -45,28 +55,57 @@ flowchart TB
         LP --> LF["LandingFooter"]
     end
 
-    subgraph DASH["Dashboard"]
+    subgraph DASH["Visão do mês (/dashboard)"]
         D["Dashboard"]
-        D --> CPie["CategoryPieChart"]
-        D --> MBar["MonthlyBarChart"]
         D --> OM["OnboardingModal"]
-        D --> IDC["InvestmentDashboardCard"]
-        IDC --> IPie["InvestmentPieChart"]
+        D --> MOP["MonthOverviewPage"]
+        MOP --> PPK["PeriodPicker"]
+        MOP --> MSU["MonthSummary"]
+        MSU --> CLC["CumulativeLineChart"]
+        MOP --> CAL2["CategoryList"]
+        CAL2 --> CL["ComparisonList"]
+        MOP --> ALR["AlertList"]
+        MOP --> DUE["DueList: ainda vence"]
+        MOP --> MER["MerchantList"]
+        MOP --> MEX["MonthExtras: fechado, busca ao abrir"]
+        MEX --> ISP["IncomeSplit"]
+        MEX --> IDC["InvestmentDashboardCard"]
+    end
+
+    subgraph CARDS["Cartões"]
+        CTP["CartoesPage"]
+        CTP --> CHS["CardHealthSection: endividamento e nota dos cartões"]
     end
 
     subgraph TRANS["Transactions"]
         TP["TransactionsPage"]
+        TP --> PPK["PeriodPicker"]
+        TP --> FBR["FilterBar e FilterTags"]
+        TP --> MFL["MoreFilters (DetailPanel)"]
+        TP --> TLI["TransactionList"]
+        TP --> CPK["CategoryPicker"]
+        TP --> TPN["TransactionPanel (DetailPanel)"]
         TP --> TF["TransactionForm"]
-        TP --> DRP["DateRangePicker"]
-        TP --> FD["FilterDrawer"]
+    end
+
+    subgraph COMMIT["Compromissos"]
+        CMP["CommitmentsPage"]
+        CMP --> CMH["CommitmentsHero"]
+        CMH --> MBC["MonthlyBars com showValues"]
+        CMP --> CML["CommitmentList: Todos, Fixas, Assinaturas, Parcelas"]
+        CML --> CMR["CommitmentRow"]
+        CMP --> CMA["CommitmentsAside: para conferir, por tipo, terminam primeiro"]
+        CMP --> CMN["CalculationNotes"]
+        CMP --> CMD["CommitmentDetail (DetailPanel)"]
+        CMP --> CMM["ManageMenu: /recurring e /installments"]
     end
 
     subgraph INV["Investments"]
         IP["InvestmentsPage"]
         IP --> IC["InvestmentCard"]
-        IC --> ICB["InvestmentCategoryBadge"]
         IP --> IF["InvestmentForm"]
         IDP["InvestmentDetailPage"]
+        IDP --> ICB["InvestmentCategoryBadge"]
     end
 
     subgraph SIM["Simulador"]
@@ -80,15 +119,27 @@ flowchart TB
         SP2 --> SA["SimulatorActions"]
     end
 
-    subgraph REPORTS["Reports"]
+    subgraph SPENDING["Explorar gastos"]
+        ES["ExploreSpending"]
+        ES --> SPH["SpendingHeader: trilha e mês"]
+        ES --> SHR["SpendingHero"]
+        SHR --> MB3["MonthlyBars"]
+        ES --> CL5["ComparisonList"]
+        ES --> SIT["SpendingItems"]
+        ES --> TPA["TransactionPanel (DetailPanel)"]
+        ES --> CCD["CorrectCategoryDialog"]
+    end
+
+    subgraph REPORTS["Outros relatórios"]
         RP["ReportsPage"]
+        RP --> SPH2["SpendingHeader"]
         RP --> OT["OverviewTab"]
-        OT --> CPie2["CategoryPieChart"]
+        OT --> CL2["ComparisonList"]
         OT --> MBar2["MonthlyBarChart"]
         RP --> AET["AnnualEvolutionTab"]
         AET --> ACC["AnnualComparisonChart"]
         RP --> ORT["OriginsTab"]
-        ORT --> OPC["OriginsPieChart"]
+        ORT --> CL3["ComparisonList"]
         RP --> IT["InstallmentsTab"]
         IT --> ITC["InstallmentTimelineChart"]
         RP --> CTT["CategoryTrendsTab"]
@@ -101,7 +152,7 @@ flowchart TB
         CHT --> CH["CalendarHeatmap"]
         RP --> IVT["InvestmentsTab"]
         IVT --> IEC["InvestmentEvolutionChart"]
-        IVT --> IPie2["InvestmentPieChart"]
+        IVT --> CL4["ComparisonList"]
         RP --> NWT["NetWorthTab"]
         NWT --> NWC["NetWorthChart"]
         RP --> RGT["RecurringGrowthTab"]
@@ -137,7 +188,9 @@ flowchart LR
         SEL["Select"]
         DLG["Dialog"]
         ADLG["AlertDialog"]
-        CRD["Card"]
+        CRD["Card: só para o que flutua ou se move inteiro"]
+        SEC["Section: seção sem moldura"]
+        STA["StatGroup e Stat: números de apoio"]
         BDG["Badge"]
         PRG["Progress"]
         SWT["Switch"]
@@ -151,4 +204,121 @@ flowchart LR
     end
 ```
 
-Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza Sidebar + MobileHeader para rotas autenticadas. A Sidebar inclui SpaceSwitcher (alternância entre contexto pessoal e espaço compartilhado) e PendingInvites (notificação de convites pendentes). Páginas complexas (Dashboard, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.
+## Navegação
+
+Os destinos ficam em `src/components/navigation/destinations.ts`. Cada um lista em `pages` as telas de hoje que reúne: a primeira é a que o menu abre, e as demais aparecem em `SectionNav` e em "Mais".
+
+| Destino | Abre hoje | Também reúne |
+|---|---|---|
+| Visão do mês | `/dashboard` | |
+| Explorar gastos | `/gastos` | `/reports`, aberta por "Outros relatórios" no fim da tela |
+| Transações | `/transactions` | |
+| Compromissos | `/compromissos` | `/recurring` e `/installments`, abertas por Gerenciar |
+| Cartões e faturas | `/cartoes` | `/bills` |
+| Planejamento | `/projection` | `/simulador` |
+| Investimentos | `/investments` | |
+| Configurações | `/settings` | `/categories`, `/import`, `/trash` |
+
+Quem criar uma tela nova troca `pages` do destino e cuida do redirecionamento da rota antiga. O teste `navigation.test.tsx` falha se alguma rota deixar de ser alcançável.
+
+O contador de Transações vem de `useReviewCount`, com os gastos do mês sem categoria. Ele não faz polling, para o banco poder suspender.
+
+### Visão do mês
+
+Os componentes ficam em `src/components/month-overview/` e as regras de exibição, sem React, em `view.ts`. O mês fica no endereço (`month` e `year`).
+
+| Busca | Quando | Para |
+|---|---|---|
+| `/api/spending/month` | Sempre | Número, frase, gráfico e alertas |
+| `/api/spending/explore` por categoria e por estabelecimento | Sempre | Listas com todos os itens |
+| `/api/spending/month` do mês anterior | Mês atual | Linha comparada até o fim do mês |
+| `/api/commitments` | Mês atual | "Ainda vence" e "Livre" |
+| `/api/summary` e `/api/insights/*` | Ao abrir "Mais sobre o mês" | Orçamentos, meta, divisão da renda, saúde financeira e parcelas |
+
+## Base visual
+
+Os tokens ficam em `src/app/globals.css` (`:root` e `.dark`) e são expostos em `tailwind.config.ts`. Telas autenticadas não usam cores fixas do Tailwind.
+
+| Uso | Classes |
+|---|---|
+| Página, menu e o que flutua | `bg-background`, `bg-sidebar`, `bg-popover` com `shadow-float` |
+| Texto | `text-foreground`, `text-muted-foreground` |
+| Período atual, comparado e trilha | `chart-current`, `chart-compare`, `chart-track` |
+| Ação principal e foco | `primary`, `ring` |
+| Entrada na lista | `positive` |
+| Algo a resolver | `warning` |
+| Vencido, falha, erro e exclusão | `destructive` |
+| Títulos | `page-title`, `section-title` |
+
+Gasto, saldo e percentual comprometido usam `text-foreground`, inclusive quando sobem ou ficam negativos. A cor cadastrada da categoria aparece só na tela Categorias.
+
+O tema é salvo no `localStorage` em `mypocket-theme`. Um script no `<head>` aplica a classe antes da primeira pintura. A página pública e `/auth/*` ficam sempre claras.
+
+## Componentes comuns
+
+Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por props, em reais, e meses usam `{ month: 1 a 12, year }`.
+
+| Componente | Para que serve | Props principais |
+|---|---|---|
+| `PeriodPicker` | Mês com setas e grade | `value`, `onChange`, `min`, `max`, `asTitle` |
+| `ComparePicker` | "Comparar com novembro" | `options`, `value`, `onChange` |
+| `Money` | Valor com "R$" e centavos em cinza | `value`, `size` (`inline`, `detail`, `hero`), `currency`, `sign` |
+| `List` e `ListRow` | Linhas separadas por 1 px | `title`, `description`, `leading`, `value`, `valueDescription`, `href` ou `onClick`, `actions` |
+| `ComparisonList` | Lista com barras na mesma escala, no lugar da rosca | `items`, `previousLabel`, `differenceLabel`, `total`, `countLabel`, `sameLabel`, `showShare`, `onSelect` |
+| `ComparisonBar` | Uma barra solta, com marca do período anterior | `value`, `max`, `previous` |
+| `CumulativeLineChart` | Acumulado de dois períodos | `current`, `previous`, `projected`, `days`, `inProgress`, `summary` |
+| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect`, `showValues` |
+| `DetailPanel` | Detalhe à direita no computador e de baixo no celular | `open`, `onOpenChange`, `title`, `description`, `footer` |
+| `SegmentedControl` | Escolha única entre poucas opções | `label`, `options`, `value`, `onChange` |
+| `EmptyState` | Frase e próximo passo | `title`, `description`, `action` |
+| `CategoryIcon` | Ícone cinza da categoria | `name`, `icon` |
+
+- `ComparisonList` só compara quando recebe `previousLabel`. Escreva nele a janela exata, como "novembro até o dia 23". Item com `previous` nulo mostra "novo", e `note` troca a barra por um aviso, como "Revisar 3 lançamentos".
+- `ComparisonList` e `MonthlyBars` mantêm a ordem recebida.
+- `CumulativeLineChart` recebe totais já acumulados, com o dia 1 na posição 0. `current` termina em hoje, `previous` vai até o fim do mês e `projected` começa no dia seguinte ao último de `current`. Em mês fechado, passe `inProgress={false}`.
+- Em listas, use `<Money currency={false} />` e escreva "Valor (R$)" no título da coluna. Em entradas, some `sign="always"` e `text-positive`.
+
+```tsx
+<ComparisonList
+  previousLabel="novembro até o dia 23"
+  differenceLabel="Contra nov."
+  items={[
+    {
+      id: "mercado",
+      name: "Mercado",
+      value: 1486.3,
+      previous: 1312.8,
+      icon: <CategoryIcon name="Mercado" />,
+      href: "/transactions?categoryId=mercado",
+    },
+  ]}
+/>
+```
+
+## Explorar gastos
+
+Fica em `src/components/spending`. O endereço guarda todo o estado, lido por `parseView` e montado por `viewHref` (`view.ts`). Use `viewHref` ou os mesmos parâmetros para criar links.
+
+| Parâmetro | Efeito |
+|---|---|
+| `month` e `year` | Mês. Sem eles, o atual |
+| `categoryId` | Detalhe da categoria. `uncategorized` para o que não tem categoria |
+| `merchant` | Detalhe do estabelecimento, com o nome normalizado da API. Combina com `categoryId` |
+| `level=merchant` | Lista agrupada por estabelecimento |
+| `transactionId` | Lançamento aberto no painel |
+
+No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
+
+## Transações
+
+A tela fica em `src/app/transactions/page.tsx` e os componentes em `src/components/transactions/`.
+
+- O estado dos filtros é o endereço. `filters.ts` lê e escreve `categoryId`, `type`, `origin`, `isFixed`, `isInstallment`, `month`, `year`, `startDate`, `endDate`, `search`, `tag`, `minAmount` e `maxAmount`. `new=true` abre o formulário.
+- A API aplica todos os filtros, menos `search`. A busca roda na tela para ignorar maiúsculas e acentos.
+- `categoryId=uncategorized` liga a revisão: cada linha traz as categorias mais prováveis, calculadas em `ledger.ts` a partir dos últimos três meses.
+- `useTransactions` troca a categoria na tela antes de gravar e desfaz se a gravação falhar.
+- Cada dia usa `content-visibility: auto`, então os dias fora da tela não são desenhados.
+
+## Resumo
+
+Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza AppNavigation e SectionNav para rotas autenticadas. SpaceSwitcher alterna entre conta pessoal e espaço compartilhado, e PendingInvites avisa sobre convites, tanto no menu lateral quanto em "Mais". Páginas complexas (Visão do mês, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.

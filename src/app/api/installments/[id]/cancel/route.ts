@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { editableInstallments, visibleTransactions } from "@/lib/space-access";
 
 export async function POST(
   request: NextRequest,
@@ -12,7 +13,7 @@ export async function POST(
 
     // Verify installment exists and belongs to user
     const installment = await prisma.installment.findUnique({
-      where: { id, ...ctx.ownerFilter },
+      where: { ...editableInstallments(ctx), id },
       include: {
         transactions: {
           orderBy: { currentInstallment: "asc" },
@@ -52,7 +53,7 @@ export async function POST(
       prisma.transaction.deleteMany({
         where: {
           id: { in: futureIds },
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
         },
       }),
       prisma.installment.update({

@@ -105,7 +105,7 @@ export function InvestmentDepositModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Registrar Aporte</DialogTitle>
+          <DialogTitle>Registrar aporte</DialogTitle>
           <DialogDescription>
             Adicione um novo aporte ao investimento{" "}
             <span className="font-medium">{investmentName}</span>

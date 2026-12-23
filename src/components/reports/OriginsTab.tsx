@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { OriginsPieChart } from "@/components/Charts/OriginsPieChart";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { ComparisonList } from "@/components/common";
 import { formatCurrency } from "@/lib/utils";
 
 interface OriginData {
@@ -49,14 +49,14 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.origins.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -65,25 +65,33 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Despesas por Origem</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OriginsPieChart data={data.origins} />
-        </CardContent>
-      </Card>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Despesas por origem</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
+          <ComparisonList
+            nameLabel="Origem"
+            total={data.totalExpense}
+            items={data.origins.map((origin) => ({
+              id: origin.origin,
+              name: origin.origin,
+              value: origin.totalExpense,
+            }))}
+          />
+        </SectionContent>
+      </Section>
 
       {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalhamento por Origem</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Detalhamento por origem</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {/* Mobile Card View */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden">
             {data.origins.map((origin) => (
-              <div key={origin.origin} className="rounded-lg border p-3 space-y-2">
+              <div key={origin.origin} className="border-t py-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-medium text-sm">{origin.origin}</div>
                   <div className="text-sm font-semibold">{formatCurrency(origin.totalExpense)}</div>
@@ -91,14 +99,14 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">Qtd:</span>
                   <span className="text-right font-medium">{origin.transactionCount}</span>
-                  <span className="text-muted-foreground">Media:</span>
+                  <span className="text-muted-foreground">Média:</span>
                   <span className="text-right font-medium">{formatCurrency(origin.averageExpense)}</span>
                   <span className="text-muted-foreground">%:</span>
                   <span className="text-right font-medium">{origin.percentage.toFixed(1)}%</span>
                 </div>
               </div>
             ))}
-            <div className="rounded-lg border bg-muted/50 p-3">
+            <div className="rounded-md bg-muted p-3">
               <div className="flex items-center justify-between text-sm font-semibold">
                 <span>Total</span>
                 <span>{formatCurrency(data.totalExpense)}</span>
@@ -115,12 +123,12 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-gray-500">
-                  <th className="pb-3 font-medium">Origem</th>
-                  <th className="pb-3 font-medium text-right">Total</th>
-                  <th className="pb-3 font-medium text-right">Qtd</th>
-                  <th className="pb-3 font-medium text-right">Media</th>
-                  <th className="pb-3 font-medium text-right">%</th>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="pb-2 text-xs font-normal">Origem</th>
+                  <th className="pb-2 text-xs font-normal text-right">Total</th>
+                  <th className="pb-2 text-xs font-normal text-right">Qtd</th>
+                  <th className="pb-2 text-xs font-normal text-right">Média</th>
+                  <th className="pb-2 text-xs font-normal text-right">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,8 +155,8 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
               </tfoot>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

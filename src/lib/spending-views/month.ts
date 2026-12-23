@@ -1,0 +1,180 @@
+/** Visão do mês: totais, acumulado por dia, motivos da diferença e alertas. Sem banco. */
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { normalizeMerchant } from "@/lib/merchant-normalizer";
+import {
+  billEvidenceOf,
+  categoryOf,
+  entriesBetween,
+  groupEntries,
+  refundsOf,
+  totalOf,
+  type BillEvidence,
+  type SpendingEntry,
+} from "@/lib/spending";
+import { buildAlerts, type SpendingAlert } from "./alerts";
+import type { VisibleSpending } from "./access";
+import { compareTotals, comparisonWindow, type Comparison, type PeriodStatus } from "./period";
+
+/** Meses anteriores usados na média dos gastos incomuns. */
+export const HISTORY_MONTHS = 6;
+const MERCHANTS_PER_DRIVER = 5;
+
+export interface DriverMerchant {
+  merchant: string;
+  current: number;
+  previous: number;
+  difference: number;
+}
+
+export interface CategoryDriver {
+  categoryId: string;
+  categoryName: string;
+  categoryColor: string;
+  current: number;
+  previous: number;
+  difference: number;
+  /** Os que mais pesaram, em valor absoluto. */
+  merchants: DriverMerchant[];
+  /** Demais estabelecimentos com diferença; fecha a soma da categoria. */
+  otherMerchants: { count: number; difference: number };
+}
+
+export interface MonthOverview {
+  period: { month: number; year: number; status: PeriodStatus };
+  totals: {
+    /** Mês inteiro, com o que já está gravado para depois de hoje. Igual a /api/summary. */
+    expense: number;
+    expenseToDate: number;
+    expenseScheduled: number;
+    /** null sem permissão para ver renda. */
+    income: number | null;
+    /** income − expense */
+    balance: number | null;
+  };
+  comparison: {
+    /** sameDay no mês corrente; fullMonth nos demais. */
+    basis: "sameDay" | "fullMonth";
+    throughDay: number;
+    previousThroughDay: number;
+    expense: Comparison;
+    /** Mês anterior inteiro. */
+    previousMonth: { month: number; year: number; expense: number };
+  };
+  /** Acumulado até o fim de cada dia. null nos dias fora da comparação daquele mês. */
+  daily: Array<{ day: number; current: number | null; previous: number | null }>;
+  /** Categorias com diferença, da maior para a menor. Somam comparison.expense.difference. */
+  drivers: CategoryDriver[];
+  alerts: SpendingAlert[];
+  refunds: { total: number; count: number };
+  /** null para o membro que só vê os próprios lançamentos. */
+  billEvidence: BillEvidence | null;
+}
+
+const merchantOf = ({ transaction, isRefund }: SpendingEntry) => normalizeMerchant(transaction.description, { isRefund });
+
+function diffBy(current: SpendingEntry[], previous: SpendingEntry[], keyOf: (entry: SpendingEntry) => string) {
+  const currentGroups = groupEntries(current, keyOf);
+  const previousGroups = groupEntries(previous, keyOf);
+  const keys = Array.from(new Set([...Array.from(currentGroups.keys()), ...Array.from(previousGroups.keys())]));
+  return keys
+    .map((key) => {
+      const now = currentGroups.get(key) ?? [];
+      const before = previousGroups.get(key) ?? [];
+      const { change: _change, ...totals } = compareTotals(totalOf(now), totalOf(before));
+      return { key, now, before, ...totals };
+    })
+    .filter(({ difference }) => difference !== 0)
+    .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference) || a.key.localeCompare(b.key));
+}
+
+export function buildDrivers(current: SpendingEntry[], previous: SpendingEntry[]): CategoryDriver[] {
+  return diffBy(current, previous, ({ transaction }) => categoryOf(transaction).categoryId).map(
+    ({ now, before, key: _key, ...totals }) => {
+      const merchants = diffBy(now, before, merchantOf).map(({ key, current, previous, difference }) => ({
+        merchant: key, current, previous, difference,
+      }));
+      const rest = merchants.slice(MERCHANTS_PER_DRIVER);
+      return {
+        ...categoryOf((now[0] ?? before[0]).transaction),
+        ...totals,
+        merchants: merchants.slice(0, MERCHANTS_PER_DRIVER),
+        otherMerchants: {
+          count: rest.length,
+          difference: Math.round(rest.reduce((cents, { difference }) => cents + difference * 100, 0)) / 100,
+        },
+      };
+    }
+  );
+}
+
+/** Total acumulado em cada dia, do dia 1 a lastDay. */
+function cumulativeByDay(entries: SpendingEntry[], lastDay: number): number[] {
+  const byDay = groupEntries(entries, ({ transaction }) => String(transaction.date.getDate()));
+  let cents = 0;
+  return Array.from({ length: lastDay }, (_, i) => {
+    cents += Math.round(totalOf(byDay.get(String(i + 1)) ?? []) * 100);
+    return cents / 100;
+  });
+}
+
+/** Intervalo que buildMonthOverview precisa receber carregado. */
+export function monthOverviewRange(year: number, month: number): [Date, Date] {
+  return [getMonthBoundaries(year, month - HISTORY_MONTHS)[0], getMonthBoundaries(year, month)[1]];
+}
+
+export function buildMonthOverview(
+  { expenses: loaded, incomes, billEvents }: VisibleSpending,
+  budgets: Array<{ categoryId: string; amount: number }>,
+  { year, month, now = new Date() }: { year: number; month: number; now?: Date }
+): MonthOverview {
+  const period = getMonthBoundaries(year, month);
+  const previousMonth = getMonthBoundaries(year, month - 1);
+  const window = comparisonWindow(period, now);
+  const throughDay = window.current[1].getDate();
+  const previousThroughDay = window.previous[1].getDate();
+
+  const expenses = entriesBetween(loaded, ...period);
+  const current = entriesBetween(expenses, ...window.current);
+  const previous = entriesBetween(loaded, ...window.previous);
+
+  const expense = totalOf(expenses);
+  const expenseToDate = window.status === "future" ? 0 : totalOf(current);
+  const income = incomes && totalOf(entriesBetween(incomes, ...period));
+  const currentByDay = cumulativeByDay(current, throughDay);
+  const previousByDay = cumulativeByDay(previous, previousThroughDay);
+
+  return {
+    period: { month, year, status: window.status },
+    totals: {
+      expense,
+      expenseToDate,
+      expenseScheduled: compareTotals(expense, expenseToDate).difference,
+      income,
+      balance: income === null ? null : compareTotals(income, expense).difference,
+    },
+    comparison: {
+      basis: window.status === "current" ? "sameDay" : "fullMonth",
+      throughDay,
+      previousThroughDay,
+      expense: compareTotals(totalOf(current), totalOf(previous)),
+      previousMonth: {
+        month: previousMonth[0].getMonth() + 1,
+        year: previousMonth[0].getFullYear(),
+        expense: totalOf(entriesBetween(loaded, ...previousMonth)),
+      },
+    },
+    daily: Array.from({ length: Math.max(throughDay, previousThroughDay) }, (_, i) => ({
+      day: i + 1,
+      current: currentByDay[i] ?? null,
+      previous: previousByDay[i] ?? null,
+    })),
+    drivers: buildDrivers(current, previous),
+    alerts: buildAlerts({
+      expenses,
+      history: loaded.filter(({ transaction }) => transaction.date < period[0]),
+      budgets,
+    }),
+    refunds: refundsOf(expenses),
+    billEvidence: billEvents && billEvidenceOf(billEvents, ...period),
+  };
+}

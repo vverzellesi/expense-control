@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { canSeeTransaction, isInSpace, visibleRecurring } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 
 export async function POST(
@@ -22,7 +23,8 @@ export async function POST(
     }
 
     const recurringExpense = await prisma.recurringExpense.findUnique({
-      where: { id, ...ctx.ownerFilter },
+      where: { ...visibleRecurring(ctx), id },
+      include: { transactions: { select: { isPrivate: true } } },
     });
 
     if (!recurringExpense) {
@@ -55,8 +57,12 @@ export async function POST(
     });
 
     if (existingTransaction) {
+      const canSeeExisting = canSeeTransaction(ctx, existingTransaction);
       return NextResponse.json(
-        { error: "Já existe uma transação para este mês", transaction: existingTransaction },
+        {
+          error: "Já existe uma transação para este mês",
+          ...(canSeeExisting && { transaction: existingTransaction }),
+        },
         { status: 400 }
       );
     }
@@ -69,6 +75,10 @@ export async function POST(
     // Use custom amount or default amount
     const finalAmount = amount !== undefined ? Math.abs(amount) : recurringExpense.defaultAmount;
 
+    // Recorrente só com lançamentos privados fica oculta no espaço. O novo segue a mesma regra.
+    const { transactions: launched } = recurringExpense;
+    const isPrivate = isInSpace(ctx) && launched.length > 0 && launched.every((item) => item.isPrivate);
+
     const transaction = await prisma.transaction.create({
       data: {
         description: recurringExpense.description,
@@ -78,6 +88,7 @@ export async function POST(
         origin: recurringExpense.origin,
         categoryId: recurringExpense.categoryId,
         isFixed: true,
+        isPrivate,
         recurringExpenseId: id,
         userId: ctx.userId,
         spaceId: ctx.spaceId,

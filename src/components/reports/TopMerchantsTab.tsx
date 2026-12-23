@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { formatCurrency } from "@/lib/utils";
-import { Store, TrendingUp, TrendingDown, Hash, DollarSign } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -62,14 +63,14 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.topMerchants.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Nenhum gasto encontrado para este período
       </div>
     );
@@ -80,60 +81,33 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Estabelecimentos</CardTitle>
-            <Hash className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {data.totalMerchants}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Estabelecimentos">
+          {data.totalMerchants}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Gasto</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatCurrency(data.totalExpenses)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Total gasto">
+          {formatCurrency(data.totalExpenses)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Maior Gasto</CardTitle>
-            <Store className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {topMerchant.merchant}
-            </div>
-            <p className="text-xs text-gray-500">
-              {formatCurrency(topMerchant.total)}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Maior gasto" hint={<>{formatCurrency(topMerchant.total)}</>}>
+          {topMerchant.merchant}
+        </Stat>
+      </StatGroup>
 
       {/* Horizontal Bar Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Top 10 Estabelecimentos</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Top 10 estabelecimentos</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <ResponsiveContainer width="100%" height={isMobile ? 320 : 400}>
             <BarChart
               data={data.topMerchants}
               layout="vertical"
               margin={isMobile ? { left: 0, right: 10 } : { left: 20, right: 20 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <CartesianGrid vertical={false} />
               <XAxis
                 type="number"
                 tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -156,33 +130,28 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
               />
               <Tooltip
                 formatter={(value: number) => [formatCurrency(value), "Total"]}
-                contentStyle={{
-                  backgroundColor: "white",
-                  border: "1px solid #e5e7eb",
-                  borderRadius: "8px",
-                }}
               />
-              <Bar dataKey="total" fill="#10b981" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="total" fill="hsl(var(--chart-current))" radius={[0, 2, 2, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Detail Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalhamento por Estabelecimento</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Detalhamento por estabelecimento</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-gray-500">Estabelecimento</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right">Total</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Visitas</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Ticket Médio</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right">vs Anterior</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground">Estabelecimento</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right">Total</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right hidden sm:table-cell">Visitas</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right hidden sm:table-cell">Ticket Médio</th>
+                  <th className="pb-2 text-xs font-normal text-muted-foreground text-right">vs Anterior</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,7 +167,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
                       {merchant.changePercent !== null ? (
                         <span
                           className={`inline-flex items-center gap-1 ${
-                            merchant.changePercent > 0 ? "text-red-600" : "text-emerald-600"
+                            "text-muted-foreground"
                           }`}
                         >
                           {merchant.changePercent > 0 ? (
@@ -209,7 +178,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
                           {Math.abs(merchant.changePercent)}%
                         </span>
                       ) : (
-                        <span className="text-gray-400">Novo</span>
+                        <span className="text-muted-foreground">Novo</span>
                       )}
                     </td>
                   </tr>
@@ -217,8 +186,8 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

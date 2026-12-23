@@ -39,8 +39,8 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 240 : 280}>
-      <AreaChart data={chartData} margin={isMobile ? { left: -10, right: 5 } : undefined}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+      <AreaChart data={chartData} margin={isMobile ? { left: 0, right: 5 } : undefined}>
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -62,11 +62,6 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
         />
         <Tooltip
           formatter={(value: number) => formatCurrency(value)}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           layout="horizontal"
@@ -81,35 +76,35 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
               dataKey="essential"
               name="Essenciais"
               stackId="1"
-              stroke="#475569"
-              fill="#475569"
-              fillOpacity={0.6}
+              stroke="hsl(var(--foreground))"
+              fill="hsl(var(--foreground))"
+              fillOpacity={0.45}
             />
             <Area
               type="monotone"
               dataKey="negotiable"
-              name="Negociaveis"
+              name="Negociáveis"
               stackId="1"
-              stroke="#3b82f6"
-              fill="#3b82f6"
-              fillOpacity={0.6}
+              stroke="hsl(var(--chart-compare))"
+              fill="hsl(var(--chart-compare))"
+              fillOpacity={0.5}
             />
             <Area
               type="monotone"
               dataKey="variable"
-              name="Variaveis"
+              name="Variáveis"
               stackId="1"
-              stroke="#f59e0b"
-              fill="#f59e0b"
-              fillOpacity={0.6}
+              stroke="hsl(var(--chart-current))"
+              fill="hsl(var(--chart-current))"
+              fillOpacity={0.5}
             />
             <Area
               type="monotone"
               dataKey="unclassified"
-              name="Sem Classificacao"
+              name="Sem classificação"
               stackId="1"
-              stroke="#9ca3af"
-              fill="#9ca3af"
+              stroke="hsl(var(--chart-track))"
+              fill="hsl(var(--chart-track))"
               fillOpacity={0.4}
             />
           </>
@@ -120,18 +115,18 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
               dataKey="fixed"
               name="Fixas"
               stackId="1"
-              stroke="#3b82f6"
-              fill="#3b82f6"
-              fillOpacity={0.6}
+              stroke="hsl(var(--chart-compare))"
+              fill="hsl(var(--chart-compare))"
+              fillOpacity={0.5}
             />
             <Area
               type="monotone"
               dataKey="variable"
-              name="Variaveis"
+              name="Variáveis"
               stackId="1"
-              stroke="#f59e0b"
-              fill="#f59e0b"
-              fillOpacity={0.6}
+              stroke="hsl(var(--chart-current))"
+              fill="hsl(var(--chart-current))"
+              fillOpacity={0.5}
             />
           </>
         )}

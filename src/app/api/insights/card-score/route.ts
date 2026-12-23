@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { seesOnlyOwn } from "@/lib/space-access";
 import { calculateCardScore } from "@/lib/card-score";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { billPaymentOwner, loadSpending } from "@/lib/spending-data";
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     const [{ expenses }, billPayments] = await Promise.all([
       loadSpending(ctx, prevStart, endDate, { origins: originNames }),
       prisma.billPayment.findMany({
-        where: { ...billPaymentOwner(ctx), origin: { in: originNames } },
+        where: { ...(seesOnlyOwn(ctx) ? { userId: ctx.userId } : billPaymentOwner(ctx)), origin: { in: originNames } },
         select: {
           billMonth: true,
           billYear: true,

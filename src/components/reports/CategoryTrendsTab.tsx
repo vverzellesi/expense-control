@@ -1,10 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { CategoryTrendLineChart } from "@/components/Charts/CategoryTrendLineChart";
 import { formatCurrency } from "@/lib/utils";
-import { TrendingUp, TrendingDown } from "lucide-react";
 
 interface CategoryData {
   categoryId: string;
@@ -31,6 +39,7 @@ interface Props {
 export function CategoryTrendsTab({ filterYear }: Props) {
   const [data, setData] = useState<TrendsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string>();
 
   useEffect(() => {
     async function fetchData() {
@@ -54,98 +63,68 @@ export function CategoryTrendsTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.categories.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
   }
 
-  // Top 8 categories for chart
-  const top8 = data.categories.slice(0, 8);
+  const { mostGrown, mostShrunk } = data.highlights;
+  const selected =
+    data.categories.find((category) => category.categoryId === selectedId) ?? data.categories[0];
+  const totals = data.months.map((_, month) =>
+    data.categories.reduce((sum, category) => sum + (category.monthlyTotals[month] || 0), 0)
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Highlight Cards */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Maior Crescimento
-            </CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            {data.highlights.mostGrown ? (
-              <>
-                <div className="text-xl font-bold text-gray-900">
-                  {data.highlights.mostGrown.categoryName}
-                </div>
-                <p className="text-sm text-red-600">
-                  +{data.highlights.mostGrown.trend.toFixed(1)}%
-                </p>
-              </>
-            ) : (
-              <div className="text-sm text-gray-500">Sem dados</div>
-            )}
-          </CardContent>
-        </Card>
+    <div className="space-y-8">
+      <StatGroup>
+        <Stat label="Maior crescimento" hint={mostGrown && `+${mostGrown.trend.toFixed(1)}%`}>
+          {mostGrown?.categoryName ?? "\u2014"}
+        </Stat>
+        <Stat label="Maior redução" hint={mostShrunk && `${mostShrunk.trend.toFixed(1)}%`}>
+          {mostShrunk?.categoryName ?? "\u2014"}
+        </Stat>
+      </StatGroup>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Maior Redução
-            </CardTitle>
-            <TrendingDown className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            {data.highlights.mostShrunk ? (
-              <>
-                <div className="text-xl font-bold text-gray-900">
-                  {data.highlights.mostShrunk.categoryName}
-                </div>
-                <p className="text-sm text-green-600">
-                  {data.highlights.mostShrunk.trend.toFixed(1)}%
-                </p>
-              </>
-            ) : (
-              <div className="text-sm text-gray-500">Sem dados</div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Tendência por Categoria (Top 8)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <CategoryTrendLineChart categories={top8} months={data.months} />
-        </CardContent>
-      </Card>
+      <Section>
+        <SectionHeader className="flex-row flex-wrap items-center justify-between gap-3">
+          <SectionTitle>{selected.categoryName} e total do mês</SectionTitle>
+          <Select value={selected.categoryId} onValueChange={setSelectedId}>
+            <SelectTrigger className="w-full sm:w-52" aria-label="Categoria do gráfico">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {data.categories.map((category) => (
+                <SelectItem key={category.categoryId} value={category.categoryId}>
+                  {category.categoryName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SectionHeader>
+        <CategoryTrendLineChart category={selected} totals={totals} months={data.months} />
+      </Section>
 
       {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Todas as Categorias</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Todas as categorias</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {/* Mobile Card View */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden">
             {data.categories.map((cat) => (
-              <div key={cat.categoryId} className="rounded-lg border p-3 space-y-2">
+              <div key={cat.categoryId} className="border-t py-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: cat.categoryColor }}
-                  />
+                  <CategoryIcon name={cat.categoryName} />
                   <span className="font-medium text-sm">{cat.categoryName}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -156,11 +135,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
                   <span className="text-muted-foreground">Tendência:</span>
                   <span
                     className={`text-right font-medium ${
-                      cat.trend > 0
-                        ? "text-red-600"
-                        : cat.trend < 0
-                          ? "text-green-600"
-                          : "text-gray-500"
+                      cat.trend > 0 ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >
                     {cat.trend > 0 ? "+" : ""}
@@ -176,11 +151,11 @@ export function CategoryTrendsTab({ filterYear }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-gray-500">Categoria</th>
-                  <th className="pb-2 text-right font-medium text-gray-500">
+                  <th className="pb-2 text-xs font-normal text-muted-foreground">Categoria</th>
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Total
                   </th>
-                  <th className="pb-2 text-right font-medium text-gray-500">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Tendência
                   </th>
                 </tr>
@@ -190,10 +165,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
                   <tr key={cat.categoryId} className="border-b last:border-0">
                     <td className="py-2">
                       <div className="flex items-center gap-2">
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: cat.categoryColor }}
-                        />
+                        <CategoryIcon name={cat.categoryName} />
                         <span className="font-medium">{cat.categoryName}</span>
                       </div>
                     </td>
@@ -203,11 +175,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
                     <td className="py-2 text-right">
                       <span
                         className={`font-medium ${
-                          cat.trend > 0
-                            ? "text-red-600"
-                            : cat.trend < 0
-                              ? "text-green-600"
-                              : "text-gray-500"
+                          cat.trend > 0 ? "text-foreground" : "text-muted-foreground"
                         }`}
                       >
                         {cat.trend > 0 ? "+" : ""}
@@ -219,8 +187,8 @@ export function CategoryTrendsTab({ filterYear }: Props) {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

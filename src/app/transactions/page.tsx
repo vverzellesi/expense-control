@@ -1,25 +1,36 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { EmptyState, Money, monthName, PeriodPicker } from "@/components/common";
+import { TransactionForm } from "@/components/TransactionForm";
+import { CategoryPicker } from "@/components/transactions/CategoryPicker";
+import { FilterBar, FilterTags } from "@/components/transactions/FilterBar";
+import { MoreFilters } from "@/components/transactions/MoreFilters";
+import { focusRow, TransactionList } from "@/components/transactions/TransactionList";
+import { TransactionPanel } from "@/components/transactions/TransactionPanel";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  activeRange,
+  describeFilters,
+  emptyFilters,
+  lastMonths,
+  parseFilters,
+  toApiQuery,
+  toPageQuery,
+  type TransactionFilters,
+} from "@/components/transactions/filters";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  createSuggester,
+  dayOf,
+  displayName,
+  needsReview,
+  normalizeText,
+  parseTags,
+  similarTo,
+  totalsOf,
+} from "@/components/transactions/ledger";
+import { fetchList, useTransactions } from "@/components/transactions/useTransactions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,952 +41,525 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { TransactionForm } from "@/components/TransactionForm";
-import { DateRangePicker } from "@/components/DateRangePicker";
-import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Filter, Search, X, Tag, Repeat, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/components/ui/use-toast";
-import { FilterDrawer } from "@/components/FilterDrawer";
-import type { Transaction, Category, Origin } from "@/types";
+import { UNCATEGORIZED_ID } from "@/lib/constants";
+import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import type { Category, Origin, Transaction } from "@/types";
+
+const MORE_FILTERS = ["range", "type", "amount", "isFixed", "isInstallment", "tag"];
 
 function TransactionsContent() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const permissions = useSpacePermissions();
+  const canEdit = permissions.canEditTransactions;
+  const canViewIncomes = !permissions.loading && permissions.canViewIncomes;
+  const [today] = useState(() => new Date());
+
+  const filters = useMemo(() => parseFilters(new URLSearchParams(searchParams.toString()), today), [searchParams, today]);
+  const latestFilters = useRef(filters);
+  latestFilters.current = filters;
+
+  // O Next mantém useSearchParams em dia com pushState e replaceState, sem ir ao servidor.
+  const changeFilters = useCallback(
+    (patch: Partial<TransactionFilters>, { replace = false } = {}) => {
+      const query = toPageQuery({ ...latestFilters.current, ...patch }, today);
+      const url = window.location.pathname + (query ? "?" + query : "");
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
+    },
+    [today]
+  );
+
+  const { items, loading, failed, reload, remove, saveCategory } = useTransactions(toApiQuery(filters));
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [origins, setOrigins] = useState<Origin[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isFormOpen, setIsFormOpen] = useState(searchParams.get("new") === "true");
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [makingRecurring, setMakingRecurring] = useState<Transaction | null>(null);
-  const [recurringLoading, setRecurringLoading] = useState(false);
-
-  // Filters
-  const currentDate = new Date();
-  const currentMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-  const currentMonthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-  const [filterStartDate, setFilterStartDate] = useState(toLocalDateString(currentMonthStart));
-  const [filterEndDate, setFilterEndDate] = useState(toLocalDateString(currentMonthEnd));
-  const [filterCategory, setFilterCategory] = useState<string>(searchParams.get("categoryId") || "all");
-  const [filterType, setFilterType] = useState<string>("all");
-  const [filterFixed, setFilterFixed] = useState(false);
-  const [filterInstallment, setFilterInstallment] = useState(false);
-  const [filterOrigin, setFilterOrigin] = useState<string>(searchParams.get("origin") || "all");
-  const [showFilterDrawer, setShowFilterDrawer] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [filterTag, setFilterTag] = useState("");
-  const [allTags, setAllTags] = useState<string[]>([]);
-  const [filterMinAmount, setFilterMinAmount] = useState("");
-  const [filterMaxAmount, setFilterMaxAmount] = useState("");
-  const [minAmountInput, setMinAmountInput] = useState("");
-  const [maxAmountInput, setMaxAmountInput] = useState("");
-
-  useEffect(() => {
-    fetchData();
-  }, [filterStartDate, filterEndDate, filterCategory, filterType, filterFixed, filterInstallment, filterOrigin, searchQuery, filterTag, filterMinAmount, filterMaxAmount]);
-
-  // Sync filters with URL searchParams (handles back/forward, client-side navigation from dashboard)
-  useEffect(() => {
-    const categoryId = searchParams.get("categoryId");
-    const type = searchParams.get("type");
-    const isFixed = searchParams.get("isFixed");
-    const isInstallment = searchParams.get("isInstallment");
-    const origin = searchParams.get("origin");
-    const month = searchParams.get("month");
-    const year = searchParams.get("year");
-
-    setFilterCategory(categoryId || "all");
-    setFilterType(type || "all");
-    setFilterFixed(isFixed === "true");
-    setFilterInstallment(isInstallment === "true");
-    setFilterOrigin(origin || "all");
-
-    // Convert month/year to date range, or reset to current month
-    if (month && year) {
-      const m = parseInt(month, 10);
-      const y = parseInt(year, 10);
-      if (!isNaN(m) && !isNaN(y)) {
-        const start = new Date(y, m - 1, 1);
-        const end = new Date(y, m, 0);
-        setFilterStartDate(toLocalDateString(start));
-        setFilterEndDate(toLocalDateString(end));
-      }
-    } else {
-      setFilterStartDate(toLocalDateString(currentMonthStart));
-      setFilterEndDate(toLocalDateString(currentMonthEnd));
-    }
-
-    if (categoryId || type || isFixed || isInstallment || origin) {
-      setShowFilterDrawer(true);
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
-    fetchCategories();
-    fetchOrigins();
-  }, []);
-
-  async function fetchData() {
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const loadOptions = useCallback(async () => {
+    setOptionsFailed(false);
     try {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (filterStartDate) params.set("startDate", filterStartDate);
-      if (filterEndDate) params.set("endDate", filterEndDate);
-      if (filterCategory && filterCategory !== "all") params.set("categoryId", filterCategory);
-      if (filterType && filterType !== "all") params.set("type", filterType);
-      if (filterFixed) params.set("isFixed", "true");
-      if (filterInstallment) params.set("isInstallment", "true");
-      if (filterOrigin && filterOrigin !== "all") params.set("origin", filterOrigin);
-      if (searchQuery) params.set("search", searchQuery);
-      if (filterTag) params.set("tag", filterTag);
-      if (filterMinAmount) params.set("minAmount", filterMinAmount);
-      if (filterMaxAmount) params.set("maxAmount", filterMaxAmount);
-
-      const res = await fetch(`/api/transactions?${params.toString()}`);
-      const data = await res.json();
-      setTransactions(data);
-
-      // Extract unique tags from all transactions
-      const tagsSet = new Set<string>();
-      data.forEach((t: Transaction) => {
-        if (t.tags) {
-          try {
-            const parsedTags = JSON.parse(t.tags);
-            parsedTags.forEach((tag: string) => tagsSet.add(tag));
-          } catch {
-            // Ignore parsing errors
-          }
-        }
-      });
-      setAllTags(Array.from(tagsSet).sort());
+      const [loadedCategories, loadedOrigins] = await Promise.all([
+        fetchList<Category>("/api/categories"),
+        fetchList<Origin>("/api/origins"),
+      ]);
+      setCategories(loadedCategories);
+      setOrigins(loadedOrigins);
     } catch (error) {
-      console.error("Error fetching transactions:", error);
-    } finally {
-      setLoading(false);
+      console.error("Error fetching filter options:", error);
+      setOptionsFailed(true);
     }
+  }, []);
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
+
+  const [showMore, setShowMore] = useState(false);
+  const [adding, setAdding] = useState(searchParams.get("new") === "true");
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"delete" | "recurring" | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** Lançamento que recebe o foco quando a lista mudar. "first" é o primeiro. */
+  const nextFocus = useRef<string | null>(null);
+
+  const isNew = searchParams.get("new") === "true";
+  useEffect(() => {
+    if (isNew) setAdding(true);
+  }, [isNew]);
+
+  const reviewing = filters.categoryId === UNCATEGORIZED_ID;
+  const visible = useMemo(() => {
+    const text = normalizeText(filters.search);
+    return (items ?? []).filter(
+      (item) =>
+        // Acompanha na hora a troca de categoria feita nesta tela.
+        (!filters.categoryId || (item.categoryId ?? UNCATEGORIZED_ID) === filters.categoryId) &&
+        (!text || normalizeText(item.description).includes(text))
+    );
+  }, [items, filters.categoryId, filters.search]);
+  const latestVisible = useRef(visible);
+  latestVisible.current = visible;
+
+  const totals = useMemo(() => totalsOf(visible), [visible]);
+  const reviewCount = useMemo(() => visible.filter(needsReview).length, [visible]);
+  const tags = useMemo(() => Array.from(new Set((items ?? []).flatMap((item) => parseTags(item.tags)))), [items]);
+  const filterTags = describeFilters(filters, categories.find(({ id }) => id === filters.categoryId)?.name);
+  const moreCount = filterTags.filter(({ key }) => MORE_FILTERS.includes(key)).length;
+  const range = activeRange(filters);
+  const withMonth = range.startDate.slice(0, 7) !== range.endDate.slice(0, 7);
+
+  // Histórico para sugerir categorias, buscado só na revisão.
+  const [history, setHistory] = useState<Transaction[] | null>(null);
+  useEffect(() => {
+    if (!reviewing || history) return;
+    const controller = new AbortController();
+    fetchList<Transaction>("/api/transactions?" + new URLSearchParams({ ...lastMonths(3, today) }), controller.signal)
+      .then(setHistory)
+      .catch((error) => {
+        // Sem histórico, os botões seguem a ordem alfabética.
+        if (!controller.signal.aborted) console.error("Error fetching category history:", error);
+      });
+    return () => controller.abort();
+  }, [reviewing, history, today]);
+  const suggest = useMemo(
+    () => (reviewing ? createSuggester(categories, history ?? [], items ?? []) : undefined),
+    [reviewing, categories, history, items]
+  );
+
+  useEffect(() => {
+    const target = nextFocus.current;
+    if (!target || loading) return;
+    nextFocus.current = null;
+    const rows = Array.from(listRef.current?.querySelectorAll("[data-transaction]") ?? []);
+    const row = target === "first" ? rows[0] : rows.find((item) => item.getAttribute("data-transaction") === target);
+    if (row) focusRow(row);
+    else listRef.current?.focus({ preventScroll: true });
+  }, [visible, loading]);
+
+  const chooseCategory = useCallback(
+    async (transaction: Transaction, category: Category | null, tag: Transaction["categoryTag"] = null, undoing = false) => {
+      const { category: previous = null, categoryTag: previousTag = null } = transaction;
+      try {
+        await saveCategory(transaction, category, tag);
+        if (undoing) return;
+        toast({
+          description: displayName(transaction) + " foi para " + category?.name,
+          action: (
+            <ToastAction
+              altText="Desfazer a troca de categoria"
+              onClick={() => chooseCategory({ ...transaction, category, categoryId: category?.id ?? null }, previous, previousTag, true)}
+            >
+              Desfazer
+            </ToastAction>
+          ),
+        });
+      } catch (error) {
+        console.error("Error saving category:", error);
+        toast({
+          variant: "destructive",
+          title: "A categoria não foi salva",
+          description: displayName(transaction),
+          action: (
+            <ToastAction altText="Tentar salvar de novo" onClick={() => chooseCategory(transaction, category, tag, undoing)}>
+              Tentar de novo
+            </ToastAction>
+          ),
+        });
+      }
+    },
+    [saveCategory, toast]
+  );
+
+  const chooseInList = useCallback(
+    (id: string, category: Category) => {
+      const rows = latestVisible.current;
+      const index = rows.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      const leaves = latestFilters.current.categoryId === UNCATEGORIZED_ID;
+      const order = Array.from(listRef.current?.querySelectorAll("[data-transaction]") ?? []).map((row) =>
+        row.getAttribute("data-transaction")
+      );
+      const position = order.indexOf(id);
+      nextFocus.current = leaves ? order[position + 1] ?? order[position - 1] ?? "first" : id;
+      setPicking(null);
+      chooseCategory(rows[index], category);
+    },
+    [chooseCategory]
+  );
+
+  const openPicker = useCallback((id: string, anchor: HTMLElement) => setPicking({ id, anchor }), []);
+  const closePicker = useCallback(() => setPicking(null), []);
+
+  const selected = items?.find(({ id }) => id === selectedId) ?? null;
+  const similar = useMemo(() => (selected ? similarTo(selected, visible) : []), [selected, visible]);
+
+  function closePanel() {
+    setSelectedId(null);
+    // Se a linha saiu da lista, o painel não tem a quem devolver o foco.
+    setTimeout(() => {
+      if (document.activeElement === document.body) listRef.current?.focus({ preventScroll: true });
+    }, 50);
   }
 
-  async function fetchCategories() {
-    const res = await fetch("/api/categories");
-    const data = await res.json();
-    setCategories(data);
+  function closeForm() {
+    setAdding(false);
+    setEditing(null);
+    // Tira o new=true, para recarregar a página não abrir o formulário outra vez.
+    if (isNew) changeFilters({}, { replace: true });
   }
 
-  async function fetchOrigins() {
-    const res = await fetch("/api/origins");
-    const data = await res.json();
-    setOrigins(data);
+  function clearFilters() {
+    changeFilters({ ...emptyFilters(today), month: filters.range ? emptyFilters(today).month : filters.month });
   }
 
   async function handleDelete() {
-    if (!deletingId) return;
-
+    if (!selected) return;
+    setSaving(true);
     try {
-      await fetch(`/api/transactions/${deletingId}`, {
-        method: "DELETE",
-      });
-      setDeletingId(null);
-      fetchData();
+      const res = await fetch("/api/transactions/" + selected.id, { method: "DELETE" });
+      if (!res.ok) throw new Error("Falha ao excluir");
+      remove(selected.id);
+      closePanel();
+      toast({ description: displayName(selected) + " foi para a Lixeira" });
     } catch (error) {
       console.error("Error deleting transaction:", error);
+      toast({ variant: "destructive", title: "O lançamento não foi excluído", description: "Tente de novo." });
+    } finally {
+      setSaving(false);
     }
-  }
-
-  function handleFormSuccess() {
-    setIsFormOpen(false);
-    setEditingTransaction(null);
-    fetchData();
   }
 
   async function handleMakeRecurring() {
-    if (!makingRecurring) return;
-
+    if (!selected) return;
+    setSaving(true);
     try {
-      setRecurringLoading(true);
-      const transactionDate = new Date(makingRecurring.date);
-      const dayOfMonth = transactionDate.getDate();
-
-      const res = await fetch(`/api/transactions/${makingRecurring.id}/make-recurring`, {
+      const res = await fetch("/api/transactions/" + selected.id + "/make-recurring", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dayOfMonth, autoGenerate: true }),
+        body: JSON.stringify({ dayOfMonth: Number(dayOf(selected).slice(8)), autoGenerate: true }),
       });
-
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Erro ao criar despesa recorrente");
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || "Tente de novo.");
       }
-
-      toast({
-        title: "Sucesso",
-        description: "Despesa recorrente criada com sucesso",
-      });
-
-      setMakingRecurring(null);
-      fetchData();
+      toast({ description: displayName(selected) + " agora é recorrente" });
+      reload();
     } catch (error) {
       toast({
-        title: "Erro",
-        description: error instanceof Error ? error.message : "Erro ao criar despesa recorrente",
         variant: "destructive",
+        title: "O recorrente não foi criado",
+        description: error instanceof Error ? error.message : "Tente de novo.",
       });
     } finally {
-      setRecurringLoading(false);
+      setSaving(false);
     }
   }
 
-  function handleDateRangeChange(startDate: string, endDate: string) {
-    setFilterStartDate(startDate);
-    setFilterEndDate(endDate);
-  }
+  const period = filters.range
+    ? "de " + formatDate(filters.range.startDate) + " a " + formatDate(filters.range.endDate)
+    : "em " + monthName(filters.month) + (filters.month.year === today.getFullYear() ? "" : " de " + filters.month.year);
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    setSearchQuery(searchInput);
-  }
-
-  function clearSearch() {
-    setSearchInput("");
-    setSearchQuery("");
-  }
-
-  // Count active filters for badge (excludes date range since it always has a value)
-  function getActiveFilterCount() {
-    let count = 0;
-    if (filterCategory && filterCategory !== "all") count++;
-    if (filterType && filterType !== "all") count++;
-    if (filterOrigin && filterOrigin !== "all") count++;
-    if (filterFixed) count++;
-    if (filterInstallment) count++;
-    if (filterTag) count++;
-    if (filterMinAmount) count++;
-    if (filterMaxAmount) count++;
-    return count;
-  }
-
-  // Handle mobile filter drawer apply
-  function handleFilterDrawerApply(filters: {
-    startDate: string;
-    endDate: string;
-    category: string;
-    type: string;
-    origin: string;
-    isFixed: boolean;
-    isInstallment: boolean;
-    tag: string;
-    minAmount: string;
-    maxAmount: string;
-  }) {
-    setFilterStartDate(filters.startDate);
-    setFilterEndDate(filters.endDate);
-    setFilterCategory(filters.category);
-    setFilterType(filters.type);
-    setFilterOrigin(filters.origin);
-    setFilterFixed(filters.isFixed);
-    setFilterInstallment(filters.isInstallment);
-    setFilterTag(filters.tag);
-    setFilterMinAmount(filters.minAmount);
-    setFilterMaxAmount(filters.maxAmount);
-    setMinAmountInput(filters.minAmount);
-    setMaxAmountInput(filters.maxAmount);
-  }
-
-  function clearAllFilters() {
-    setFilterStartDate(toLocalDateString(currentMonthStart));
-    setFilterEndDate(toLocalDateString(currentMonthEnd));
-    setFilterCategory("all");
-    setFilterType("all");
-    setFilterOrigin("all");
-    setFilterFixed(false);
-    setFilterInstallment(false);
-    setFilterTag("");
-    setFilterMinAmount("");
-    setFilterMaxAmount("");
-    setMinAmountInput("");
-    setMaxAmountInput("");
-  }
-
-  function handleAmountBlur(field: "min" | "max") {
-    if (field === "min") {
-      setFilterMinAmount(minAmountInput);
-    } else {
-      setFilterMaxAmount(maxAmountInput);
+  function renderList() {
+    if (!items && loading) return <LoadingRows />;
+    if (failed) {
+      return (
+        <EmptyState
+          title="Não foi possível carregar os lançamentos."
+          description="Verifique a conexão e tente de novo."
+          action={<Button variant="outline" onClick={() => { reload(); loadOptions(); }}>Tentar de novo</Button>}
+        />
+      );
     }
-  }
-
-  function handleAmountKeyDown(e: React.KeyboardEvent, field: "min" | "max") {
-    if (e.key === "Enter") {
-      handleAmountBlur(field);
+    if (visible.length > 0) {
+      return (
+        <TransactionList
+          transactions={visible}
+          today={today}
+          withMonth={withMonth}
+          canEdit={canEdit}
+          suggest={suggest}
+          onOpen={setSelectedId}
+          onPick={openPicker}
+          onChoose={chooseInList}
+        />
+      );
     }
+    if (loading) return <LoadingRows />;
+    if (reviewing && filterTags.every(({ key }) => key === "categoryId" || key === "type" || key === "range")) {
+      return (
+        <EmptyState
+          title="Tudo revisado"
+          description={"Nenhum lançamento sem categoria " + period + "."}
+          action={
+            <Button variant="outline" onClick={() => changeFilters({ categoryId: "", type: "" })}>
+              Ver todos os lançamentos
+            </Button>
+          }
+        />
+      );
+    }
+    if (filterTags.some(({ key }) => key !== "range")) {
+      return (
+        <EmptyState
+          title="Nenhum lançamento com esses filtros"
+          action={<Button variant="outline" onClick={clearFilters}>Limpar filtros</Button>}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        title={"Nenhum lançamento " + period}
+        description="Importe um extrato ou uma fatura para preencher este período."
+        action={canEdit && (
+          <Button variant="outline" asChild>
+            <Link href="/import">Importar</Link>
+          </Button>
+        )}
+      />
+    );
   }
-
-  const activeFilterCount = getActiveFilterCount();
-
-  // Group transactions by date range
-  function groupTransactionsByDateRange(txs: Transaction[]) {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const weekStart = new Date(today);
-    weekStart.setDate(weekStart.getDate() - today.getDay());
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-
-    const groups: { label: string; transactions: Transaction[] }[] = [
-      { label: "Hoje", transactions: [] },
-      { label: "Ontem", transactions: [] },
-      { label: "Esta semana", transactions: [] },
-      { label: "Este mês", transactions: [] },
-      { label: "Mês passado", transactions: [] },
-      { label: "Anteriores", transactions: [] },
-    ];
-
-    txs.forEach((t) => {
-      const date = new Date(t.date);
-      const txDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-      if (txDate.getTime() === today.getTime()) {
-        groups[0].transactions.push(t);
-      } else if (txDate.getTime() === yesterday.getTime()) {
-        groups[1].transactions.push(t);
-      } else if (txDate >= weekStart && txDate < yesterday) {
-        groups[2].transactions.push(t);
-      } else if (txDate >= monthStart && txDate < weekStart) {
-        groups[3].transactions.push(t);
-      } else if (txDate >= lastMonthStart && txDate <= lastMonthEnd) {
-        groups[4].transactions.push(t);
-      } else {
-        groups[5].transactions.push(t);
-      }
-    });
-
-    return groups.filter((g) => g.transactions.length > 0);
-  }
-
-  const groupedTransactions = groupTransactionsByDateRange(transactions);
-
-  const totalIncome = transactions
-    .filter((t) => t.type === "INCOME")
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-  const totalExpense = transactions
-    .filter((t) => t.type === "EXPENSE")
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-  const balance = totalIncome - totalExpense;
-
-  const typeButtons = [
-    { value: "all", label: "Todos", activeClass: "bg-emerald-600 text-white border-emerald-600" },
-    { value: "EXPENSE", label: "Despesa", activeClass: "bg-red-500 text-white border-red-500" },
-    { value: "INCOME", label: "Receita", activeClass: "bg-green-500 text-white border-green-500" },
-    { value: "TRANSFER", label: "Transferência", activeClass: "bg-blue-500 text-white border-blue-500" },
-  ];
 
   return (
-    <div className="space-y-4 overflow-x-hidden">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Transações</h1>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <form onSubmit={handleSearch} className="relative flex">
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Buscar por descrição..."
-                className="w-full md:w-64 pl-9 pr-8"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={clearSearch}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+    <div>
+      <header className="sticky top-0 z-30 -mx-5 -mt-4 flex h-14 items-center justify-between gap-4 bg-background px-5 md:static md:mx-0 md:mb-7 md:mt-0 md:h-8 md:px-0">
+        <h1 className="page-title">Transações</h1>
+        {filters.range ? (
+          <button
+            type="button"
+            onClick={() => setShowMore(true)}
+            className="h-11 truncate rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+          >
+            {formatDate(filters.range.startDate)} a {formatDate(filters.range.endDate)}
+          </button>
+        ) : (
+          <PeriodPicker
+            value={filters.month}
+            onChange={(month) => changeFilters({ month, range: null })}
+            className="-mr-1.5 [&_.page-title]:text-sm [&_.page-title]:font-medium [&_.page-title]:tracking-normal max-md:[&>button]:hidden md:-mr-2"
+          />
+        )}
+      </header>
+
+      <div className="pt-1 md:pt-0">
+        <FilterBar
+          filters={filters}
+          onChange={changeFilters}
+          categories={categories}
+          origins={origins}
+          moreCount={moreCount}
+          onOpenMore={() => setShowMore(true)}
+          onAdd={canEdit ? () => setAdding(true) : undefined}
+        />
+      </div>
+
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-6 gap-y-1.5 pb-1 pt-3.5 text-[13px] text-muted-foreground transition-opacity md:min-h-[60px] md:py-3 md:text-sm",
+          loading && items && "opacity-50"
+        )}
+      >
+        {!items ? (
+          !failed && <span aria-live="polite">Carregando lançamentos</span>
+        ) : (
+          !failed && (
+            <>
+              <span aria-live="polite" className="max-md:w-full">
+                <strong className="font-medium text-foreground">{visible.length}</strong>{" "}
+                {visible.length === 1 ? "lançamento" : "lançamentos"}
+              </span>
+              {(!filters.type || filters.type === "EXPENSE") && (
+                <span>Saídas <Money value={totals.expense} className="font-medium text-foreground" /></span>
               )}
-            </div>
-          </form>
-          <div className="flex gap-2">
-            {/* Mobile filter button with badge */}
-            <Button
-              variant="outline"
-              onClick={() => setShowFilterDrawer(true)}
-              className="md:hidden relative"
-            >
-              <Filter className="mr-2 h-4 w-4" />
-              Filtros
-              {activeFilterCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">
-                  {activeFilterCount}
+              {canViewIncomes && (!filters.type || filters.type === "INCOME") && (
+                <span>Entradas <Money value={totals.income} className="font-medium text-foreground" /></span>
+              )}
+              {canViewIncomes && !filters.type && (
+                <span className="max-md:hidden">
+                  Diferença <Money value={totals.difference} className="font-medium text-foreground" />
                 </span>
               )}
-            </Button>
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Nova Transação</span>
-                  <span className="sm:hidden">Nova</span>
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>
-                    {editingTransaction ? "Editar Transação" : "Nova Transação"}
-                  </DialogTitle>
-                </DialogHeader>
-                <TransactionForm
-                  categories={categories}
-                  origins={origins}
-                  transaction={editingTransaction}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => {
-                    setIsFormOpen(false);
-                    setEditingTransaction(null);
-                  }}
-                />
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-      </div>
-
-      {/* Desktop Filters - Always visible */}
-      <div className="hidden md:block rounded-lg border bg-gray-50/50 p-4">
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          {/* Date Range */}
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Período</span>
-            <DateRangePicker
-              startDate={filterStartDate}
-              endDate={filterEndDate}
-              onRangeChange={handleDateRangeChange}
-            />
-          </div>
-
-          {/* Type - Button Group */}
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Tipo</span>
-            <div className="inline-flex rounded-lg border bg-white overflow-hidden">
-              {typeButtons.map((btn) => (
-                <button
-                  key={btn.value}
-                  type="button"
-                  className={`px-3 py-[7px] text-sm font-medium transition-colors border-r last:border-r-0 ${
-                    filterType === btn.value
-                      ? btn.activeClass
-                      : "text-gray-600 hover:bg-gray-100"
-                  }`}
-                  onClick={() => setFilterType(btn.value)}
-                >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Category */}
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Categoria</span>
-            <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className={`w-[180px] bg-white ${filterCategory !== "all" ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as categorias</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="h-3 w-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      {c.name}
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Origin */}
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Origem</span>
-            <Select value={filterOrigin} onValueChange={setFilterOrigin}>
-              <SelectTrigger className={`w-[160px] bg-white ${filterOrigin !== "all" ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as origens</SelectItem>
-                {origins.map((o) => (
-                  <SelectItem key={o.id} value={o.name}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Amount Range */}
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Valor (R$)</span>
-            <div className="flex items-center gap-1">
-              <Input
-                type="number"
-                placeholder="Mín"
-                value={minAmountInput}
-                onChange={(e) => setMinAmountInput(e.target.value)}
-                onBlur={() => handleAmountBlur("min")}
-                onKeyDown={(e) => handleAmountKeyDown(e, "min")}
-                className={`w-24 h-9 bg-white ${filterMinAmount ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}
-                min="0"
-                step="0.01"
-              />
-              <span className="text-gray-400 text-sm">-</span>
-              <Input
-                type="number"
-                placeholder="Máx"
-                value={maxAmountInput}
-                onChange={(e) => setMaxAmountInput(e.target.value)}
-                onBlur={() => handleAmountBlur("max")}
-                onKeyDown={(e) => handleAmountKeyDown(e, "max")}
-                className={`w-24 h-9 bg-white ${filterMaxAmount ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}
-                min="0"
-                step="0.01"
-              />
-            </div>
-          </div>
-
-          {/* Switches */}
-          <div className="flex items-center gap-4 pb-1">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="fixed"
-                checked={filterFixed}
-                onCheckedChange={setFilterFixed}
-              />
-              <Label htmlFor="fixed" className="text-sm cursor-pointer">Fixas</Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                id="installment"
-                checked={filterInstallment}
-                onCheckedChange={setFilterInstallment}
-              />
-              <Label htmlFor="installment" className="text-sm cursor-pointer">Parceladas</Label>
-            </div>
-          </div>
-
-          {/* Tags */}
-          {allTags.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-gray-500">Tag</span>
-              <Select value={filterTag || "__all__"} onValueChange={(v) => setFilterTag(v === "__all__" ? "" : v)}>
-                <SelectTrigger className={`w-[140px] bg-white ${filterTag ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
-                  <SelectValue placeholder="Todas" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">Todas</SelectItem>
-                  {allTags.map((tag) => (
-                    <SelectItem key={tag} value={tag}>
-                      <div className="flex items-center gap-1">
-                        <Tag className="h-3 w-3" />
-                        {tag}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {/* Clear Filters */}
-          {activeFilterCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearAllFilters}
-              className="text-gray-500 hover:text-gray-700 pb-1"
-            >
-              <X className="mr-1 h-3 w-3" />
-              Limpar filtros ({activeFilterCount})
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Active Filter Badges (visible on both mobile and desktop) */}
-      {activeFilterCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {filterCategory !== "all" && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterCategory("all")}
-            >
-              {categories.find((c) => c.id === filterCategory)?.name || "Categoria"}
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {filterType !== "all" && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterType("all")}
-            >
-              {typeButtons.find((b) => b.value === filterType)?.label}
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {filterOrigin !== "all" && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterOrigin("all")}
-            >
-              {filterOrigin}
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {filterFixed && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterFixed(false)}
-            >
-              Fixas
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {filterInstallment && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterInstallment(false)}
-            >
-              Parceladas
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {filterTag && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={() => setFilterTag("")}
-            >
-              <Tag className="h-3 w-3" />
-              {filterTag}
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {(filterMinAmount || filterMaxAmount) && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
+            </>
+          )
+        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden max-md:w-full md:ml-auto">
+          <FilterTags tags={filterTags} onRemove={changeFilters} onClearAll={clearFilters} />
+          {!reviewing && !failed && canEdit && reviewCount > 0 && (
+            <button
+              type="button"
               onClick={() => {
-                setFilterMinAmount("");
-                setFilterMaxAmount("");
-                setMinAmountInput("");
-                setMaxAmountInput("");
+                nextFocus.current = "first";
+                changeFilters({ categoryId: UNCATEGORIZED_ID, type: "EXPENSE" });
               }}
+              className="h-11 rounded-md text-left text-[13px] font-medium text-warning hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
             >
-              <DollarSign className="h-3 w-3" />
-              {filterMinAmount && filterMaxAmount
-                ? `R$ ${filterMinAmount} - R$ ${filterMaxAmount}`
-                : filterMinAmount
-                  ? `A partir de R$ ${filterMinAmount}`
-                  : `Até R$ ${filterMaxAmount}`}
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
-          )}
-          {searchQuery && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer gap-1 pr-1"
-              onClick={clearSearch}
-            >
-              Busca: &quot;{searchQuery}&quot;
-              <X className="h-3 w-3 hover:text-red-500" />
-            </Badge>
+              Revisar {reviewCount} sem categoria
+            </button>
           )}
         </div>
+      </div>
+
+      {reviewing && canEdit && visible.length > 0 && (
+        <p className="mb-2 text-[13px] text-muted-foreground max-md:hidden">
+          Escolha com um clique, ou use as teclas 1 a 5 na linha em foco. As setas mudam de lançamento.
+        </p>
       )}
 
-      {/* Transactions List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {transactions.length} {transactions.length !== 1 ? "transações" : "transação"}
-          </CardTitle>
-          {!loading && transactions.length > 0 && (
-            <div className="flex flex-wrap gap-4 text-sm">
-              <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Receitas:</span>
-                <span className="font-semibold text-green-600">+{formatCurrency(totalIncome)}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Despesas:</span>
-                <span className="font-semibold text-red-600">-{formatCurrency(totalExpense)}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Saldo:</span>
-                <span className={`font-semibold ${balance >= 0 ? "text-green-600" : "text-red-600"}`}>
-                  {formatCurrency(balance)}
-                </span>
-              </div>
-            </div>
-          )}
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="text-center text-gray-500">Carregando...</div>
-          ) : transactions.length === 0 ? (
-            <div className="text-center text-gray-500">
-              Nenhuma transação encontrada
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {groupedTransactions.map((group) => (
-                <div key={group.label}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-                      {group.label}
-                    </h3>
-                    <span className="text-xs text-gray-400">
-                      ({group.transactions.length})
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {group.transactions.map((transaction) => (
-                      <div
-                        key={transaction.id}
-                        className="rounded-lg border p-4 hover:bg-gray-50"
-                      >
-                        <div className="flex items-start gap-3">
-                          {/* Category dot */}
-                          {transaction.category && (
-                            <div
-                              className="mt-1 h-4 w-4 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: transaction.category.color }}
-                            />
-                          )}
+      <div
+        ref={listRef}
+        tabIndex={-1}
+        role="region"
+        aria-label="Lançamentos"
+        aria-busy={loading}
+        className={cn("transition-opacity focus:outline-none", loading && items && "opacity-50")}
+      >
+        {renderList()}
+      </div>
 
-                          {/* Main content - grows to fill space */}
-                          <div className="min-w-0 flex-1">
-                            {/* Top row: description + amount */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                <div className="font-medium truncate">{transaction.description}</div>
-                              </div>
-                              <div
-                                className={`flex-shrink-0 font-semibold ${
-                                  transaction.type === "INCOME"
-                                    ? "text-green-600"
-                                    : transaction.type === "TRANSFER"
-                                    ? "text-gray-400"
-                                    : "text-red-600"
-                                }`}
-                              >
-                                {transaction.type === "INCOME" ? "+" : ""}
-                                {formatCurrency(transaction.amount)}
-                              </div>
-                            </div>
+      <CategoryPicker
+        anchor={picking?.anchor ?? null}
+        description={displayNameOf(items, picking?.id)}
+        categories={categories}
+        failed={optionsFailed}
+        onRetry={loadOptions}
+        onSelect={(category) => picking && chooseInList(picking.id, category)}
+        onClose={closePicker}
+      />
 
-                            {/* Middle row: metadata */}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                              <span>{formatDate(transaction.date)}</span>
-                              <span className="hidden sm:inline">-</span>
-                              <span className="hidden sm:inline">{transaction.origin}</span>
-                              {transaction.category && (
-                                <>
-                                  <span className="hidden sm:inline">-</span>
-                                  <span className="hidden sm:inline">
-                                    {transaction.category.name}
-                                    {transaction.categoryTag && (
-                                      <span className="text-gray-400"> · {transaction.categoryTag.name}</span>
-                                    )}
-                                  </span>
-                                </>
-                              )}
-                              {/* Mobile: show origin and category as badges */}
-                              <span className="sm:hidden text-xs bg-gray-100 px-1.5 py-0.5 rounded">{transaction.origin}</span>
-                              {transaction.category && (
-                                <span className="sm:hidden text-xs bg-gray-100 px-1.5 py-0.5 rounded">
-                                  {transaction.category.name}
-                                  {transaction.categoryTag && ` · ${transaction.categoryTag.name}`}
-                                </span>
-                              )}
-                            </div>
+      <MoreFilters
+        open={showMore}
+        onOpenChange={setShowMore}
+        filters={filters}
+        onApply={changeFilters}
+        tags={tags}
+        today={today}
+      />
 
-                            {/* Bottom row: badges + actions */}
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap gap-1">
-                                {transaction.isInstallment && (
-                                  <Badge variant="outline" className="text-xs">
-                                    {transaction.currentInstallment}/
-                                    {transaction.totalInstallments || transaction.installment?.totalInstallments}
-                                  </Badge>
-                                )}
-                                {transaction.recurringExpenseId && (
-                                  <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
-                                    <Repeat className="mr-1 h-3 w-3" />
-                                    Recorrente
-                                  </Badge>
-                                )}
-                                {transaction.isFixed && !transaction.recurringExpenseId && (
-                                  <Badge variant="secondary" className="text-xs">Fixa</Badge>
-                                )}
-                                {transaction.tags && (() => {
-                                  try {
-                                    const tags = JSON.parse(transaction.tags);
-                                    return tags.slice(0, 2).map((tag: string) => (
-                                      <Badge
-                                        key={tag}
-                                        variant="outline"
-                                        className="cursor-pointer bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 text-xs"
-                                        onClick={() => setFilterTag(tag)}
-                                      >
-                                        <Tag className="mr-1 h-3 w-3" />
-                                        {tag}
-                                      </Badge>
-                                    ));
-                                  } catch {
-                                    return null;
-                                  }
-                                })()}
-                              </div>
+      <TransactionPanel
+        transaction={selected}
+        similar={similar}
+        categories={categories}
+        canEdit={canEdit}
+        onClose={closePanel}
+        onOpen={setSelectedId}
+        onChooseCategory={chooseCategory}
+        onFilterTag={(tag) => {
+          closePanel();
+          changeFilters({ tag });
+        }}
+        onEdit={() => selected && setEditing({ ...selected, tags: JSON.stringify(parseTags(selected.tags)) })}
+        onMakeRecurring={() => setConfirming("recurring")}
+        onDelete={() => setConfirming("delete")}
+      />
 
-                              <div className="flex flex-shrink-0 gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingTransaction(transaction);
-                                    setIsFormOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                {!transaction.recurringExpenseId && !transaction.isInstallment && !transaction.installmentId && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => setMakingRecurring(transaction)}
-                                    title="Tornar recorrente"
-                                  >
-                                    <Repeat className="h-4 w-4 text-blue-500" />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => setDeletingId(transaction.id)}
-                                >
-                                  <Trash2 className="h-4 w-4 text-red-500" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Dialog open={adding || !!editing} onOpenChange={(open) => !open && closeForm()}>
+        <DialogContent className="max-w-md text-sm" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar lançamento" : "Adicionar lançamento"}</DialogTitle>
+          </DialogHeader>
+          <TransactionForm
+            categories={categories}
+            origins={origins}
+            transaction={editing}
+            onSuccess={() => {
+              closeForm();
+              reload();
+            }}
+            onCancel={closeForm}
+          />
+        </DialogContent>
+      </Dialog>
 
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>
+      <AlertDialog open={!!selected && confirming === "delete"} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tem certeza que deseja excluir esta transação? Esta ação não pode
-              ser desfeita.
+            <AlertDialogTitle>Excluir lançamento?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {selected && displayName(selected) + ", " + formatCurrency(Math.abs(selected.amount)) + ". "}
+              Ele vai para a Lixeira, em Configurações, e pode ser restaurado por 30 dias.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Make Recurring Confirmation */}
-      <AlertDialog open={!!makingRecurring} onOpenChange={() => setMakingRecurring(null)}>
+      <AlertDialog open={!!selected && confirming === "recurring"} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Tornar recorrente</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-3">
-                <p>
-                  Deseja criar uma despesa recorrente a partir desta transação?
-                </p>
-                {makingRecurring && (
-                  <div className="rounded-lg bg-gray-50 p-3 text-sm">
-                    <p><strong>Descrição:</strong> {makingRecurring.description}</p>
-                    <p><strong>Valor:</strong> {formatCurrency(Math.abs(makingRecurring.amount))}</p>
-                    <p><strong>Dia do mês:</strong> {new Date(makingRecurring.date).getDate()}</p>
-                    <p><strong>Origem:</strong> {makingRecurring.origin}</p>
-                  </div>
-                )}
-                <p className="text-xs text-gray-500">
-                  A transação será vinculada à nova despesa recorrente e marcada como fixa.
-                </p>
-              </div>
+            <AlertDialogTitle>Tornar recorrente?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {selected &&
+                displayName(selected) + ", " + formatCurrency(Math.abs(selected.amount)) +
+                ", vai se repetir todo dia " + Number(dayOf(selected).slice(8)) + " em " + selected.origin + ". "}
+              Este lançamento fica ligado ao recorrente e marcado como fixo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={recurringLoading}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleMakeRecurring} disabled={recurringLoading}>
-              {recurringLoading ? "Criando..." : "Criar recorrente"}
-            </AlertDialogAction>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleMakeRecurring} disabled={saving}>Tornar recorrente</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
 
-      {/* Mobile Filter Drawer */}
-      <FilterDrawer
-        isOpen={showFilterDrawer}
-        onClose={() => setShowFilterDrawer(false)}
-        filters={{
-          startDate: filterStartDate,
-          endDate: filterEndDate,
-          category: filterCategory,
-          type: filterType,
-          origin: filterOrigin,
-          isFixed: filterFixed,
-          isInstallment: filterInstallment,
-          tag: filterTag,
-          minAmount: filterMinAmount,
-          maxAmount: filterMaxAmount,
-        }}
-        onApply={handleFilterDrawerApply}
-        categories={categories}
-        origins={origins}
-        allTags={allTags}
-      />
+function displayNameOf(items: Transaction[] | null, id?: string): string {
+  const transaction = items?.find((item) => item.id === id);
+  return transaction ? displayName(transaction) : "";
+}
+
+function LoadingRows() {
+  return (
+    <div aria-hidden="true" className="animate-pulse">
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="flex h-[60px] items-center justify-between border-t lg:h-[42px]">
+          <span className="h-3 rounded-sm bg-muted" style={{ width: 140 + ((index * 37) % 90) }} />
+          <span className="h-3 w-16 rounded-sm bg-muted" />
+        </div>
+      ))}
     </div>
   );
 }
 
 export default function TransactionsPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center"><div className="text-gray-500">Carregando...</div></div>}>
+    <Suspense fallback={<LoadingRows />}>
       <TransactionsContent />
     </Suspense>
   );

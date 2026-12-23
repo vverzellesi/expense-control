@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { CalendarHeatmap } from "@/components/Charts/CalendarHeatmap";
 import { formatCurrency, formatDate, parseDateLocal } from "@/lib/utils";
-import { Calendar, TrendingUp, TrendingDown, Hash } from "lucide-react";
+import { Calendar } from "lucide-react";
 
 interface DayData {
   date: string;
@@ -57,14 +58,14 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -73,78 +74,41 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Maior Gasto</CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatCurrency(data.summary.highestDay.total)}
-            </div>
-            {data.summary.highestDay.date && (
-              <p className="text-xs text-muted-foreground">
+      <StatGroup>
+        <Stat label="Maior gasto" hint={<>{data.summary.highestDay.date && (
+              <>
                 {formatDate(parseDateLocal(data.summary.highestDay.date))}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {formatCurrency(data.summary.highestDay.total)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Menor Gasto</CardTitle>
-            <TrendingDown className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(data.summary.lowestDay.total)}
-            </div>
-            {data.summary.lowestDay.date && (
-              <p className="text-xs text-muted-foreground">
+        <Stat label="Menor gasto" hint={<>{data.summary.lowestDay.date && (
+              <>
                 {formatDate(parseDateLocal(data.summary.lowestDay.date))}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {formatCurrency(data.summary.lowestDay.total)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Média Diária</CardTitle>
-            <Calendar className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(data.summary.averageDaily)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Média diária">
+          {formatCurrency(data.summary.averageDaily)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Dias sem Gasto</CardTitle>
-            <Hash className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {data.summary.zeroDays}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              de {data.days.length} dias
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Dias sem gasto" hint={<>de {data.days.length} dias</>}>
+          {data.summary.zeroDays}
+        </Stat>
+      </StatGroup>
 
       {/* Calendar Heatmap */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Mapa de Gastos Diários</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Mapa de gastos diários</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <CalendarHeatmap days={data.days} maxExpense={data.maxExpense} />
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

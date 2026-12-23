@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import { getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
 import { toLocalDateString } from "@/lib/utils";
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     const year = searchParams.get("year");
     const categoryId = searchParams.get("categoryId");
 
-    const where: Record<string, unknown> = { ...ctx.ownerFilter };
+    const where: Record<string, unknown> = visibleTransactions(ctx);
 
     if (month && year) {
       const [startDate, endDate] = getMonthBoundaries(parseInt(year), parseInt(month));

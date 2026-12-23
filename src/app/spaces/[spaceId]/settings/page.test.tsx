@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+vi.mock('next/navigation', () => ({ useParams: () => ({ spaceId: 'space-1' }) }))
+
 import SpaceSettingsPage from './page'
 
 const mockFetch = vi.fn()
 global.fetch = mockFetch
-
-const mockParams = { spaceId: 'space-1' }
 
 const mockMembers = [
   {
@@ -54,7 +54,7 @@ describe('SpaceSettingsPage', () => {
   it('renders members tab with member list', async () => {
     setupFetchMock()
 
-    render(<SpaceSettingsPage params={Promise.resolve(mockParams)} />)
+    render(<SpaceSettingsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('Alice')).toBeInTheDocument()
@@ -65,7 +65,7 @@ describe('SpaceSettingsPage', () => {
   it('renders tab navigation with Membros, Convites, Migração', async () => {
     setupFetchMock()
 
-    render(<SpaceSettingsPage params={Promise.resolve(mockParams)} />)
+    render(<SpaceSettingsPage />)
 
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Membros' })).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('SpaceSettingsPage', () => {
   it('fetches members and invites for the space', async () => {
     setupFetchMock()
 
-    render(<SpaceSettingsPage params={Promise.resolve(mockParams)} />)
+    render(<SpaceSettingsPage />)
 
     await waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith('/api/spaces/space-1/members')
@@ -88,7 +88,7 @@ describe('SpaceSettingsPage', () => {
   it('shows member emails', async () => {
     setupFetchMock()
 
-    render(<SpaceSettingsPage params={Promise.resolve(mockParams)} />)
+    render(<SpaceSettingsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('alice@test.com')).toBeInTheDocument()
@@ -99,10 +99,10 @@ describe('SpaceSettingsPage', () => {
   it('renders page header', async () => {
     setupFetchMock()
 
-    render(<SpaceSettingsPage params={Promise.resolve(mockParams)} />)
+    render(<SpaceSettingsPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Configurações do Espaço')).toBeInTheDocument()
+      expect(screen.getByText('Configurações do espaço')).toBeInTheDocument()
     })
   })
 })

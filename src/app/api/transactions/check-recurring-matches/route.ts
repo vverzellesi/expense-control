@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactionsOnly, visibleRecurring } from "@/lib/space-access";
 import { matchRecurring, type RecurringMismatchReason } from "@/lib/recurring-matcher";
 import { parseDateLocal } from "@/lib/utils";
 
@@ -46,13 +47,13 @@ export async function POST(request: NextRequest) {
     // Fetch all active recurring expenses
     const recurringExpenses = await prisma.recurringExpense.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleRecurring(ctx),
         isActive: true,
       },
       include: {
         transactions: {
           select: { id: true, date: true },
-          where: { deletedAt: null },
+          where: { ...visibleTransactionsOnly(ctx), deletedAt: null },
         },
       },
     });

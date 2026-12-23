@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { addMonthsClamped, endOfBusinessToday, getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
+import { canViewBudgets, canViewIncomes, visibleTransactions } from "@/lib/space-access";
+import { endOfBusinessToday, getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
+import { loadProjectedParcels } from "@/lib/installment-data";
 import { loadSpending } from "@/lib/spending-data";
 import {
   billEvidenceOf,
@@ -198,8 +200,8 @@ export async function GET(request: NextRequest) {
       fixedExpenses,
       // Query 4: Future installment transactions (for upcoming installments)
       futureInstallments,
-      // Query 5: Standalone installments for projection
-      standaloneInstallments,
+      // Query 5: Standalone installments not recorded yet
+      projectedParcels,
       // Query 6: Savings goal setting
       savingsGoalSetting,
     ] = await Promise.all([
@@ -207,19 +209,21 @@ export async function GET(request: NextRequest) {
       loadSpending(ctx, sixMonthsAgo, endDate),
 
       // Query 2: budgets ativos com só nome/cor da categoria.
-      prisma.budget.findMany({
-        where: { ...ctx.ownerFilter, isActive: true },
-        select: {
-          categoryId: true,
-          amount: true,
-          category: { select: { name: true, color: true } },
-        },
-      }),
+      canViewBudgets(ctx)
+        ? prisma.budget.findMany({
+            where: { ...ctx.ownerFilter, isActive: true },
+            select: {
+              categoryId: true,
+              amount: true,
+              category: { select: { name: true, color: true } },
+            },
+          })
+        : [],
 
       // Query 3: despesas fixas distintas — campos usados pelo dashboard.
       prisma.transaction.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           isFixed: true,
           type: "EXPENSE",
           deletedAt: null,
@@ -234,12 +238,11 @@ export async function GET(request: NextRequest) {
         distinct: ["description"],
       }),
 
-      // Query 4: parcelas agrupadas futuras (próximos 3 meses).
+      // Query 4: parcelas futuras já gravadas (próximos 3 meses).
       prisma.transaction.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleTransactions(ctx),
           isInstallment: true,
-          installmentId: { not: null },
           date: {
             gt: endDate,
             lte: futureDate,
@@ -260,25 +263,8 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      // Query 5: parcelas standalone (sem agrupamento) — base pra projeção.
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          isInstallment: true,
-          installmentId: null,
-          totalInstallments: { not: null },
-          currentInstallment: { not: null },
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          date: true,
-          description: true,
-          amount: true,
-          currentInstallment: true,
-          totalInstallments: true,
-        },
-      }),
+      // Query 5: parcelas avulsas ainda não gravadas no mesmo período.
+      loadProjectedParcels(ctx, new Date(endDate.getTime() + 1), futureDate),
 
       // Query 6: Savings goal setting
       prisma.settings.findUnique({
@@ -412,7 +398,8 @@ export async function GET(request: NextRequest) {
     // ===========================================
     // SAVINGS GOAL
     // ===========================================
-    const savingsGoal = savingsGoalSetting ? parseFloat(savingsGoalSetting.value) : null;
+    // Sem ver a renda não há como calcular a economia do mês.
+    const savingsGoal = savingsGoalSetting && canViewIncomes(ctx) ? parseFloat(savingsGoalSetting.value) : null;
     const currentSavings = income - expense;
     const savingsPercentage = savingsGoal && savingsGoal > 0
       ? (currentSavings / savingsGoal) * 100
@@ -473,32 +460,14 @@ export async function GET(request: NextRequest) {
     const budgetAlerts = allBudgets.filter((budget) => budget.percentage >= 80);
 
     // ===========================================
-    // UPCOMING INSTALLMENTS (project from standalone)
+    // UPCOMING INSTALLMENTS (recorded + projected)
     // ===========================================
-    const projectedInstallments: typeof futureInstallments = [];
-    for (const t of standaloneInstallments) {
-      if (!t.currentInstallment || !t.totalInstallments) continue;
-
-      const remainingInstallments = t.totalInstallments - t.currentInstallment;
-      const transactionDate = new Date(t.date);
-
-      for (let i = 1; i <= remainingInstallments; i++) {
-        const futureInstallmentDate = addMonthsClamped(transactionDate, i);
-
-        // Only include if within the date range (after current month, before futureDate)
-        if (futureInstallmentDate > endDate && futureInstallmentDate <= futureDate) {
-          projectedInstallments.push({
-            id: `${t.id}-projected-${i}`,
-            date: futureInstallmentDate,
-            description: `${t.description} (${t.currentInstallment + i}/${t.totalInstallments})`,
-            amount: t.amount,
-            currentInstallment: t.currentInstallment + i,
-            totalInstallments: t.totalInstallments,
-            category: null,
-          });
-        }
-      }
-    }
+    const projectedInstallments: typeof futureInstallments = projectedParcels.map((parcel) => ({
+      ...parcel,
+      description: `${parcel.description} (${parcel.currentInstallment}/${parcel.totalInstallments})`,
+      amount: -parcel.amount,
+      category: null,
+    }));
 
     // Combine and sort all upcoming installments
     const upcomingInstallments = [...futureInstallments, ...projectedInstallments]

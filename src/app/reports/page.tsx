@@ -1,33 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { type MonthValue } from "@/components/common";
+import { SpendingHeader } from "@/components/spending/SpendingHeader";
+import { parseView, viewHref } from "@/components/spending/view";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Download,
-  BarChart3,
-  TrendingUp,
-  CreditCard,
-  Layers,
-  LineChart,
-  PiggyBank,
-  SlidersHorizontal,
-  Calendar,
-  Briefcase,
-  Landmark,
-  RotateCcw,
-  Store,
-  Repeat,
-} from "lucide-react";
+import { Download } from "lucide-react";
 import { OverviewTab } from "@/components/reports/OverviewTab";
 import { AnnualEvolutionTab } from "@/components/reports/AnnualEvolutionTab";
 import { OriginsTab } from "@/components/reports/OriginsTab";
@@ -39,164 +19,71 @@ import { CalendarHeatmapTab } from "@/components/reports/CalendarHeatmapTab";
 import { InvestmentsTab } from "@/components/reports/InvestmentsTab";
 import { NetWorthTab } from "@/components/reports/NetWorthTab";
 import { RecurringGrowthTab } from "@/components/reports/RecurringGrowthTab";
-import { TopMerchantsTab } from "@/components/reports/TopMerchantsTab";
 import { SubscriptionsTab } from "@/components/reports/SubscriptionsTab";
 
 export default function ReportsPage() {
-  const currentDate = new Date();
-  const [filterMonth, setFilterMonth] = useState(String(currentDate.getMonth() + 1));
-  const [filterYear, setFilterYear] = useState(String(currentDate.getFullYear()));
+  return (
+    <Suspense>
+      <OtherReports />
+    </Suspense>
+  );
+}
+
+/** Relatórios que Explorar gastos ainda não cobre. */
+function OtherReports() {
+  const searchParams = useSearchParams();
+  const [initialView] = useState(() => {
+    const today = new Date();
+    return parseView(searchParams, { month: today.getMonth() + 1, year: today.getFullYear() });
+  });
+  const [period, setPeriod] = useState<MonthValue>(initialView.period);
+  const filterMonth = String(period.month);
+  const filterYear = String(period.year);
 
   async function handleExport() {
     const params = new URLSearchParams();
-    if (filterMonth) params.set("month", filterMonth);
-    if (filterYear) params.set("year", filterYear);
+    params.set("month", filterMonth);
+    params.set("year", filterYear);
 
     window.location.href = `/api/export?${params.toString()}`;
   }
 
-  const months = [
-    { value: "1", label: "Janeiro" },
-    { value: "2", label: "Fevereiro" },
-    { value: "3", label: "Marco" },
-    { value: "4", label: "Abril" },
-    { value: "5", label: "Maio" },
-    { value: "6", label: "Junho" },
-    { value: "7", label: "Julho" },
-    { value: "8", label: "Agosto" },
-    { value: "9", label: "Setembro" },
-    { value: "10", label: "Outubro" },
-    { value: "11", label: "Novembro" },
-    { value: "12", label: "Dezembro" },
-  ];
-
-  const years = Array.from({ length: 5 }, (_, i) => {
-    const year = currentDate.getFullYear() - 2 + i;
-    return { value: String(year), label: String(year) };
-  });
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Relatórios</h1>
-          <p className="text-gray-500">Visualize e exporte seus dados</p>
-        </div>
-        <Button onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" />
-          Exportar CSV
-        </Button>
-      </div>
-
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <Label>Mês</Label>
-              <Select value={filterMonth} onValueChange={setFilterMonth}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {months.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label>Ano</Label>
-              <Select value={filterYear} onValueChange={setFilterYear}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((y) => (
-                    <SelectItem key={y.value} value={y.value}>
-                      {y.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-          </div>
-        </CardContent>
-      </Card>
+      <SpendingHeader
+        title="Outros relatórios"
+        trail={[{ label: "Explorar gastos", href: viewHref({ ...initialView, period }) }]}
+        period={period}
+        onPeriodChange={setPeriod}
+      />
 
       {/* Tabs */}
       <Tabs defaultValue="overview">
-        <TabsList className="w-full flex-wrap h-auto gap-1 overflow-x-auto">
-          <TabsTrigger value="overview" className="min-h-[44px] flex-1 sm:flex-initial">
-            <BarChart3 className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Visão Geral</span>
-            <span className="sm:hidden">Geral</span>
-          </TabsTrigger>
-          <TabsTrigger value="annual" className="min-h-[44px] flex-1 sm:flex-initial">
-            <TrendingUp className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Evolução Anual</span>
-            <span className="sm:hidden">Anual</span>
-          </TabsTrigger>
-          <TabsTrigger value="origins" className="min-h-[44px] flex-1 sm:flex-initial">
-            <CreditCard className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Origens</span>
-            <span className="sm:hidden">Origens</span>
-          </TabsTrigger>
-          <TabsTrigger value="installments" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Layers className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Parcelas</span>
-            <span className="sm:hidden">Parcelas</span>
-          </TabsTrigger>
-          <TabsTrigger value="categories" className="min-h-[44px] flex-1 sm:flex-initial">
-            <LineChart className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Categorias</span>
-            <span className="sm:hidden">Categ.</span>
-          </TabsTrigger>
-          <TabsTrigger value="savings" className="min-h-[44px] flex-1 sm:flex-initial">
-            <PiggyBank className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Economia</span>
-            <span className="sm:hidden">Econ.</span>
-          </TabsTrigger>
-          <TabsTrigger value="fixed-variable" className="min-h-[44px] flex-1 sm:flex-initial">
-            <SlidersHorizontal className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Fixos vs Var.</span>
-            <span className="sm:hidden">Fix/Var</span>
-          </TabsTrigger>
-          <TabsTrigger value="calendar" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Calendar className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Calendário</span>
-            <span className="sm:hidden">Calend.</span>
-          </TabsTrigger>
-          <TabsTrigger value="investments" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Briefcase className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Investimentos</span>
-            <span className="sm:hidden">Invest.</span>
-          </TabsTrigger>
-          <TabsTrigger value="net-worth" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Landmark className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Patrimônio</span>
-            <span className="sm:hidden">Patrim.</span>
-          </TabsTrigger>
-          <TabsTrigger value="recurring" className="min-h-[44px] flex-1 sm:flex-initial">
-            <RotateCcw className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Recorrentes</span>
-            <span className="sm:hidden">Recorr.</span>
-          </TabsTrigger>
-          <TabsTrigger value="top-merchants" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Store className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Maiores Gastos</span>
-            <span className="sm:hidden">Gastos</span>
-          </TabsTrigger>
-          <TabsTrigger value="subscriptions" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Repeat className="mr-1.5 h-4 w-4" />
-            <span className="hidden sm:inline">Assinaturas</span>
-            <span className="sm:hidden">Assin.</span>
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:items-start md:justify-between md:gap-4">
+          <TabsList className="-mx-3 w-auto min-w-0 md:mr-0 md:flex-wrap">
+            <TabsTrigger value="overview">Visão geral</TabsTrigger>
+            <TabsTrigger value="annual">Evolução anual</TabsTrigger>
+            <TabsTrigger value="origins">Origens</TabsTrigger>
+            <TabsTrigger value="installments">Parcelas</TabsTrigger>
+            <TabsTrigger value="categories">Categorias</TabsTrigger>
+            <TabsTrigger value="savings">Economia</TabsTrigger>
+            <TabsTrigger value="fixed-variable">Fixos e variáveis</TabsTrigger>
+            <TabsTrigger value="calendar">Calendário</TabsTrigger>
+            <TabsTrigger value="investments">Investimentos</TabsTrigger>
+            <TabsTrigger value="net-worth">Patrimônio</TabsTrigger>
+            <TabsTrigger value="recurring">Recorrentes</TabsTrigger>
+            <TabsTrigger value="subscriptions">Assinaturas</TabsTrigger>
+          </TabsList>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0 self-start md:min-h-9"
+            onClick={handleExport}
+          >
+            <Download className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Exportar CSV
+          </Button>
+        </div>
 
         <TabsContent value="overview">
           <OverviewTab filterMonth={filterMonth} filterYear={filterYear} />
@@ -240,10 +127,6 @@ export default function ReportsPage() {
 
         <TabsContent value="recurring">
           <RecurringGrowthTab filterYear={filterYear} />
-        </TabsContent>
-
-        <TabsContent value="top-merchants">
-          <TopMerchantsTab filterMonth={filterMonth} filterYear={filterYear} />
         </TabsContent>
 
         <TabsContent value="subscriptions">

@@ -21,6 +21,7 @@ flowchart TB
     subgraph PROTECTED["Paginas Protegidas"]
         DASH["/dashboard"]
         TRANS["/transactions"]
+        COMMIT["/compromissos"]
         INSTALL["/installments"]
         RECUR["/recurring"]
         TRASH["/trash"]
@@ -30,7 +31,8 @@ flowchart TB
         INV["/investments"]
         INV_ID["/investments/[id]"]
         BILLS["/bills"]
-        REPORTS["/reports"]
+        GASTOS["/gastos"]
+        REPORTS["/reports (Outros relatórios)"]
         PROJ["/projection"]
         SIM["/simulador"]
         SPACE_SET["/spaces/[spaceId]/settings"]
@@ -43,6 +45,7 @@ flowchart TB
         T4["/api/transactions/trash GET PUT DELETE"]
         T5["/api/transactions/unusual GET"]
         T6["/api/transactions/check-duplicates POST"]
+        T7["/api/transactions/count GET"]
     end
 
     subgraph CAT_API["API Categorias & Regras"]
@@ -100,6 +103,8 @@ flowchart TB
 
     subgraph MISC_API["API Outros"]
         M1["/api/summary GET"]
+        M1a["/api/spending/month GET"]
+        M1b["/api/spending/explore GET"]
         M2["/api/projection GET"]
         M3["/api/simulation/data GET"]
         M4["/api/simulations GET POST"]
@@ -112,6 +117,7 @@ flowchart TB
         M11["/api/savings-history GET POST"]
         M12["/api/budgets GET POST DELETE"]
         M13["/api/installments GET DELETE"]
+        M14["/api/commitments GET"]
     end
 
     subgraph PLUGGY["Pluggy Open Finance - fora da sessão"]
@@ -126,6 +132,6 @@ flowchart TB
     MW -->|"permite (caminho exato)"| PLUGGY
 ```
 
-Mapa completo de rotas: 5 páginas públicas, 15 protegidas, 5 endpoints de API públicos (auth) e 53 protegidos (incluindo 7 de espaços compartilhados). O middleware NextAuth intercepta todas as requisições e redireciona usuários não autenticados para /auth/login. Endpoints protegidos também validam sessão via getAuthenticatedUserId(). As APIs de espaços compartilhados gerenciam criação de espaços, alternância de contexto (active), permissões por role, membros, convites e migração de dados pessoais para o espaço.
+Mapa completo de rotas: 5 páginas públicas, 15 protegidas, 5 endpoints de API públicos (auth) e 54 protegidos (incluindo 7 de espaços compartilhados). O middleware NextAuth intercepta todas as requisições e redireciona usuários não autenticados para /auth/login. Endpoints protegidos também validam sessão via getAuthenticatedUserId(). As APIs de espaços compartilhados gerenciam criação de espaços, alternância de contexto (active), permissões por role, membros, convites e migração de dados pessoais para o espaço.
 
 As duas rotas da Pluggy são liberadas no middleware por igualdade exata de caminho e se autenticam sozinhas: o cron exige `Authorization: Bearer CRON_SECRET` (mesmo com sessão) e o webhook confere a assinatura HMAC da Pluggy. Nenhuma das duas aceita parâmetro que escolha usuário; ambas ficam inertes sem `PLUGGY_SYNC_ENABLED=true`.

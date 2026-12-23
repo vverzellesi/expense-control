@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError, forbiddenResponse } from "@/lib/auth-utils";
+import { canChangePrivacy, withoutOthersPrivate } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function GET(
@@ -12,7 +13,7 @@ export async function GET(
 
     const { id } = await params;
     const transaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
       include: {
         category: true,
         categoryTag: true,
@@ -73,7 +74,7 @@ export async function PUT(
 
     // Verify transaction belongs to user/space before updating
     const existingTransaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
     });
 
     if (!existingTransaction) {
@@ -88,6 +89,11 @@ export async function PUT(
       if (existingTransaction.createdByUserId !== ctx.userId) {
         return NextResponse.json({ error: 'Sem permissao' }, { status: 403 });
       }
+    }
+
+    // Os formulários reenviam a marca atual, então só a mudança é barrada.
+    if (isPrivate !== undefined && isPrivate !== existingTransaction.isPrivate && !canChangePrivacy(ctx, existingTransaction)) {
+      return NextResponse.json({ error: "Só quem criou o lançamento pode mudar a marca de privado" }, { status: 403 });
     }
 
     // Validate categoryTagId belongs to user and matches category
@@ -112,11 +118,14 @@ export async function PUT(
     const newCategoryId = categoryId || null;
     const categoryChanged = newCategoryId !== existingTransaction.categoryId;
 
+    // Transferência pode sair ou entrar, e o formulário envia o valor sem sinal.
+    const isOutgoing = type === "EXPENSE" || (type === "TRANSFER" && (amount < 0 || existingTransaction.amount < 0));
+
     const transaction = await prisma.transaction.update({
       where: { id },
       data: {
         description,
-        amount: type === "EXPENSE" ? -Math.abs(amount) : Math.abs(amount),
+        amount: isOutgoing ? -Math.abs(amount) : Math.abs(amount),
         date: parseDateLocal(date),
         type,
         origin,
@@ -155,7 +164,7 @@ export async function DELETE(
 
     // Verify transaction belongs to user/space before deleting
     const existingTransaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
     });
 
     if (!existingTransaction) {

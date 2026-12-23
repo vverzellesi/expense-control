@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { CategoryIcon } from "@/components/common";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
@@ -156,30 +157,30 @@ export function TransactionForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "EXPENSE"
-              ? "border-red-500 bg-red-50 text-red-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-foreground bg-muted text-foreground"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("EXPENSE")}
         >
           Despesa
         </div>
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "INCOME"
-              ? "border-green-500 bg-green-50 text-green-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-foreground bg-muted text-foreground"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("INCOME")}
         >
           Receita
         </div>
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "TRANSFER"
-              ? "border-gray-500 bg-gray-100 text-gray-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-border bg-muted text-foreground"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("TRANSFER")}
         >
@@ -246,10 +247,7 @@ export function TransactionForm({
             {categories.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 <div className="flex items-center gap-2">
-                  <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: c.color }}
-                  />
+                  <CategoryIcon name={c.name} />
                   {c.name}
                 </div>
               </SelectItem>
@@ -266,7 +264,7 @@ export function TransactionForm({
           onChange={(e) => setTagsInput(e.target.value)}
           placeholder="Ex: trabalho, viagem, reunião"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Separe as tags por vírgula
         </p>
       </div>
@@ -296,7 +294,7 @@ export function TransactionForm({
           />
           <Label htmlFor="isInstallment">Compra parcelada</Label>
           {transaction?.installmentId && (
-            <span className="text-xs text-gray-500">(vinculada a grupo)</span>
+            <span className="text-xs text-muted-foreground">(vinculada a grupo)</span>
           )}
         </div>
 
@@ -327,7 +325,7 @@ export function TransactionForm({
               />
             </div>
             {!transaction && (
-              <p className="sm:col-span-2 text-xs text-gray-500">
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
                 {parseInt(currentInstallment) > 1
                   ? `Serão criadas ${parseInt(totalInstallments) - parseInt(currentInstallment) + 1} parcelas (${currentInstallment}/${totalInstallments} a ${totalInstallments}/${totalInstallments}) de `
                   : `Serão criadas ${totalInstallments} parcelas de `}
@@ -340,7 +338,7 @@ export function TransactionForm({
               </p>
             )}
             {transaction && !transaction.installmentId && (
-              <p className="sm:col-span-2 text-xs text-gray-500">
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
                 Parcela {currentInstallment} de {totalInstallments}
               </p>
             )}

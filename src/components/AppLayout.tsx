@@ -1,9 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { Sidebar } from "@/components/Sidebar"
-import { MobileHeader } from "@/components/MobileHeader"
+import { AppNavigation } from "@/components/navigation/AppNavigation"
+import { SectionNav } from "@/components/navigation/SectionNav"
 import { SpacePermissionsProvider } from "@/contexts/SpacePermissionsContext"
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -11,36 +10,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname.startsWith("/auth")
   const isInvitePage = pathname.startsWith("/invite")
   const isLandingPage = pathname === "/"
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
-  // Close mobile menu on route change
-  useEffect(() => {
-    setIsMobileMenuOpen(false)
-  }, [pathname])
-
-  // Landing page and auth pages render without sidebar
+  // Landing page and auth pages render without navigation
   if (isLandingPage || isAuthPage || isInvitePage) {
     return <>{children}</>
   }
 
   return (
     <SpacePermissionsProvider>
-      <div className="flex h-screen flex-col md:flex-row overflow-x-hidden">
-        {/* Mobile header - only visible on mobile */}
-        <MobileHeader onMenuToggle={() => setIsMobileMenuOpen(true)} />
-
-        {/* Sidebar with mobile drawer support */}
-        <Sidebar
-          isOpen={isMobileMenuOpen}
-          onClose={() => setIsMobileMenuOpen(false)}
-        />
-
-        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-gray-50 p-4 md:p-6">
-          <div className="max-w-full overflow-x-hidden">
-            {children}
-          </div>
-        </main>
-      </div>
+      <AppNavigation />
+      <main className="min-h-dvh pb-[calc(88px+env(safe-area-inset-bottom))] text-sm md:pb-16 md:pl-[232px]">
+        <div className="mx-auto max-w-[1208px] px-5 pt-4 md:px-12 md:pt-6">
+          <SectionNav />
+          {children}
+        </div>
+      </main>
     </SpacePermissionsProvider>
   )
 }

@@ -29,8 +29,8 @@ export function MonthlyBarChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 240 : 280}>
-      <BarChart data={data} margin={isMobile ? { left: -10, right: 5 } : undefined}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+      <BarChart maxBarSize={40} data={data} margin={isMobile ? { left: 0, right: 5 } : undefined}>
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="month"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -52,11 +52,6 @@ export function MonthlyBarChart({ data }: Props) {
         />
         <Tooltip
           formatter={(value: number) => formatCurrency(value)}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           layout="horizontal"
@@ -67,14 +62,14 @@ export function MonthlyBarChart({ data }: Props) {
         <Bar
           dataKey="income"
           name="Receitas"
-          fill="#22c55e"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current))"
+          radius={[2, 2, 0, 0]}
         />
         <Bar
           dataKey="expense"
           name="Despesas"
-          fill="#ef4444"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-compare))"
+          radius={[2, 2, 0, 0]}
         />
       </BarChart>
     </ResponsiveContainer>

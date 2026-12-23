@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactionsOnly, visibleRecurring } from "@/lib/space-access";
 
 export async function GET() {
   try {
     const ctx = await getAuthContext();
 
     const recurringExpenses = await prisma.recurringExpense.findMany({
-      where: { ...ctx.ownerFilter },
+      where: visibleRecurring(ctx),
       include: {
         category: true,
         transactions: {
+          where: visibleTransactionsOnly(ctx),
           orderBy: { date: "desc" },
           take: 12, // Last 12 transactions
         },
