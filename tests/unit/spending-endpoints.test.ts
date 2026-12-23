@@ -90,6 +90,7 @@ import { GET as financialScore } from "@/app/api/insights/financial-score/route"
 import { GET as insightProjection } from "@/app/api/insights/projection/route";
 import { GET as projection } from "@/app/api/projection/route";
 import { GET as pendingRecurring } from "@/app/api/recurring/pending/route";
+import { GET as simulationData } from "@/app/api/simulation/data/route";
 import { GET as unusual } from "@/app/api/transactions/unusual/route";
 import { GET as transactionsRoute } from "@/app/api/transactions/route";
 import { GET as alerts } from "@/app/api/alerts/count/route";
@@ -155,6 +156,32 @@ function addPurchase(id: string, firstMonth: number, total: number, amount = 100
   for (let n = 1; n <= total; n++) {
     add({ description: `Compra ${id} ${n}/${total}`, amount: -amount, date: noon(2026, firstMonth + n - 1, 10), isInstallment: true, installmentId: id, currentInstallment: n, totalInstallments: total, installment });
   }
+}
+
+/** Parcelas avulsas (sem grupo) de uma compra que começou em out/2026. */
+function addLooseParcels(numbers: number[], total: number, amounts: Record<number, number> = {}) {
+  for (const n of numbers) {
+    add({
+      description: `Loja Exemplo ${n}/${total}`, amount: -(amounts[n] ?? 100), date: new Date(2026, 8 + n, 10, 12), isInstallment: true,
+      currentInstallment: n, totalInstallments: total,
+    });
+  }
+}
+
+/** Parcelas de cada mês, a partir de dez/2026, nos três endpoints que projetam. */
+async function upcomingParcels() {
+  const { months } = await get(projection, "months=6");
+  const simulated = (await get(simulationData)).months.slice(0, 6);
+  const { upcomingInstallments } = await get(summary, "month=12&year=2026");
+  return {
+    projection: months.map((month: Row) => month.installmentsTotal),
+    simulation: simulated.map((month: Row) => month.installmentsTotal),
+    // Próximos três meses, sem o mês corrente.
+    summary: upcomingInstallments.map((parcel: Row) => [
+      new Date(parcel.date as string).getMonth() + 1, parcel.currentInstallment, parcel.amount,
+    ]),
+    numbers: months.map((month: { installments: Row[] }) => month.installments.map((item) => `${item.currentInstallment}/${item.totalInstallments}`)),
+  };
 }
 
 describe("gasto igual em todos os endpoints", () => {
@@ -224,6 +251,65 @@ describe("gasto igual em todos os endpoints", () => {
     add({ amount: -40 });
     add({ amount: -60, deletedAt: new Date() });
     await expectSameTotal(2026, 11, 40);
+  });
+
+  describe("projeção de parcelas avulsas", () => {
+    const expected = {
+      projection: [100, 100, 100, 100, 0, 0],
+      simulation: [100, 100, 100, 100, 0, 0],
+      summary: [[1, 4, -100], [2, 5, -100], [3, 6, -100]],
+      numbers: [["3/6"], ["4/6"], ["5/6"], ["6/6"], [], []],
+    };
+
+    it("projeta uma vez por compra, com várias parcelas gravadas", async () => {
+      addLooseParcels([1, 2, 3], 6);
+      expect(await upcomingParcels()).toEqual(expected);
+    });
+
+    it("não repete nem perde parcela futura já gravada", async () => {
+      addLooseParcels([1, 2, 3, 4, 5], 6);
+      expect(await upcomingParcels()).toEqual(expected);
+    });
+
+    it("tem o mesmo resultado que a compra com grupo", async () => {
+      addPurchase("a", 10, 6);
+      expect(await upcomingParcels()).toEqual(expected);
+    });
+
+    it("com uma parcela só, continua projetando o restante", async () => {
+      addLooseParcels([3], 6);
+      expect(await upcomingParcels()).toEqual(expected);
+    });
+
+    it("centavo de arredondamento não vira outra projeção", async () => {
+      addLooseParcels([1, 2, 3], 6, { 1: 100.02 });
+      expect(await upcomingParcels()).toEqual(expected);
+    });
+
+    it("duas compras iguais contam duas vezes", async () => {
+      addLooseParcels([1, 2, 3], 6);
+      addLooseParcels([1, 2, 3], 6);
+      const result = await upcomingParcels();
+      expect(result.projection).toEqual([200, 200, 200, 200, 0, 0]);
+      expect(result.simulation).toEqual([200, 200, 200, 200, 0, 0]);
+      expect(result.summary).toHaveLength(6);
+    });
+
+    it("compra quitada não projeta nada", async () => {
+      addLooseParcels([1, 2], 2);
+      const result = await upcomingParcels();
+      expect(result.projection).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(result.summary).toEqual([]);
+    });
+
+    it("a projeção traz o nome da compra sem o número da parcela anterior", async () => {
+      addLooseParcels([3], 6);
+      const { upcomingInstallments } = await get(summary, "month=12&year=2026");
+      expect(upcomingInstallments.map((parcel: Row) => parcel.description)).toEqual([
+        "Loja Exemplo (4/6)", "Loja Exemplo (5/6)", "Loja Exemplo (6/6)",
+      ]);
+      expect(new Set(upcomingInstallments.map((parcel: Row) => parcel.id)).size).toBe(3);
+    });
   });
 
   describe("comparação até o mesmo dia", () => {
