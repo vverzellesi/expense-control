@@ -64,14 +64,14 @@ export function InstallmentsTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -83,13 +83,13 @@ export function InstallmentsTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Parcelas Ativas
             </CardTitle>
-            <Layers className="h-4 w-4 text-emerald-500" />
+            <Layers className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
+            <div className="metric-value text-foreground">
               {data.summary.activeCount}
             </div>
           </CardContent>
@@ -97,13 +97,13 @@ export function InstallmentsTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Comprometimento Mensal
             </CardTitle>
-            <DollarSign className="h-4 w-4 text-emerald-500" />
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
+            <div className="metric-value">
               {formatCurrency(data.summary.monthlyTotal)}
             </div>
           </CardContent>
@@ -111,13 +111,13 @@ export function InstallmentsTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Total Restante
             </CardTitle>
-            <Clock className="h-4 w-4 text-emerald-500" />
+            <Clock className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
+            <div className="metric-value text-foreground">
               {formatCurrency(data.summary.totalRemaining)}
             </div>
           </CardContent>
@@ -133,7 +133,7 @@ export function InstallmentsTab({ filterYear }: Props) {
           {data.timeline.some((t) => t.total > 0) ? (
             <InstallmentTimelineChart data={data.timeline} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem parcelas ativas
             </div>
           )}
@@ -157,27 +157,27 @@ export function InstallmentsTab({ filterYear }: Props) {
                       : 0;
 
                   return (
-                    <div key={inst.id} className="rounded-lg border p-3 space-y-2">
+                    <div key={inst.id} className="rounded-md bg-muted/50 p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-sm">{inst.description}</span>
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                             inst.isActive
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-gray-100 text-gray-600"
+                              ? "bg-primary-soft text-primary"
+                              : "bg-muted text-muted-foreground"
                           }`}
                         >
                           {inst.isActive ? "Ativa" : "Concluída"}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-emerald-500"
+                            className="h-full rounded-full bg-primary"
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-muted-foreground">
                           {inst.paidInstallments}/{inst.totalInstallments}
                         </span>
                       </div>
@@ -201,19 +201,19 @@ export function InstallmentsTab({ filterYear }: Props) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
-                      <th className="pb-2 font-medium text-gray-500">
+                      <th className="pb-2 font-medium text-muted-foreground">
                         Descrição
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right font-medium text-muted-foreground">
                         Valor
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right font-medium text-muted-foreground">
                         Progresso
                       </th>
-                      <th className="pb-2 text-right font-medium text-gray-500">
+                      <th className="pb-2 text-right font-medium text-muted-foreground">
                         Restante
                       </th>
-                      <th className="pb-2 text-center font-medium text-gray-500">
+                      <th className="pb-2 text-center font-medium text-muted-foreground">
                         Status
                       </th>
                     </tr>
@@ -238,13 +238,13 @@ export function InstallmentsTab({ filterYear }: Props) {
                           </td>
                           <td className="py-2 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              <div className="h-2 w-20 overflow-hidden rounded-full bg-gray-200">
+                              <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
                                 <div
-                                  className="h-full rounded-full bg-emerald-500"
+                                  className="h-full rounded-full bg-primary"
                                   style={{ width: `${progressPct}%` }}
                                 />
                               </div>
-                              <span className="min-w-[50px] text-xs text-gray-500">
+                              <span className="min-w-[50px] text-xs text-muted-foreground">
                                 {inst.paidInstallments}/{inst.totalInstallments}
                               </span>
                             </div>
@@ -256,8 +256,8 @@ export function InstallmentsTab({ filterYear }: Props) {
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                                 inst.isActive
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : "bg-gray-100 text-gray-600"
+                                  ? "bg-primary-soft text-primary"
+                                  : "bg-muted text-muted-foreground"
                               }`}
                             >
                               {inst.isActive ? "Ativa" : "Concluída"}
@@ -271,7 +271,7 @@ export function InstallmentsTab({ filterYear }: Props) {
               </div>
             </>
           ) : (
-            <div className="flex h-32 items-center justify-center text-gray-500">
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
               Nenhuma parcela encontrada
             </div>
           )}

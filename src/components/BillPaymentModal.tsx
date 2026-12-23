@@ -249,8 +249,8 @@ export function BillPaymentModal({
             <div
               className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                 paymentMode === "full"
-                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950"
-                  : "border-input hover:border-emerald-300"
+                  ? "border-primary bg-primary-soft"
+                  : "border-input hover:border-primary/30"
               }`}
               onClick={() => setPaymentMode("full")}
             >
@@ -259,7 +259,7 @@ export function BillPaymentModal({
                 name="paymentMode"
                 checked={paymentMode === "full"}
                 onChange={() => setPaymentMode("full")}
-                className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                className="h-5 w-5 text-primary focus:ring-primary/50"
               />
               <div>
                 <p className="font-medium">Pagar valor total</p>
@@ -272,8 +272,8 @@ export function BillPaymentModal({
             <div
               className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                 paymentMode === "partial"
-                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950"
-                  : "border-input hover:border-emerald-300"
+                  ? "border-primary bg-primary-soft"
+                  : "border-input hover:border-primary/30"
               }`}
               onClick={() => setPaymentMode("partial")}
             >
@@ -282,7 +282,7 @@ export function BillPaymentModal({
                 name="paymentMode"
                 checked={paymentMode === "partial"}
                 onChange={() => setPaymentMode("partial")}
-                className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                className="h-5 w-5 text-primary focus:ring-primary/50"
               />
               <div>
                 <p className="font-medium">Pagar parcialmente</p>
@@ -302,8 +302,8 @@ export function BillPaymentModal({
               <div
                 className={`p-3 rounded-lg border cursor-pointer transition-colors ${
                   partialType === "rollover"
-                    ? "border-emerald-500 bg-background"
-                    : "border-input hover:border-emerald-300 bg-background"
+                    ? "border-primary bg-background"
+                    : "border-input hover:border-primary/30 bg-background"
                 }`}
                 onClick={() => setPartialType("rollover")}
               >
@@ -313,7 +313,7 @@ export function BillPaymentModal({
                     name="partialType"
                     checked={partialType === "rollover"}
                     onChange={() => setPartialType("rollover")}
-                    className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                    className="h-5 w-5 text-primary focus:ring-primary/50"
                   />
                   <p className="font-medium">Rolar saldo para próxima fatura</p>
                 </div>
@@ -358,8 +358,8 @@ export function BillPaymentModal({
               <div
                 className={`p-3 rounded-lg border cursor-pointer transition-colors ${
                   partialType === "finance"
-                    ? "border-emerald-500 bg-background"
-                    : "border-input hover:border-emerald-300 bg-background"
+                    ? "border-primary bg-background"
+                    : "border-input hover:border-primary/30 bg-background"
                 }`}
                 onClick={() => setPartialType("finance")}
               >
@@ -369,7 +369,7 @@ export function BillPaymentModal({
                     name="partialType"
                     checked={partialType === "finance"}
                     onChange={() => setPartialType("finance")}
-                    className="h-5 w-5 text-emerald-600 focus:ring-emerald-500"
+                    className="h-5 w-5 text-primary focus:ring-primary/50"
                   />
                   <p className="font-medium">Parcelar o restante</p>
                 </div>

@@ -40,7 +40,7 @@ export function ProjectionChart({ data }: Props) {
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
       <BarChart data={chartData} margin={isMobile ? { left: -10, right: 5, top: 15 } : { top: 15 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -65,11 +65,6 @@ export function ProjectionChart({ data }: Props) {
             formatCurrency(value),
             name === "income" ? "Receitas" : name === "expense" ? "Despesas" : "Saldo",
           ]}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
           labelFormatter={(label) => `Mês: ${label}`}
         />
         <Legend
@@ -80,11 +75,11 @@ export function ProjectionChart({ data }: Props) {
             value === "income" ? "Receitas" : value === "expense" ? "Despesas" : "Saldo"
           }
         />
-        <ReferenceLine y={0} stroke="#9ca3af" strokeDasharray="3 3" />
+        <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" />
         <Bar
           dataKey="income"
           name="income"
-          fill="#22c55e"
+          fill="hsl(var(--chart-income))"
           radius={[4, 4, 0, 0]}
         >
           {!isMobile && (
@@ -93,14 +88,14 @@ export function ProjectionChart({ data }: Props) {
               position="top"
               formatter={formatCompact}
               fontSize={10}
-              fill="#16a34a"
+              fill="hsl(var(--positive))"
             />
           )}
         </Bar>
         <Bar
           dataKey="expense"
           name="expense"
-          fill="#ef4444"
+          fill="hsl(var(--chart-expense))"
           radius={[4, 4, 0, 0]}
         >
           {!isMobile && (
@@ -109,14 +104,14 @@ export function ProjectionChart({ data }: Props) {
               position="top"
               formatter={formatCompact}
               fontSize={10}
-              fill="#dc2626"
+              fill="hsl(var(--muted-foreground))"
             />
           )}
         </Bar>
         <Bar
           dataKey="balance"
           name="balance"
-          fill="#3b82f6"
+          fill="hsl(var(--chart-balance))"
           radius={[4, 4, 0, 0]}
         >
           {!isMobile && (
@@ -125,7 +120,7 @@ export function ProjectionChart({ data }: Props) {
               position="top"
               formatter={formatCompact}
               fontSize={10}
-              fill="#2563eb"
+              fill="hsl(var(--info))"
             />
           )}
         </Bar>

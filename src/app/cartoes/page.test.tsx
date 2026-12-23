@@ -108,7 +108,7 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     expect(mobileRatesView).not.toBeNull()
 
     // Should show card names in the mobile view
-    const mobileCards = mobileRatesView!.querySelectorAll('.rounded-lg.border.bg-white.p-4')
+    const mobileCards = mobileRatesView!.querySelectorAll('.rounded-md.p-4')
     expect(mobileCards.length).toBe(2)
 
     // Should show rate labels in mobile cards

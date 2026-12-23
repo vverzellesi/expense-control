@@ -86,14 +86,14 @@ export function InvestmentsTab() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!summaryData) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -119,11 +119,11 @@ export function InvestmentsTab() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Valor Total</CardTitle>
-            <Wallet className="h-4 w-4 text-emerald-500" />
+            <CardTitle className="metric-label">Valor Total</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
+            <div className="metric-value">
               {formatCurrency(summaryData.totalValue)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -137,13 +137,13 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Total Investido
             </CardTitle>
-            <PiggyBank className="h-4 w-4 text-blue-500" />
+            <PiggyBank className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(summaryData.totalInvested)}
             </div>
           </CardContent>
@@ -151,17 +151,17 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retorno Total</CardTitle>
+            <CardTitle className="metric-label">Retorno Total</CardTitle>
             {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
             )}
           </CardHeader>
           <CardContent>
             <div
-              className={`text-2xl font-bold ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
+              className={`metric-value ${
+                isPositiveReturn ? "text-positive" : "text-destructive"
               }`}
             >
               {formatCurrency(summaryData.totalReturn)}
@@ -171,17 +171,17 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retorno %</CardTitle>
+            <CardTitle className="metric-label">Retorno %</CardTitle>
             {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
             )}
           </CardHeader>
           <CardContent>
             <div
-              className={`text-2xl font-bold ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
+              className={`metric-value ${
+                isPositiveReturn ? "text-positive" : "text-destructive"
               }`}
             >
               {summaryData.totalReturnPercent >= 0 ? "+" : ""}
@@ -201,7 +201,7 @@ export function InvestmentsTab() {
             {chartData.length > 0 ? (
               <InvestmentEvolutionChart data={chartData} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
@@ -242,7 +242,7 @@ export function InvestmentsTab() {
                 </div>
               </>
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
@@ -255,7 +255,7 @@ export function InvestmentsTab() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-emerald-500" />
+              <Target className="h-5 w-5 text-primary" />
               Progresso das Metas
             </CardTitle>
           </CardHeader>
@@ -271,14 +271,14 @@ export function InvestmentsTab() {
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                       <div
                         className={`h-full rounded-full transition-all ${
                           goal.percent >= 100
-                            ? "bg-emerald-500"
+                            ? "bg-primary"
                             : goal.percent >= 50
-                              ? "bg-blue-500"
-                              : "bg-orange-500"
+                              ? "bg-info"
+                              : "bg-warning"
                         }`}
                         style={{
                           width: `${Math.min(goal.percent, 100)}%`,

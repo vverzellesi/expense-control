@@ -62,14 +62,14 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.topMerchants.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Nenhum gasto encontrado para este período
       </div>
     );
@@ -83,11 +83,11 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Estabelecimentos</CardTitle>
-            <Hash className="h-4 w-4 text-emerald-500" />
+            <CardTitle className="metric-label">Estabelecimentos</CardTitle>
+            <Hash className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
+            <div className="metric-value">
               {data.totalMerchants}
             </div>
           </CardContent>
@@ -95,11 +95,11 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Gasto</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-500" />
+            <CardTitle className="metric-label">Total Gasto</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="metric-value">
               {formatCurrency(data.totalExpenses)}
             </div>
           </CardContent>
@@ -107,14 +107,14 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Maior Gasto</CardTitle>
-            <Store className="h-4 w-4 text-red-500" />
+            <CardTitle className="metric-label">Maior Gasto</CardTitle>
+            <Store className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value">
               {topMerchant.merchant}
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {formatCurrency(topMerchant.total)}
             </p>
           </CardContent>
@@ -133,7 +133,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
               layout="vertical"
               margin={isMobile ? { left: 0, right: 10 } : { left: 20, right: 20 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" />
               <XAxis
                 type="number"
                 tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -156,13 +156,8 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
               />
               <Tooltip
                 formatter={(value: number) => [formatCurrency(value), "Total"]}
-                contentStyle={{
-                  backgroundColor: "white",
-                  border: "1px solid #e5e7eb",
-                  borderRadius: "8px",
-                }}
               />
-              <Bar dataKey="total" fill="#10b981" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="total" fill="hsl(var(--chart-expense))" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
@@ -178,11 +173,11 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-gray-500">Estabelecimento</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right">Total</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Visitas</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right hidden sm:table-cell">Ticket Médio</th>
-                  <th className="pb-2 font-medium text-gray-500 text-right">vs Anterior</th>
+                  <th className="pb-2 font-medium text-muted-foreground">Estabelecimento</th>
+                  <th className="pb-2 font-medium text-muted-foreground text-right">Total</th>
+                  <th className="pb-2 font-medium text-muted-foreground text-right hidden sm:table-cell">Visitas</th>
+                  <th className="pb-2 font-medium text-muted-foreground text-right hidden sm:table-cell">Ticket Médio</th>
+                  <th className="pb-2 font-medium text-muted-foreground text-right">vs Anterior</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,7 +193,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
                       {merchant.changePercent !== null ? (
                         <span
                           className={`inline-flex items-center gap-1 ${
-                            merchant.changePercent > 0 ? "text-red-600" : "text-emerald-600"
+                            merchant.changePercent > 0 ? "text-warning" : "text-primary"
                           }`}
                         >
                           {merchant.changePercent > 0 ? (
@@ -209,7 +204,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
                           {Math.abs(merchant.changePercent)}%
                         </span>
                       ) : (
-                        <span className="text-gray-400">Novo</span>
+                        <span className="text-muted-foreground">Novo</span>
                       )}
                     </td>
                   </tr>

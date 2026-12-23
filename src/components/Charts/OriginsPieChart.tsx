@@ -4,7 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recha
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/hooks";
 
-const COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16"];
+const COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#64748b", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16"];
 
 interface OriginData {
   origin: string;
@@ -47,11 +47,6 @@ export function OriginsPieChart({ data }: Props) {
             const percentage = props.payload?.percentage;
             return `${formatCurrency(value)} (${percentage?.toFixed(1)}%)`;
           }}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           layout={isMobile ? "horizontal" : "vertical"}
@@ -59,7 +54,7 @@ export function OriginsPieChart({ data }: Props) {
           verticalAlign={isMobile ? "bottom" : "middle"}
           wrapperStyle={isMobile ? { paddingTop: "10px" } : undefined}
           formatter={(value) => (
-            <span className={isMobile ? "text-xs text-gray-600" : "text-sm text-gray-600"}>{value}</span>
+            <span className={isMobile ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{value}</span>
           )}
         />
       </PieChart>

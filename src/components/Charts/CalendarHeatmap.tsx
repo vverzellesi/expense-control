@@ -18,23 +18,23 @@ interface Props {
 }
 
 function getIntensityClass(expense: number, maxExpense: number): string {
-  if (expense === 0) return "bg-gray-100 text-gray-400";
-  if (maxExpense === 0) return "bg-gray-100 text-gray-400";
+  if (expense === 0) return "bg-muted text-muted-foreground";
+  if (maxExpense === 0) return "bg-muted text-muted-foreground";
 
   const ratio = expense / maxExpense;
 
-  if (ratio > 0.9) return "bg-emerald-700 text-white";
-  if (ratio > 0.66) return "bg-emerald-500 text-white";
-  if (ratio > 0.33) return "bg-emerald-300 text-gray-800";
-  return "bg-emerald-100 text-gray-700";
+  if (ratio > 0.9) return "bg-primary text-primary-foreground";
+  if (ratio > 0.66) return "bg-primary/55 text-foreground";
+  if (ratio > 0.33) return "bg-primary/35 text-foreground";
+  return "bg-primary/15 text-foreground";
 }
 
-const WEEKDAY_HEADERS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"];
+const WEEKDAY_HEADERS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export function CalendarHeatmap({ days, maxExpense }: Props) {
   if (days.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -51,7 +51,7 @@ export function CalendarHeatmap({ days, maxExpense }: Props) {
         {WEEKDAY_HEADERS.map((header) => (
           <div
             key={header}
-            className="text-center text-xs font-medium text-gray-500 py-1"
+            className="text-center text-xs font-medium text-muted-foreground py-1"
           >
             {header}
           </div>
@@ -70,7 +70,7 @@ export function CalendarHeatmap({ days, maxExpense }: Props) {
           <Popover key={day.date}>
             <PopoverTrigger asChild>
               <button
-                className={`aspect-square rounded-md flex flex-col items-center justify-center text-xs transition-colors hover:ring-2 hover:ring-emerald-400 cursor-pointer ${getIntensityClass(day.totalExpense, maxExpense)}`}
+                className={`aspect-square rounded-md flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex-col items-center justify-center text-xs transition-colors hover:ring-2 hover:ring-primary/50 cursor-pointer ${getIntensityClass(day.totalExpense, maxExpense)}`}
               >
                 <span className="font-medium text-[10px] sm:text-xs">{day.dayOfMonth}</span>
                 {day.totalExpense > 0 && (
@@ -89,7 +89,7 @@ export function CalendarHeatmap({ days, maxExpense }: Props) {
                     month: "long",
                   })}
                 </div>
-                <div className="text-sm text-gray-600">
+                <div className="text-sm text-muted-foreground">
                   Total: <span className="font-semibold">{formatCurrency(day.totalExpense)}</span>
                   {" "} ({day.transactionCount} {day.transactionCount === 1 ? "transação" : "transações"})
                 </div>
@@ -104,7 +104,7 @@ export function CalendarHeatmap({ days, maxExpense }: Props) {
                   </div>
                 )}
                 {day.transactions.length === 0 && (
-                  <div className="text-xs text-gray-400">Nenhuma despesa neste dia</div>
+                  <div className="text-xs text-muted-foreground">Nenhuma despesa neste dia</div>
                 )}
               </div>
             </PopoverContent>
@@ -113,14 +113,14 @@ export function CalendarHeatmap({ days, maxExpense }: Props) {
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-2 text-xs text-gray-500 pt-2">
+      <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground pt-2">
         <span>Menor</span>
         <div className="flex gap-1">
-          <div className="w-4 h-4 rounded bg-gray-100" />
-          <div className="w-4 h-4 rounded bg-emerald-100" />
-          <div className="w-4 h-4 rounded bg-emerald-300" />
-          <div className="w-4 h-4 rounded bg-emerald-500" />
-          <div className="w-4 h-4 rounded bg-emerald-700" />
+          <div className="w-4 h-4 rounded bg-muted" />
+          <div className="w-4 h-4 rounded bg-primary/15" />
+          <div className="w-4 h-4 rounded bg-primary/35" />
+          <div className="w-4 h-4 rounded bg-primary/55" />
+          <div className="w-4 h-4 rounded bg-primary" />
         </div>
         <span>Maior</span>
       </div>

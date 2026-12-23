@@ -203,7 +203,7 @@ export default function CategoriesPage() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -212,8 +212,8 @@ export default function CategoriesPage() {
     <div className="space-y-6 px-4 md:px-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Categorias</h1>
-          <p className="text-gray-500">Gerencie suas categorias de gastos</p>
+          <h1 className="page-title">Categorias</h1>
+          <p className="text-muted-foreground">Gerencie suas categorias de gastos</p>
         </div>
         <Dialog
           open={isFormOpen}
@@ -253,7 +253,7 @@ export default function CategoriesPage() {
                       key={c}
                       type="button"
                       className={`h-7 w-7 rounded-full transition-transform hover:scale-110 ${
-                        color === c ? "ring-2 ring-offset-2 ring-gray-400 scale-110" : ""
+                        color === c ? "ring-2 ring-offset-2 ring-ring scale-110" : ""
                       }`}
                       style={{ backgroundColor: c }}
                       onClick={() => setColor(c)}
@@ -311,7 +311,7 @@ export default function CategoriesPage() {
             {categories.map((category) => (
               <div
                 key={category.id}
-                className="flex items-center justify-between rounded-lg border p-4"
+                className="flex items-center justify-between rounded-md bg-muted/50 p-4"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -338,7 +338,7 @@ export default function CategoriesPage() {
                     className="min-h-[44px] min-w-[44px]"
                     onClick={() => setDeletingId(category.id)}
                   >
-                    <Trash2 className="h-4 w-4 text-red-500" />
+                    <Trash2 className="h-4 w-4 text-muted-foreground" />
                   </Button>
                 </div>
               </div>
@@ -359,7 +359,7 @@ export default function CategoriesPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>

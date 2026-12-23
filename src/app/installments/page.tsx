@@ -245,7 +245,7 @@ export default function InstallmentsPage() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -254,8 +254,8 @@ export default function InstallmentsPage() {
     <div className="space-y-6 px-4 md:px-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Parcelas</h1>
-          <p className="text-gray-500">Gerencie suas compras parceladas</p>
+          <h1 className="page-title">Parcelas</h1>
+          <p className="text-muted-foreground">Gerencie suas compras parceladas</p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Label className="whitespace-nowrap">Origem</Label>
@@ -297,10 +297,10 @@ export default function InstallmentsPage() {
                 return (
                   <div
                     key={month}
-                    className="rounded-lg border bg-red-50 p-4 text-center"
+                    className="rounded-md bg-muted/60 p-4 text-center"
                   >
-                    <div className="text-sm text-gray-600 capitalize">{monthName}</div>
-                    <div className="text-lg font-bold text-red-600">
+                    <div className="text-sm text-muted-foreground capitalize">{monthName}</div>
+                    <div className="text-lg font-bold text-foreground">
                       {formatCurrency(futureSummary[month])}
                     </div>
                   </div>
@@ -321,7 +321,7 @@ export default function InstallmentsPage() {
         </CardHeader>
         <CardContent>
           {installments.length === 0 && activeStandaloneInstallments.length === 0 ? (
-            <div className="text-center text-gray-500">
+            <div className="text-center text-muted-foreground">
               Nenhuma compra parcelada ativa
             </div>
           ) : (
@@ -334,11 +334,11 @@ export default function InstallmentsPage() {
                 const progress = (paidCount / inst.totalInstallments) * 100;
 
                 return (
-                  <div key={inst.id} className="rounded-lg border p-4">
+                  <div key={inst.id} className="rounded-md bg-muted/50 p-4">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="min-w-0">
                         <h3 className="font-semibold truncate">{inst.description}</h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                           <span>{inst.origin}</span>
                           <span>-</span>
                           <span>
@@ -351,7 +351,7 @@ export default function InstallmentsPage() {
                           <div className="font-semibold">
                             {formatCurrency(inst.installmentAmount)} / parcela
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-muted-foreground">
                             Total: {formatCurrency(inst.totalAmount)}
                           </div>
                         </div>
@@ -362,7 +362,7 @@ export default function InstallmentsPage() {
                           title="Cancelar parcelas futuras"
                           onClick={() => setCancellingInstallment(inst)}
                         >
-                          <Ban className="h-4 w-4 text-orange-500" />
+                          <Ban className="h-4 w-4 text-muted-foreground" />
                         </Button>
                         <Button
                           variant="ghost"
@@ -371,7 +371,7 @@ export default function InstallmentsPage() {
                           title="Excluir tudo"
                           onClick={() => setDeletingId(inst.id)}
                         >
-                          <Trash2 className="h-4 w-4 text-red-500" />
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </div>
                     </div>
@@ -385,9 +385,9 @@ export default function InstallmentsPage() {
                           {Math.round(progress)}%
                         </Badge>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-border">
                         <div
-                          className="h-full bg-green-500 transition-all"
+                          className="h-full bg-primary transition-all"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
@@ -401,8 +401,8 @@ export default function InstallmentsPage() {
                             key={t.id}
                             className={`rounded p-2 text-center text-xs min-h-[36px] flex items-center justify-center ${
                               isPast
-                                ? "bg-green-100 text-green-700"
-                                : "bg-gray-100 text-gray-600"
+                                ? "bg-positive-soft text-positive"
+                                : "bg-muted text-muted-foreground"
                             }`}
                             title={formatDate(t.date)}
                           >
@@ -432,7 +432,7 @@ export default function InstallmentsPage() {
                 effectiveDate.setMonth(transactionDate.getMonth() + monthsElapsed);
 
                 return (
-                  <div key={t.id} className="rounded-lg border p-4">
+                  <div key={t.id} className="rounded-md bg-muted/50 p-4">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
                         {t.category && (
@@ -443,7 +443,7 @@ export default function InstallmentsPage() {
                         )}
                         <div className="min-w-0">
                           <h3 className="font-semibold truncate">{t.description}</h3>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             <span>{t.origin}</span>
                             <span>-</span>
                             <span>Parcela atual: {formatDate(effectiveDate)}</span>
@@ -461,7 +461,7 @@ export default function InstallmentsPage() {
                           <div className="font-semibold">
                             {formatCurrency(Math.abs(t.amount))} / parcela
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-muted-foreground">
                             Total: {formatCurrency(totalAmount)}
                           </div>
                         </div>
@@ -473,7 +473,7 @@ export default function InstallmentsPage() {
                             title="Cancelar parcelas futuras"
                             onClick={() => setCancellingStandalone(t)}
                           >
-                            <Ban className="h-4 w-4 text-orange-500" />
+                            <Ban className="h-4 w-4 text-muted-foreground" />
                           </Button>
                         )}
                         <Button
@@ -482,7 +482,7 @@ export default function InstallmentsPage() {
                           className="min-h-[44px] min-w-[44px]"
                           onClick={() => openEditStandalone(t)}
                         >
-                          <Pencil className="h-4 w-4 text-gray-500" />
+                          <Pencil className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </div>
                     </div>
@@ -496,9 +496,9 @@ export default function InstallmentsPage() {
                           {Math.round(progress)}%
                         </Badge>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-border">
                         <div
-                          className="h-full bg-green-500 transition-all"
+                          className="h-full bg-primary transition-all"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
@@ -518,8 +518,8 @@ export default function InstallmentsPage() {
                             key={installmentNum}
                             className={`rounded p-2 text-center text-xs min-h-[36px] flex items-center justify-center ${
                               isPaid
-                                ? "bg-green-100 text-green-700"
-                                : "bg-gray-100 text-gray-600"
+                                ? "bg-positive-soft text-positive"
+                                : "bg-muted text-muted-foreground"
                             }`}
                             title={isPaid ? "Paga" : formatDate(installmentDate)}
                           >
@@ -548,7 +548,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -583,7 +583,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancel} className="bg-orange-600 hover:bg-orange-700">
+            <AlertDialogAction onClick={handleCancel} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Cancelar Parcelas
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -623,7 +623,7 @@ export default function InstallmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCancelStandalone} className="bg-orange-600 hover:bg-orange-700">
+            <AlertDialogAction onClick={handleCancelStandalone} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Cancelar Parcelas
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -637,7 +637,7 @@ export default function InstallmentsPage() {
             <DialogTitle>Editar Parcela</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-muted-foreground">
               {editingStandalone?.description}
             </div>
             <div className="grid grid-cols-2 gap-4">

@@ -54,14 +54,14 @@ export function CategoryTrendsTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.categories.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -76,46 +76,46 @@ export function CategoryTrendsTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Maior Crescimento
             </CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-500" />
+            <TrendingUp className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
             {data.highlights.mostGrown ? (
               <>
-                <div className="text-xl font-bold text-gray-900">
+                <div className="text-xl font-bold text-foreground">
                   {data.highlights.mostGrown.categoryName}
                 </div>
-                <p className="text-sm text-red-600">
+                <p className="text-sm text-warning">
                   +{data.highlights.mostGrown.trend.toFixed(1)}%
                 </p>
               </>
             ) : (
-              <div className="text-sm text-gray-500">Sem dados</div>
+              <div className="text-sm text-muted-foreground">Sem dados</div>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Maior Redução
             </CardTitle>
-            <TrendingDown className="h-4 w-4 text-green-500" />
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {data.highlights.mostShrunk ? (
               <>
-                <div className="text-xl font-bold text-gray-900">
+                <div className="text-xl font-bold text-foreground">
                   {data.highlights.mostShrunk.categoryName}
                 </div>
-                <p className="text-sm text-green-600">
+                <p className="text-sm text-positive">
                   {data.highlights.mostShrunk.trend.toFixed(1)}%
                 </p>
               </>
             ) : (
-              <div className="text-sm text-gray-500">Sem dados</div>
+              <div className="text-sm text-muted-foreground">Sem dados</div>
             )}
           </CardContent>
         </Card>
@@ -140,7 +140,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
           {/* Mobile Card View */}
           <div className="md:hidden space-y-3">
             {data.categories.map((cat) => (
-              <div key={cat.categoryId} className="rounded-lg border p-3 space-y-2">
+              <div key={cat.categoryId} className="rounded-md bg-muted/50 p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <div
                     className="h-3 w-3 rounded-full"
@@ -157,10 +157,10 @@ export function CategoryTrendsTab({ filterYear }: Props) {
                   <span
                     className={`text-right font-medium ${
                       cat.trend > 0
-                        ? "text-red-600"
+                        ? "text-warning"
                         : cat.trend < 0
-                          ? "text-green-600"
-                          : "text-gray-500"
+                          ? "text-positive"
+                          : "text-muted-foreground"
                     }`}
                   >
                     {cat.trend > 0 ? "+" : ""}
@@ -176,11 +176,11 @@ export function CategoryTrendsTab({ filterYear }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-gray-500">Categoria</th>
-                  <th className="pb-2 text-right font-medium text-gray-500">
+                  <th className="pb-2 font-medium text-muted-foreground">Categoria</th>
+                  <th className="pb-2 text-right font-medium text-muted-foreground">
                     Total
                   </th>
-                  <th className="pb-2 text-right font-medium text-gray-500">
+                  <th className="pb-2 text-right font-medium text-muted-foreground">
                     Tendência
                   </th>
                 </tr>
@@ -204,10 +204,10 @@ export function CategoryTrendsTab({ filterYear }: Props) {
                       <span
                         className={`font-medium ${
                           cat.trend > 0
-                            ? "text-red-600"
+                            ? "text-warning"
                             : cat.trend < 0
-                              ? "text-green-600"
-                              : "text-gray-500"
+                              ? "text-positive"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {cat.trend > 0 ? "+" : ""}

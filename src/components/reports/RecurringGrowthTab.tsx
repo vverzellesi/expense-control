@@ -63,14 +63,14 @@ export function RecurringGrowthTab({ filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.items.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -85,13 +85,13 @@ export function RecurringGrowthTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Custo Mensal Total
             </CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-500" />
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(summary.totalMonthly)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -102,11 +102,11 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Aumentaram</CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-500" />
+            <CardTitle className="metric-label">Aumentaram</CardTitle>
+            <TrendingUp className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value text-warning">
               {summary.increasedCount}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -117,11 +117,11 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Diminuiram</CardTitle>
-            <TrendingDown className="h-4 w-4 text-green-500" />
+            <CardTitle className="metric-label">Diminuíram</CardTitle>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="metric-value text-positive">
               {summary.decreasedCount}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -132,15 +132,15 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Crescimento Médio
             </CardTitle>
-            <BarChart3 className="h-4 w-4 text-orange-500" />
+            <BarChart3 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div
-              className={`text-2xl font-bold ${
-                avgIsPositive ? "text-red-600" : "text-green-600"
+              className={`metric-value ${
+                avgIsPositive ? "text-warning" : "text-positive"
               }`}
             >
               {avgIsPositive ? "+" : ""}
@@ -178,7 +178,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                   Math.abs(b.changePercent) - Math.abs(a.changePercent)
               )
               .map((item) => (
-                <div key={item.description} className="rounded-lg border p-3 space-y-2">
+                <div key={item.description} className="rounded-md bg-muted/50 p-3 space-y-2">
                   <div className="flex items-center gap-2">
                     {item.categoryColor && (
                       <div
@@ -188,7 +188,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                     )}
                     <span className="font-medium text-sm">{item.description}</span>
                     {!item.isActive && (
-                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         inativo
                       </span>
                     )}
@@ -206,10 +206,10 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                     <span
                       className={`text-right font-semibold ${
                         item.changeAmount > 0
-                          ? "text-red-600"
+                          ? "text-warning"
                           : item.changeAmount < 0
-                            ? "text-green-600"
-                            : "text-gray-500"
+                            ? "text-positive"
+                            : "text-muted-foreground"
                       }`}
                     >
                       {item.changeAmount > 0 ? "+" : ""}
@@ -219,10 +219,10 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                     <span
                       className={`text-right font-semibold ${
                         item.changePercent > 0
-                          ? "text-red-600"
+                          ? "text-warning"
                           : item.changePercent < 0
-                            ? "text-green-600"
-                            : "text-gray-500"
+                            ? "text-positive"
+                            : "text-muted-foreground"
                       }`}
                     >
                       {item.changePercent > 0 ? "+" : ""}
@@ -279,7 +279,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                             {item.description}
                           </span>
                           {!item.isActive && (
-                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                               inativo
                             </span>
                           )}
@@ -294,10 +294,10 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                       <td
                         className={`py-3 text-right font-semibold ${
                           item.changeAmount > 0
-                            ? "text-red-600"
+                            ? "text-warning"
                             : item.changeAmount < 0
-                              ? "text-green-600"
-                              : "text-gray-500"
+                              ? "text-positive"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {item.changeAmount > 0 ? "+" : ""}
@@ -306,10 +306,10 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                       <td
                         className={`py-3 text-right font-semibold ${
                           item.changePercent > 0
-                            ? "text-red-600"
+                            ? "text-warning"
                             : item.changePercent < 0
-                              ? "text-green-600"
-                              : "text-gray-500"
+                              ? "text-positive"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {item.changePercent > 0 ? "+" : ""}

@@ -54,9 +54,9 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const ROLE_COLORS: Record<string, string> = {
-  ADMIN: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  MEMBER: 'bg-blue-100 text-blue-800 border-blue-200',
-  LIMITED: 'bg-gray-100 text-gray-800 border-gray-200',
+  ADMIN: 'bg-primary-soft text-primary border-primary/30',
+  MEMBER: 'bg-info-soft text-info border-info/30',
+  LIMITED: 'bg-muted text-foreground border-border',
 }
 
 export function SpaceFamiliaTab() {
@@ -276,7 +276,7 @@ export function SpaceFamiliaTab() {
   if (loading) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     )
   }
@@ -286,8 +286,8 @@ export function SpaceFamiliaTab() {
     return (
       <Card>
         <CardHeader>
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
-            <Users className="h-6 w-6 text-emerald-600" />
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft">
+            <Users className="h-6 w-6 text-primary" />
           </div>
           <CardTitle className="text-center">Criar Espaço Compartilhado</CardTitle>
           <CardDescription className="text-center">
@@ -310,7 +310,7 @@ export function SpaceFamiliaTab() {
             <Button
               type="submit"
               disabled={creating || !spaceName.trim()}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 min-h-[44px]"
+              className="w-full bg-primary hover:bg-primary/90 min-h-[44px]"
             >
               {creating ? (
                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Criando...</>
@@ -331,23 +331,23 @@ export function SpaceFamiliaTab() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-emerald-600" />
+            <Users className="h-5 w-5 text-primary" />
             Membros — {space.name}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
             {members.map((member) => (
-              <div key={member.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border p-3">
+              <div key={member.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100">
-                    <span className="text-sm font-medium text-emerald-700">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+                    <span className="text-sm font-medium text-primary">
                       {(member.user.name || member.user.email || '?')[0].toUpperCase()}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="font-medium text-gray-900 truncate">{member.user.name || 'Sem nome'}</p>
-                    <p className="text-sm text-gray-500 truncate">{member.user.email}</p>
+                    <p className="font-medium text-foreground truncate">{member.user.name || 'Sem nome'}</p>
+                    <p className="text-sm text-muted-foreground truncate">{member.user.email}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -370,7 +370,7 @@ export function SpaceFamiliaTab() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 text-gray-400 hover:text-red-600"
+                    className="h-9 w-9 text-muted-foreground hover:text-destructive"
                     onClick={() => setMemberToRemove(member)}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -386,7 +386,7 @@ export function SpaceFamiliaTab() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-emerald-600" />
+            <Mail className="h-5 w-5 text-primary" />
             Convidar Membros
           </CardTitle>
           <CardDescription>
@@ -414,23 +414,23 @@ export function SpaceFamiliaTab() {
                 <SelectItem value="LIMITED">Limitado</SelectItem>
               </SelectContent>
             </Select>
-            <Button type="submit" disabled={inviting} className="bg-emerald-600 hover:bg-emerald-700 min-h-[44px]">
+            <Button type="submit" disabled={inviting} className="bg-primary hover:bg-primary/90 min-h-[44px]">
               <Plus className="mr-2 h-4 w-4" />
               {inviting ? 'Criando...' : 'Criar Convite'}
             </Button>
           </form>
 
           {createdInviteLink && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-2">
-              <p className="text-sm font-medium text-emerald-800">Convite criado! Compartilhe o link:</p>
+            <div className="rounded-lg border border-primary/30 bg-primary-soft p-4 space-y-2">
+              <p className="text-sm font-medium text-primary">Convite criado! Compartilhe o link:</p>
               <div className="flex items-center gap-2">
-                <code className="flex-1 rounded bg-white px-3 py-2 text-sm text-gray-700 border border-emerald-200 truncate">
+                <code className="flex-1 rounded bg-card px-3 py-2 text-sm text-foreground border border-primary/30 truncate">
                   {createdInviteLink}
                 </code>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                  className="shrink-0 border-primary/30 text-primary hover:bg-primary-soft"
                   onClick={async () => {
                     await navigator.clipboard.writeText(createdInviteLink)
                     toast({ title: 'Link copiado!' })
@@ -442,7 +442,7 @@ export function SpaceFamiliaTab() {
               </div>
               <button
                 onClick={() => setCreatedInviteLink(null)}
-                className="text-xs text-emerald-600 hover:text-emerald-800 underline"
+                className="text-xs text-primary hover:text-primary underline"
               >
                 Fechar
               </button>
@@ -451,12 +451,12 @@ export function SpaceFamiliaTab() {
 
           {invites.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-sm font-medium text-gray-700">Convites ativos</h4>
+              <h4 className="text-sm font-medium text-foreground">Convites ativos</h4>
               {invites.map((invite) => (
-                <div key={invite.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border p-3">
+                <div key={invite.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{invite.email || 'Link de convite'}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       {ROLE_LABELS[invite.role]} — Expira em{' '}
                       {new Date(invite.expiresAt).toLocaleDateString('pt-BR')}
                     </p>
@@ -477,9 +477,9 @@ export function SpaceFamiliaTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             {hasMigrated ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-primary" />
             ) : (
-              <Upload className="h-5 w-5 text-emerald-600" />
+              <Upload className="h-5 w-5 text-primary" />
             )}
             Migrar dados pessoais
           </CardTitle>
@@ -490,13 +490,13 @@ export function SpaceFamiliaTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           {hasMigrated ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-              <p className="text-sm text-emerald-800 flex items-center gap-2">
+            <div className="rounded-lg border border-primary/30 bg-primary-soft p-4">
+              <p className="text-sm text-primary flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4" />
                 Seus dados pessoais já foram migrados para este espaço.
               </p>
               {migrationResult && (
-                <p className="text-xs text-emerald-600 mt-1">
+                <p className="text-xs text-primary mt-1">
                   {migrationResult.copiedCount} transações, {migrationResult.newCategories} categorias,{' '}
                   {migrationResult.newOrigins} origens e {migrationResult.newRules} regras copiadas.
                 </p>
@@ -504,8 +504,8 @@ export function SpaceFamiliaTab() {
             </div>
           ) : (
             <>
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <p className="text-sm text-amber-800">
+              <div className="rounded-lg border border-warning/30 bg-warning-soft p-4">
+                <p className="text-sm text-warning">
                   <strong>O que será copiado:</strong> todas as suas categorias, origens,
                   regras de categorização e transações que estão na sua conta pessoal.
                   Isso garante que todo o seu histórico fique disponível no espaço compartilhado.
@@ -514,7 +514,7 @@ export function SpaceFamiliaTab() {
               <Button
                 onClick={migrateData}
                 disabled={migrating}
-                className="bg-emerald-600 hover:bg-emerald-700 min-h-[44px]"
+                className="bg-primary hover:bg-primary/90 min-h-[44px]"
               >
                 {migrating ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Migrando...</>
@@ -528,9 +528,9 @@ export function SpaceFamiliaTab() {
       </Card>
 
       {/* Delete Space */}
-      <Card className="border-red-200">
+      <Card className="border-destructive/30">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-red-700">
+          <CardTitle className="flex items-center gap-2 text-destructive">
             <Trash2 className="h-5 w-5" />
             Excluir Espaço
           </CardTitle>
@@ -562,7 +562,7 @@ export function SpaceFamiliaTab() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => memberToRemove && removeMember(memberToRemove.id)}
             >
               Remover
@@ -585,7 +585,7 @@ export function SpaceFamiliaTab() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={deleting}
               onClick={handleDeleteSpace}
             >

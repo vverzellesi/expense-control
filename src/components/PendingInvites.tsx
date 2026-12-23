@@ -81,12 +81,12 @@ export function PendingInvites() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-700 bg-emerald-50 transition-colors hover:bg-emerald-100"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-primary bg-primary-soft transition-colors hover:bg-primary-soft/70"
           aria-label={`${invites.length} convite${invites.length > 1 ? "s" : ""} pendente${invites.length > 1 ? "s" : ""}`}
         >
           <Mail className="h-5 w-5" />
           <span className="flex-1 text-left">Convites</span>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
             {invites.length}
           </span>
         </button>
@@ -103,10 +103,10 @@ export function PendingInvites() {
           {invites.map((invite) => (
             <div
               key={invite.id}
-              className="flex items-center justify-between rounded-lg border p-3"
+              className="flex items-center justify-between rounded-md bg-muted/50 p-3"
             >
               <div>
-                <p className="font-medium text-gray-900">
+                <p className="font-medium text-foreground">
                   {invite.space.name}
                 </p>
               </div>

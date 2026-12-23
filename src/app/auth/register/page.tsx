@@ -43,7 +43,7 @@ function PasswordRequirement({
     <div className="flex items-center gap-2 text-sm">
       <div
         className={`w-4 h-4 rounded-full flex items-center justify-center ${
-          met ? "bg-green-500" : "bg-gray-300"
+          met ? "bg-positive" : "bg-border"
         }`}
       >
         {met && (
@@ -60,7 +60,7 @@ function PasswordRequirement({
           </svg>
         )}
       </div>
-      <span className={met ? "text-green-700" : "text-gray-500"}>{text}</span>
+      <span className={met ? "text-positive" : "text-muted-foreground"}>{text}</span>
     </div>
   )
 }
@@ -119,10 +119,10 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gray-50 px-4 py-8 overflow-hidden">
+    <div className="relative min-h-screen flex items-center justify-center bg-muted/50 px-4 py-8 overflow-hidden">
       {/* Decorative elements */}
-      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-emerald-100 opacity-40 blur-3xl" />
-      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-emerald-50 opacity-60 blur-3xl" />
+      <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-primary-soft opacity-40 blur-3xl" />
+      <div className="absolute -right-20 bottom-20 h-96 w-96 rounded-full bg-primary-soft opacity-60 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-8 flex justify-center">
@@ -138,7 +138,7 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
-              <div className="p-3 text-sm text-red-500 bg-red-50 border border-red-200 rounded-md">
+              <div className="p-3 text-sm text-destructive bg-destructive-soft border border-destructive/30 rounded-md">
                 {error}
               </div>
             )}
@@ -178,7 +178,7 @@ export default function RegisterPage() {
                 disabled={isLoading}
               />
               {password.length > 0 && (
-                <div className="mt-2 p-3 bg-gray-50 rounded-md space-y-1">
+                <div className="mt-2 p-3 bg-muted/50 rounded-md space-y-1">
                   <PasswordRequirement
                     met={passwordValidation.minLength}
                     text="Mínimo 8 caracteres"
@@ -210,10 +210,10 @@ export default function RegisterPage() {
                 disabled={isLoading}
               />
               {confirmPassword.length > 0 && !doPasswordsMatch && (
-                <p className="text-sm text-red-500">As senhas não coincidem</p>
+                <p className="text-sm text-destructive">As senhas não coincidem</p>
               )}
               {doPasswordsMatch && (
-                <p className="text-sm text-green-500">Senhas coincidem</p>
+                <p className="text-sm text-positive">Senhas coincidem</p>
               )}
             </div>
           </CardContent>

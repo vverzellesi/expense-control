@@ -87,64 +87,64 @@ export function SpaceSwitcher() {
         className={cn(
           'w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg border transition-colors',
           activeSpaceId
-            ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50'
-            : 'border-gray-200 hover:bg-gray-50',
+            ? 'border-primary/30 bg-primary-soft hover:bg-primary-soft/70'
+            : 'border-border hover:bg-muted',
           switching && 'opacity-50 cursor-wait'
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
           {activeSpaceId ? (
-            <Users className="h-4 w-4 text-emerald-600 shrink-0" />
+            <Users className="h-4 w-4 text-primary shrink-0" />
           ) : (
-            <User className="h-4 w-4 text-gray-500 shrink-0" />
+            <User className="h-4 w-4 text-muted-foreground shrink-0" />
           )}
           <span className="font-medium truncate">{label}</span>
         </div>
         <ChevronDown
           className={cn(
-            'h-4 w-4 text-gray-400 shrink-0 transition-transform',
+            'h-4 w-4 text-muted-foreground shrink-0 transition-transform',
             open && 'rotate-180'
           )}
         />
       </button>
 
       {open && (
-        <div className="mt-1 rounded-lg border border-gray-200 bg-white shadow-lg overflow-hidden">
+        <div className="mt-1 rounded-lg border border-border bg-card shadow-lg overflow-hidden">
           {/* Personal account option */}
           <button
             onClick={() => switchSpace(null)}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 transition-colors"
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
           >
-            <User className="h-4 w-4 text-gray-500" />
+            <User className="h-4 w-4 text-muted-foreground" />
             <span className="flex-1 text-left">Minha Conta</span>
-            {!activeSpaceId && <Check className="h-4 w-4 text-emerald-600" />}
+            {!activeSpaceId && <Check className="h-4 w-4 text-primary" />}
           </button>
 
-          <div className="h-px bg-gray-100" />
+          <div className="h-px bg-muted" />
 
           {/* Spaces */}
           {spaces.map((membership) => (
             <button
               key={membership.space.id}
               onClick={() => switchSpace(membership.space.id)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
             >
-              <Users className="h-4 w-4 text-emerald-600" />
+              <Users className="h-4 w-4 text-primary" />
               <span className="flex-1 text-left truncate">{membership.space.name}</span>
               {activeSpaceId === membership.space.id && (
-                <Check className="h-4 w-4 text-emerald-600" />
+                <Check className="h-4 w-4 text-primary" />
               )}
             </button>
           ))}
 
-          <div className="h-px bg-gray-100" />
+          <div className="h-px bg-muted" />
 
           {/* Link to manage space */}
           {spaces.some((s) => s.role === 'ADMIN') && (
             <Link
               href={`/spaces/${spaces.find((s) => s.role === 'ADMIN')!.space.id}/settings`}
               onClick={() => setOpen(false)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>Gerenciar espaço</span>

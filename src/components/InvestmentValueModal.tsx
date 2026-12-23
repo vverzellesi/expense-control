@@ -137,7 +137,7 @@ export function InvestmentValueModal({
             {hasValueChange && (
               <p
                 className={`text-sm ${
-                  valueDiff > 0 ? "text-green-600" : "text-red-600"
+                  valueDiff > 0 ? "text-positive" : "text-destructive"
                 }`}
               >
                 {valueDiff > 0 ? "+" : ""}

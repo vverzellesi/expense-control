@@ -35,7 +35,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onClose={() => setIsMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-gray-50 p-4 md:p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-muted/50 p-4 md:p-6">
           <div className="max-w-full overflow-x-hidden">
             {children}
           </div>

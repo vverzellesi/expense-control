@@ -32,8 +32,8 @@ export function SimulationChips({
           className={cn(
             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
             selectedId === sim.id
-              ? "border-emerald-500 bg-emerald-50"
-              : "border-gray-200 bg-white hover:border-gray-300",
+              ? "border-primary bg-primary-soft"
+              : "border-border bg-card hover:border-foreground/30",
             !sim.isActive && "opacity-50",
           )}
         >
@@ -46,8 +46,8 @@ export function SimulationChips({
             className={cn(
               "flex h-4 w-4 items-center justify-center rounded border",
               sim.isActive
-                ? "border-emerald-500 bg-emerald-500 text-white"
-                : "border-gray-300",
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border",
             )}
           >
             {sim.isActive && <Check className="h-3 w-3" />}
@@ -68,7 +68,7 @@ export function SimulationChips({
               e.stopPropagation();
               onDelete(sim.id);
             }}
-            className="text-gray-400 hover:text-red-500 transition-colors"
+            className="text-muted-foreground hover:text-destructive transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -78,7 +78,7 @@ export function SimulationChips({
       {/* New simulation chip */}
       <button
         onClick={onNew}
-        className="flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-sm text-gray-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
+        className="flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-primary/30 hover:text-primary transition-colors"
       >
         <Plus className="h-3.5 w-3.5" />
         Nova simulação

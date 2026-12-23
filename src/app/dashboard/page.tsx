@@ -111,10 +111,10 @@ interface DuplicateGroup {
   }>;
 }
 
-function getProjectionColor(percentage: number): { text: string; bar: string; bg: string; border: string } {
-  if (percentage < 70) return { text: "text-emerald-600", bar: "[&>div]:bg-emerald-500", bg: "bg-emerald-50", border: "border-emerald-200" };
-  if (percentage <= 90) return { text: "text-amber-600", bar: "[&>div]:bg-amber-500", bg: "bg-amber-50", border: "border-amber-200" };
-  return { text: "text-red-600", bar: "[&>div]:bg-red-500", bg: "bg-red-50", border: "border-red-200" };
+function getProjectionColor(percentage: number): { text: string; bar: string } {
+  if (percentage < 70) return { text: "text-positive", bar: "[&>div]:bg-primary" };
+  if (percentage <= 90) return { text: "text-warning", bar: "[&>div]:bg-warning" };
+  return { text: "text-destructive", bar: "[&>div]:bg-destructive" };
 }
 
 function ProjectionCard({ projection }: { projection: ProjectionResult }) {
@@ -122,10 +122,10 @@ function ProjectionCard({ projection }: { projection: ProjectionResult }) {
   const colors = getProjectionColor(projection.projectedPercentage);
 
   return (
-    <Card className={`border-2 ${colors.border} ${colors.bg}`}>
+    <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Calculator className="h-5 w-5 text-blue-500" />
+        <CardTitle className="flex items-center gap-2">
+          <Calculator className="h-5 w-5 text-muted-foreground" />
           Projeção do Mês
         </CardTitle>
       </CardHeader>
@@ -133,7 +133,7 @@ function ProjectionCard({ projection }: { projection: ProjectionResult }) {
         <div className="space-y-4">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-gray-600">Projeção vs Receita</span>
+              <span className="text-sm text-muted-foreground">Projeção vs Receita</span>
               <span className={`text-sm font-semibold ${colors.text}`}>
                 {projection.projectedPercentage.toFixed(0)}%
               </span>
@@ -146,15 +146,15 @@ function ProjectionCard({ projection }: { projection: ProjectionResult }) {
 
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
-              <div className="text-xs text-gray-500">Atual</div>
+              <div className="text-xs text-muted-foreground">Atual</div>
               <div className="text-sm font-semibold">{formatCurrency(projection.currentExpenses)}</div>
             </div>
             <div>
-              <div className="text-xs text-gray-500">Pendente</div>
-              <div className="text-sm font-semibold text-amber-600">{formatCurrency(projection.pendingTotal)}</div>
+              <div className="text-xs text-muted-foreground">Pendente</div>
+              <div className="text-sm font-semibold">{formatCurrency(projection.pendingTotal)}</div>
             </div>
             <div>
-              <div className="text-xs text-gray-500">Projeção</div>
+              <div className="text-xs text-muted-foreground">Projeção</div>
               <div className={`text-sm font-semibold ${colors.text}`}>{formatCurrency(projection.projectedTotal)}</div>
             </div>
           </div>
@@ -163,7 +163,7 @@ function ProjectionCard({ projection }: { projection: ProjectionResult }) {
             <div>
               <button
                 onClick={() => setExpanded(!expanded)}
-                className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors"
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                 {projection.pendingItems.length} item(ns) pendente(s)
@@ -171,14 +171,14 @@ function ProjectionCard({ projection }: { projection: ProjectionResult }) {
               {expanded && (
                 <div className="mt-2 space-y-2">
                   {projection.pendingItems.map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between rounded-lg bg-white p-2 shadow-sm">
+                    <div key={idx} className="flex items-center justify-between rounded-md bg-muted/60 p-2">
                       <div className="flex items-center gap-2">
                         <Badge variant="secondary" className="text-xs">
                           {item.type === "recurring" ? "Fixo" : "Parcela"}
                         </Badge>
                         <span className="text-sm">{item.description}</span>
                       </div>
-                      <span className="text-sm font-medium text-red-600">
+                      <span className="text-sm font-medium">
                         {formatCurrency(item.amount)}
                       </span>
                     </div>
@@ -304,7 +304,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -316,8 +316,8 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-500 capitalize">{monthName} {currentYear}</p>
+          <h1 className="page-title">Dashboard</h1>
+          <p className="text-muted-foreground capitalize">{monthName} {currentYear}</p>
         </div>
         <Link href="/transactions?new=true" className="w-full sm:w-auto">
           <Button className="w-full sm:w-auto min-h-[44px]">
@@ -349,7 +349,7 @@ export default function Dashboard() {
                 onCategoryClick={(categoryId) => router.push(`/transactions?categoryId=${categoryId}&month=${currentMonth}&year=${currentYear}`)}
               />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Nenhuma despesa neste mês
               </div>
             )}
@@ -364,7 +364,7 @@ export default function Dashboard() {
             {data?.monthlyData && data.monthlyData.length > 0 ? (
               <MonthlyBarChart data={data.monthlyData} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
@@ -379,10 +379,10 @@ export default function Dashboard() {
 
       {/* 3. Alerts Section - High priority items need immediate attention */}
       {data?.budgetAlerts && data.budgetAlerts.length > 0 && (
-        <Card className="border-orange-200 bg-orange-50">
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg text-orange-800">
-              <AlertTriangle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-warning" />
               Alertas de Orçamento
             </CardTitle>
           </CardHeader>
@@ -391,7 +391,7 @@ export default function Dashboard() {
               {data.budgetAlerts.map((alert) => (
                 <div
                   key={alert.categoryId}
-                  className="rounded-lg bg-white p-3 shadow-sm cursor-pointer hover:ring-2 hover:ring-emerald-500/20 transition-all"
+                  className="rounded-md bg-muted/60 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   {...clickable(() => navigateTo(`/transactions?categoryId=${alert.categoryId}&month=${currentMonth}&year=${currentYear}`))}
                 >
                   <div className="flex items-center justify-between">
@@ -403,7 +403,7 @@ export default function Dashboard() {
                       <span className="font-medium">{alert.categoryName}</span>
                     </div>
                     <span className={`text-sm font-semibold ${
-                      alert.isOver ? "text-red-600" : "text-orange-600"
+                      alert.isOver ? "text-destructive" : "text-warning"
                     }`}>
                       {alert.percentage.toFixed(0)}%
                     </span>
@@ -412,16 +412,16 @@ export default function Dashboard() {
                     <Progress
                       value={Math.min(alert.percentage, 100)}
                       className={`h-2 ${
-                        alert.isOver ? "[&>div]:bg-red-500" : "[&>div]:bg-orange-500"
+                        alert.isOver ? "[&>div]:bg-destructive" : "[&>div]:bg-warning"
                       }`}
                     />
                   </div>
-                  <div className="mt-1 flex justify-between text-xs text-gray-500">
+                  <div className="mt-1 flex justify-between text-xs text-muted-foreground">
                     <span>{formatCurrency(alert.spent)} gastos</span>
                     <span>Limite: {formatCurrency(alert.budgetAmount)}</span>
                   </div>
                   {alert.isOver && (
-                    <div className="mt-1 text-xs text-red-600">
+                    <div className="mt-1 text-xs text-destructive">
                       Excedido em {formatCurrency(alert.spent - alert.budgetAmount)}
                     </div>
                   )}
@@ -433,22 +433,22 @@ export default function Dashboard() {
       )}
 
       {unusualTransactions.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50">
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg text-amber-800">
-              <Zap className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-warning" />
               Gastos Incomuns
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="mb-3 text-sm text-amber-700">
+            <p className="mb-3 text-sm text-muted-foreground">
               Transações que excedem 2x a média mensal da categoria
             </p>
             <div className="space-y-2">
               {unusualTransactions.slice(0, 3).map((t) => (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between rounded-lg bg-white p-3 shadow-sm cursor-pointer hover:ring-2 hover:ring-emerald-500/20 transition-all"
+                  className="flex items-center justify-between rounded-md bg-muted/60 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   {...clickable(() => { if (t.categoryId) navigateTo(`/transactions?categoryId=${t.categoryId}&month=${currentMonth}&year=${currentYear}`); })}
                 >
                   <div className="flex items-center gap-2">
@@ -460,16 +460,16 @@ export default function Dashboard() {
                     )}
                     <div>
                       <span className="font-medium">{t.description}</span>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         Média: {formatCurrency(t.categoryAverage)}
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-red-600">
+                    <div className="font-semibold">
                       {formatCurrency(t.amount)}
                     </div>
-                    <Badge variant="destructive" className="text-xs">
+                    <Badge variant="warning" className="text-xs">
                       +{t.exceedsBy.toFixed(0)}%
                     </Badge>
                   </div>
@@ -482,29 +482,29 @@ export default function Dashboard() {
 
       {/* Installment Alerts Card */}
       {installmentAlerts && (installmentAlerts.ending?.length > 0 || installmentAlerts.starting?.length > 0) && (
-        <Card className="border-blue-200 bg-blue-50">
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg text-blue-800">
-              <Bell className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-info" />
               Alertas de Parcelas
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex gap-4 mb-4 text-sm">
               {installmentAlerts.ending.length > 0 && (
-                <div className="flex-1 rounded-lg bg-green-100 p-3 text-center">
-                  <div className="text-green-800 font-semibold">
+                <div className="flex-1 rounded-md bg-muted/60 p-3 text-center">
+                  <div className="text-positive font-semibold">
                     {formatCurrency(installmentAlerts.ending.reduce((s, a) => s + a.monthlyAmount, 0))}/mês
                   </div>
-                  <div className="text-green-600 text-xs">{installmentAlerts.ending.length} parcela(s) terminando — libera</div>
+                  <div className="text-xs text-muted-foreground">{installmentAlerts.ending.length} parcela(s) terminando — libera</div>
                 </div>
               )}
               {installmentAlerts.starting.length > 0 && (
-                <div className="flex-1 rounded-lg bg-red-100 p-3 text-center">
-                  <div className="text-red-800 font-semibold">
+                <div className="flex-1 rounded-md bg-muted/60 p-3 text-center">
+                  <div className="font-semibold">
                     {formatCurrency(installmentAlerts.starting.reduce((s, a) => s + a.monthlyAmount, 0))}/mês
                   </div>
-                  <div className="text-red-600 text-xs">{installmentAlerts.starting.length} parcela(s) nova(s) — compromete</div>
+                  <div className="text-xs text-muted-foreground">{installmentAlerts.starting.length} parcela(s) nova(s) — compromete</div>
                 </div>
               )}
             </div>
@@ -512,41 +512,41 @@ export default function Dashboard() {
               {installmentAlerts.ending.map((alert, idx) => (
                 <div
                   key={`ending-${idx}`}
-                  className="rounded-lg bg-white p-3 shadow-sm"
+                  className="rounded-md bg-muted/60 p-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Badge className="bg-green-500 text-xs">Termina</Badge>
+                      <Badge variant="positive" className="text-xs">Termina</Badge>
                       <span className="text-sm font-medium">{alert.description}</span>
                     </div>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted-foreground">
                       {alert.currentInstallment}/{alert.totalInstallments}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-green-700">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Libera {formatCurrency(alert.monthlyAmount)}/mês
-                    {alert.categoryName && <span className="text-gray-500"> ({alert.categoryName})</span>}
+                    {alert.categoryName && <span className="text-muted-foreground"> ({alert.categoryName})</span>}
                   </p>
                 </div>
               ))}
               {installmentAlerts.starting.map((alert, idx) => (
                 <div
                   key={`starting-${idx}`}
-                  className="rounded-lg bg-white p-3 shadow-sm"
+                  className="rounded-md bg-muted/60 p-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Badge variant="destructive" className="text-xs">Nova</Badge>
+                      <Badge variant="info" className="text-xs">Nova</Badge>
                       <span className="text-sm font-medium">{alert.description}</span>
                     </div>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted-foreground">
                       1/{alert.totalInstallments}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-red-700">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Compromete {formatCurrency(alert.monthlyAmount)}/mês até{" "}
                     {new Date(alert.endDate).toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}
-                    {alert.categoryName && <span className="text-gray-500"> ({alert.categoryName})</span>}
+                    {alert.categoryName && <span className="text-muted-foreground"> ({alert.categoryName})</span>}
                   </p>
                 </div>
               ))}
@@ -557,10 +557,10 @@ export default function Dashboard() {
 
       {/* Debt Alert Card */}
       {debtAlerts.length > 0 && (
-        <Card className={`border-2 ${debtAlerts.some(a => a.severity === "critical") ? "border-red-300 bg-red-50" : "border-orange-300 bg-orange-50"}`}>
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className={`flex items-center gap-2 text-lg ${debtAlerts.some(a => a.severity === "critical") ? "text-red-800" : "text-orange-800"}`}>
-              <AlertTriangle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <AlertTriangle className={`h-5 w-5 ${debtAlerts.some(a => a.severity === "critical") ? "text-destructive" : "text-warning"}`} />
               Alerta de Endividamento
             </CardTitle>
           </CardHeader>
@@ -569,26 +569,25 @@ export default function Dashboard() {
               {debtAlerts.map((alert, idx) => (
                 <div
                   key={idx}
-                  className="rounded-lg bg-white p-3 shadow-sm"
+                  className="rounded-md bg-muted/60 p-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold">{alert.origin}</span>
                       <Badge
-                        variant={alert.severity === "critical" ? "destructive" : "secondary"}
-                        className={alert.severity === "critical" ? "" : "bg-orange-200 text-orange-800"}
+                        variant={alert.severity === "critical" ? "destructive" : "warning"}
                       >
                         {alert.severity === "critical" ? "Crítico" : "Atenção"}
                       </Badge>
                     </div>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted-foreground">
                       {alert.consecutiveMonths} meses seguidos
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-gray-600">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Valor acumulado: {formatCurrency(alert.totalCarried)}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {alert.recommendation}
                   </p>
                 </div>
@@ -600,10 +599,10 @@ export default function Dashboard() {
 
       {/* Duplicate Charges Card */}
       {duplicates.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50">
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg text-amber-800">
-              <AlertCircle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-warning" />
               Possíveis Cobranças Duplicadas
             </CardTitle>
           </CardHeader>
@@ -612,7 +611,7 @@ export default function Dashboard() {
               {duplicates.map((group, idx) => (
                 <div
                   key={idx}
-                  className="rounded-lg bg-white p-3 shadow-sm"
+                  className="rounded-md bg-muted/60 p-3"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{group.merchant}</span>
@@ -620,10 +619,10 @@ export default function Dashboard() {
                       {group.count}x
                     </Badge>
                   </div>
-                  <p className="mt-1 text-sm text-amber-700">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Cobrado {group.count}x por {formatCurrency(group.amount)}
                   </p>
-                  <div className="mt-1 text-xs text-gray-500">
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {group.transactions.map((t, i) => (
                       <span key={t.id}>
                         {i > 0 && " | "}
@@ -643,7 +642,7 @@ export default function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-blue-500" />
+              <TrendingUp className="h-5 w-5 text-muted-foreground" />
               Variação por Categoria
             </CardTitle>
           </CardHeader>
@@ -652,7 +651,7 @@ export default function Dashboard() {
               {data.categoryBreakdown.map((category) => (
                 <div
                   key={category.categoryId}
-                  className="flex items-center justify-between rounded-lg border p-3 cursor-pointer hover:ring-2 hover:ring-emerald-500/20 transition-all"
+                  className="flex items-center justify-between rounded-md bg-muted/50 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   {...clickable(() => navigateTo(`/transactions?categoryId=${category.categoryId}&month=${currentMonth}&year=${currentYear}`))}
                 >
                   <div className="flex items-center gap-2">
@@ -662,15 +661,14 @@ export default function Dashboard() {
                     />
                     <div>
                       <span className="text-sm font-medium">{category.categoryName}</span>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {formatCurrency(category.total)}
                       </div>
                     </div>
                   </div>
                   {category.changePercentage !== null ? (
                     <Badge
-                      variant={category.changePercentage <= 0 ? "default" : "destructive"}
-                      className={category.changePercentage <= 0 ? "bg-green-500" : ""}
+                      variant={category.changePercentage <= 0 ? "positive" : "warning"}
                     >
                       {category.changePercentage <= 0 ? (
                         <TrendingDown className="mr-1 h-3 w-3" />
@@ -697,7 +695,7 @@ export default function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-blue-500" />
+              <CreditCard className="h-5 w-5 text-muted-foreground" />
               Saúde dos Cartões
             </CardTitle>
           </CardHeader>
@@ -706,20 +704,20 @@ export default function Dashboard() {
               {cardScores.map((card) => {
                 const color =
                   card.level === "healthy"
-                    ? "bg-emerald-500"
+                    ? "bg-primary"
                     : card.level === "warning"
-                    ? "bg-amber-500"
-                    : "bg-red-500";
+                    ? "bg-warning"
+                    : "bg-destructive";
                 return (
                   <div
                     key={card.origin}
-                    className="flex items-center justify-between rounded-lg border p-3"
+                    className="flex items-center justify-between rounded-md bg-muted/50 p-3"
                   >
                     <div className="flex items-center gap-3">
                       <span className={`h-3 w-3 rounded-full ${color}`} />
                       <div>
                         <span className="text-sm font-medium">{card.origin}</span>
-                        <p className="text-xs text-gray-500">{card.recommendation}</p>
+                        <p className="text-xs text-muted-foreground">{card.recommendation}</p>
                       </div>
                     </div>
                     <span className="text-lg font-bold">{card.score}</span>
@@ -733,47 +731,41 @@ export default function Dashboard() {
 
       {/* 11. Financial Score - Overall health */}
       {financialScore && (
-        <Card className={`border-2 ${
-          financialScore.level === "healthy"
-            ? "border-emerald-200 bg-emerald-50"
-            : financialScore.level === "warning"
-            ? "border-amber-200 bg-amber-50"
-            : "border-red-200 bg-red-50"
-        }`}>
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5" />
+              <Activity className="h-5 w-5 text-muted-foreground" />
               Saúde Financeira
-              <span className={`ml-2 text-2xl font-bold ${
+              <span className={`ml-2 metric-value ${
                 financialScore.level === "healthy"
-                  ? "text-emerald-600"
+                  ? "text-primary"
                   : financialScore.level === "warning"
-                  ? "text-amber-600"
-                  : "text-red-600"
+                  ? "text-warning"
+                  : "text-destructive"
               }`}>
                 {financialScore.score}
               </span>
               <span className={`h-3 w-3 rounded-full ${
                 financialScore.level === "healthy"
-                  ? "bg-emerald-500"
+                  ? "bg-primary"
                   : financialScore.level === "warning"
-                  ? "bg-amber-500"
-                  : "bg-red-500"
+                  ? "bg-warning"
+                  : "bg-destructive"
               }`} />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2">
               {Object.entries(financialScore.factors).map(([key, factor]) => (
-                <div key={key} className="rounded-lg bg-white p-3 shadow-sm">
+                <div key={key} className="rounded-md bg-muted/60 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">{factor.description}</span>
+                    <span className="text-sm text-muted-foreground">{factor.description}</span>
                     <span className={`text-sm font-semibold ${
                       factor.score >= 70
-                        ? "text-emerald-600"
+                        ? "text-primary"
                         : factor.score >= 40
-                        ? "text-amber-600"
-                        : "text-red-600"
+                        ? "text-warning"
+                        : "text-destructive"
                     }`}>
                       {factor.score}
                     </span>
@@ -782,10 +774,10 @@ export default function Dashboard() {
                     value={factor.score}
                     className={`mt-2 h-2 ${
                       factor.score >= 70
-                        ? "[&>div]:bg-emerald-500"
+                        ? "[&>div]:bg-primary"
                         : factor.score >= 40
-                        ? "[&>div]:bg-amber-500"
-                        : "[&>div]:bg-red-500"
+                        ? "[&>div]:bg-warning"
+                        : "[&>div]:bg-destructive"
                     }`}
                   />
                 </div>
@@ -798,18 +790,12 @@ export default function Dashboard() {
       {/* 7. Budget Progress Cards - Detailed budget tracking */}
       {data?.allBudgets && data.allBudgets.length > 0 && (
         <div>
-          <h2 className="mb-3 text-lg font-semibold text-gray-900">Metas por Categoria</h2>
+          <h2 className="section-title mb-3">Metas por Categoria</h2>
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {data.allBudgets.map((budget) => (
               <Card
                 key={budget.categoryId}
-                className={`cursor-pointer hover:ring-2 hover:ring-emerald-500/20 transition-all ${
-                  budget.isOver
-                    ? "border-red-200 bg-red-50"
-                    : budget.percentage >= 80
-                    ? "border-orange-200 bg-orange-50"
-                    : "border-gray-200"
-                }`}
+                className="cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 {...clickable(() => navigateTo(`/transactions?categoryId=${budget.categoryId}&month=${currentMonth}&year=${currentYear}`))}
               >
                 <CardContent className="!p-4">
@@ -824,26 +810,26 @@ export default function Dashboard() {
                     value={Math.min(budget.percentage, 100)}
                     className={`h-2 ${
                       budget.isOver
-                        ? "[&>div]:bg-red-500"
+                        ? "[&>div]:bg-destructive"
                         : budget.percentage >= 80
-                        ? "[&>div]:bg-orange-500"
-                        : "[&>div]:bg-emerald-500"
+                        ? "[&>div]:bg-warning"
+                        : "[&>div]:bg-primary"
                     }`}
                   />
                   <div className="mt-2 flex justify-between text-xs">
-                    <span className={budget.isOver ? "text-red-600 font-medium" : "text-gray-600"}>
+                    <span className={budget.isOver ? "text-destructive font-medium" : "text-muted-foreground"}>
                       {formatCurrency(budget.spent)}
                     </span>
-                    <span className="text-gray-500">
+                    <span className="text-muted-foreground">
                       {formatCurrency(budget.budgetAmount)}
                     </span>
                   </div>
                   <div className={`text-xs mt-1 ${
                     budget.isOver
-                      ? "text-red-600"
+                      ? "text-destructive"
                       : budget.percentage >= 80
-                      ? "text-orange-600"
-                      : "text-gray-500"
+                      ? "text-warning"
+                      : "text-muted-foreground"
                   }`}>
                     {budget.percentage.toFixed(0)}% utilizado
                   </div>
@@ -858,7 +844,7 @@ export default function Dashboard() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Despesas Fixas</CardTitle>
+            <CardTitle>Despesas Fixas</CardTitle>
           </CardHeader>
           <CardContent>
             {data?.fixedExpenses && data.fixedExpenses.length > 0 ? (
@@ -866,7 +852,7 @@ export default function Dashboard() {
                 {data.fixedExpenses.slice(0, 5).map((expense) => (
                   <div
                     key={expense.id}
-                    className="flex items-center justify-between cursor-pointer hover:bg-gray-50 rounded-lg p-1 -m-1 transition-all"
+                    className="flex items-center justify-between cursor-pointer hover:bg-muted rounded-lg p-1 -m-1 transition-all"
                     {...clickable(() => navigateTo(`/transactions?isFixed=true&month=${currentMonth}&year=${currentYear}`))}
                   >
                     <div className="flex items-center gap-2">
@@ -878,14 +864,14 @@ export default function Dashboard() {
                       )}
                       <span className="text-sm">{expense.description}</span>
                     </div>
-                    <span className="text-sm font-medium text-red-600">
+                    <span className="text-sm font-medium">
                       {formatCurrency(Math.abs(expense.amount))}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-sm text-gray-500">
+              <div className="text-sm text-muted-foreground">
                 Nenhuma despesa fixa cadastrada
               </div>
             )}
@@ -894,8 +880,8 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertCircle className="h-4 w-4 text-amber-500" />
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-muted-foreground" />
               Parcelas Futuras
             </CardTitle>
           </CardHeader>
@@ -905,25 +891,25 @@ export default function Dashboard() {
                 {data.upcomingInstallments.slice(0, 5).map((installment) => (
                   <div
                     key={installment.id}
-                    className="flex items-center justify-between cursor-pointer hover:bg-gray-50 rounded-lg p-1 -m-1 transition-all"
+                    className="flex items-center justify-between cursor-pointer hover:bg-muted rounded-lg p-1 -m-1 transition-all"
                     {...clickable(() => navigateTo(`/transactions?isInstallment=true&month=${currentMonth}&year=${currentYear}`))}
                   >
                     <div>
                       <span className="text-sm">{installment.description}</span>
-                      <span className="ml-2 text-xs text-gray-500">
+                      <span className="ml-2 text-xs text-muted-foreground">
                         {new Date(installment.date).toLocaleDateString("pt-BR", {
                           month: "short",
                         })}
                       </span>
                     </div>
-                    <span className="text-sm font-medium text-red-600">
+                    <span className="text-sm font-medium">
                       {formatCurrency(Math.abs(installment.amount))}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-sm text-gray-500">
+              <div className="text-sm text-muted-foreground">
                 Nenhuma parcela futura
               </div>
             )}
@@ -933,19 +919,13 @@ export default function Dashboard() {
 
       {/* 9. Savings Goal */}
       {data?.savingsGoal && (
-        <Card className={`border-2 ${
-          data.savingsGoal.isAchieved
-            ? "border-green-200 bg-green-50"
-            : "border-blue-200 bg-blue-50"
-        }`}>
+        <Card>
           <CardHeader className="pb-3">
-            <CardTitle className={`flex items-center gap-2 text-lg ${
-              data.savingsGoal.isAchieved ? "text-green-800" : "text-blue-800"
-            }`}>
-              <PiggyBank className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2">
+              <PiggyBank className="h-5 w-5 text-muted-foreground" />
               Meta de Economia
               {data.savingsGoal.isAchieved && (
-                <span className="ml-2 rounded-full bg-green-500 px-2 py-0.5 text-xs font-bold text-white">
+                <span className="ml-2 rounded-full bg-positive-soft px-2 py-0.5 text-xs font-medium text-positive">
                   Atingida!
                 </span>
               )}
@@ -954,12 +934,12 @@ export default function Dashboard() {
           <CardContent>
             <div className="flex items-end gap-4">
               <div className="flex-1">
-                <div className={`text-3xl font-bold ${
-                  data.savingsGoal.current >= 0 ? "text-green-600" : "text-red-600"
+                <div className={`metric-value ${
+                  data.savingsGoal.current >= 0 ? "text-positive" : "text-destructive"
                 }`}>
                   {formatCurrency(data.savingsGoal.current)}
                 </div>
-                <div className="mt-1 text-sm text-gray-600">
+                <div className="mt-1 text-sm text-muted-foreground">
                   de {formatCurrency(data.savingsGoal.goal)} meta
                 </div>
                 <div className="mt-3">
@@ -967,12 +947,12 @@ export default function Dashboard() {
                     value={Math.max(0, Math.min(data.savingsGoal.percentage || 0, 100))}
                     className={`h-3 ${
                       data.savingsGoal.isAchieved
-                        ? "[&>div]:bg-green-500"
-                        : "[&>div]:bg-emerald-500"
+                        ? "[&>div]:bg-positive"
+                        : "[&>div]:bg-primary"
                     }`}
                   />
                 </div>
-                <div className="mt-1 text-xs text-gray-500">
+                <div className="mt-1 text-xs text-muted-foreground">
                   {data.savingsGoal.percentage !== null
                     ? `${Math.max(0, data.savingsGoal.percentage).toFixed(0)}% da meta`
                     : "0% da meta"}

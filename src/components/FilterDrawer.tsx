@@ -98,17 +98,17 @@ export function FilterDrawer({
 
       {/* Drawer */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-2xl shadow-xl"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl shadow-xl"
         style={{ height: "70vh" }}
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-3 pb-2">
-          <div className="h-1 w-10 rounded-full bg-gray-300" />
+          <div className="h-1 w-10 rounded-full bg-border" />
         </div>
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 pb-4 border-b">
-          <h2 className="text-lg font-semibold text-gray-900">Filtros</h2>
+          <h2 className="text-lg font-semibold text-foreground">Filtros</h2>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={handleClear}>
               Limpar
@@ -126,7 +126,7 @@ export function FilterDrawer({
             <Label className="text-sm font-medium">Período</Label>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs text-gray-500">De</Label>
+                <Label className="text-xs text-muted-foreground">De</Label>
                 <Input
                   type="date"
                   value={localFilters.startDate}
@@ -136,7 +136,7 @@ export function FilterDrawer({
                 />
               </div>
               <div>
-                <Label className="text-xs text-gray-500">Até</Label>
+                <Label className="text-xs text-muted-foreground">Até</Label>
                 <Input
                   type="date"
                   value={localFilters.endDate}
@@ -185,8 +185,8 @@ export function FilterDrawer({
                 type="button"
                 className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
                   localFilters.type === "all"
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-primary bg-primary-soft text-primary"
+                    : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "all" })}
               >
@@ -196,8 +196,8 @@ export function FilterDrawer({
                 type="button"
                 className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
                   localFilters.type === "EXPENSE"
-                    ? "border-red-500 bg-red-50 text-red-700"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-foreground bg-muted text-foreground"
+                    : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "EXPENSE" })}
               >
@@ -207,8 +207,8 @@ export function FilterDrawer({
                 type="button"
                 className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
                   localFilters.type === "INCOME"
-                    ? "border-green-500 bg-green-50 text-green-700"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-positive bg-positive-soft text-positive"
+                    : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "INCOME" })}
               >
@@ -218,8 +218,8 @@ export function FilterDrawer({
                 type="button"
                 className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
                   localFilters.type === "TRANSFER"
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-info bg-info-soft text-info"
+                    : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "TRANSFER" })}
               >
@@ -280,7 +280,7 @@ export function FilterDrawer({
             <Label className="text-sm font-medium">Valor</Label>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs text-gray-500">Mínimo</Label>
+                <Label className="text-xs text-muted-foreground">Mínimo</Label>
                 <Input
                   type="number"
                   placeholder="R$ 0"
@@ -293,7 +293,7 @@ export function FilterDrawer({
                 />
               </div>
               <div>
-                <Label className="text-xs text-gray-500">Máximo</Label>
+                <Label className="text-xs text-muted-foreground">Máximo</Label>
                 <Input
                   type="number"
                   placeholder="Sem limite"
@@ -338,9 +338,9 @@ export function FilterDrawer({
         </div>
 
         {/* Footer */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t bg-white">
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t bg-card">
           <Button
-            className="w-full bg-emerald-600 hover:bg-emerald-700"
+            className="w-full bg-primary hover:bg-primary/90"
             onClick={handleApply}
           >
             Aplicar Filtros

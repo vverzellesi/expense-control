@@ -98,7 +98,7 @@ describe("FinancialHealthSection", () => {
 
   it("renders commitment bar with correct segments", () => {
     const { container } = render(<FinancialHealthSection {...defaultProps} />);
-    const bar = container.querySelector(".rounded-full.bg-gray-100");
+    const bar = container.querySelector(".rounded-full.bg-muted");
     expect(bar).toBeDefined();
     expect(bar?.children.length).toBeGreaterThan(0);
   });
@@ -120,7 +120,7 @@ describe("FinancialHealthSection", () => {
     const { container } = render(
       <FinancialHealthSection {...defaultProps} income={3000} expense={5000} />,
     );
-    const bar = container.querySelector(".rounded-full.bg-gray-100");
+    const bar = container.querySelector(".rounded-full.bg-muted");
     expect(bar).toBeDefined();
     expect(bar?.children.length).toBeGreaterThan(0);
   });

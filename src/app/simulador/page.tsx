@@ -194,7 +194,7 @@ export default function SimuladorPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-gray-500">Carregando dados...</p>
+        <p className="text-muted-foreground">Carregando dados...</p>
       </div>
     );
   }
@@ -202,8 +202,8 @@ export default function SimuladorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Simulador de Compras</h1>
-        <p className="text-gray-500">Veja como uma compra afeta seu fluxo financeiro</p>
+        <h1 className="page-title">Simulador de Compras</h1>
+        <p className="text-muted-foreground">Veja como uma compra afeta seu fluxo financeiro</p>
       </div>
 
       <SimulationForm

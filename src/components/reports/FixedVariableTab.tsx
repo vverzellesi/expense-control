@@ -81,14 +81,14 @@ export function FixedVariableTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -136,15 +136,15 @@ function FlexibilityView({
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Essenciais</CardTitle>
-            <Shield className="h-4 w-4 text-slate-500" />
+            <CardTitle className="metric-label">Essenciais</CardTitle>
+            <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-600">
+            <div className="metric-value">
               {formatCurrency(flexBreakdown.essential)}
             </div>
             {total > 0 && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 {((flexBreakdown.essential / total) * 100).toFixed(1)}% do total
               </p>
             )}
@@ -153,15 +153,15 @@ function FlexibilityView({
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Negociáveis</CardTitle>
-            <Scale className="h-4 w-4 text-blue-500" />
+            <CardTitle className="metric-label">Negociáveis</CardTitle>
+            <Scale className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(flexBreakdown.negotiable)}
             </div>
             {total > 0 && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 {((flexBreakdown.negotiable / total) * 100).toFixed(1)}% do total
               </p>
             )}
@@ -170,15 +170,15 @@ function FlexibilityView({
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Variáveis</CardTitle>
-            <Zap className="h-4 w-4 text-amber-500" />
+            <CardTitle className="metric-label">Variáveis</CardTitle>
+            <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
+            <div className="metric-value">
               {formatCurrency(flexBreakdown.variable)}
             </div>
             {total > 0 && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 {((flexBreakdown.variable / total) * 100).toFixed(1)}% do total
               </p>
             )}
@@ -188,15 +188,15 @@ function FlexibilityView({
         {flexBreakdown.unclassified > 0 && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Sem Classificação</CardTitle>
-              <HelpCircle className="h-4 w-4 text-gray-400" />
+              <CardTitle className="metric-label">Sem Classificação</CardTitle>
+              <HelpCircle className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-gray-500">
+              <div className="metric-value text-muted-foreground">
                 {formatCurrency(flexBreakdown.unclassified)}
               </div>
               {total > 0 && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {((flexBreakdown.unclassified / total) * 100).toFixed(1)}% do total
                 </p>
               )}
@@ -212,7 +212,7 @@ function FlexibilityView({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-4">
-            <label htmlFor="reduction-slider" className="text-sm font-medium text-gray-700 whitespace-nowrap">
+            <label htmlFor="reduction-slider" className="text-sm font-medium text-foreground whitespace-nowrap">
               Redução em variáveis:
             </label>
             <input
@@ -223,14 +223,14 @@ function FlexibilityView({
               step={5}
               value={reductionPercent}
               onChange={(e) => setReductionPercent(Number(e.target.value))}
-              className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+              className="flex-1 h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
             />
-            <span className="text-sm font-bold text-emerald-600 min-w-[3rem] text-right">
+            <span className="text-sm font-bold text-primary min-w-[3rem] text-right">
               {reductionPercent}%
             </span>
           </div>
-          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4">
-            <p className="text-sm text-emerald-800">
+          <div className="rounded-lg bg-primary-soft border border-primary/30 p-4">
+            <p className="text-sm text-primary">
               Se reduzir variáveis em <strong>{reductionPercent}%</strong>, economiza{" "}
               <strong>{formatCurrency(savings)}/mês</strong>
               {" "}({formatCurrency(savings * 12)}/ano)
@@ -248,7 +248,7 @@ function FlexibilityView({
           {flexMonthly.length > 0 ? (
             <FixedVariableChart data={data.monthlyBreakdown} flexibilityData={flexMonthly} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem dados para exibir
             </div>
           )}
@@ -268,7 +268,7 @@ function FlexibilityView({
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">{expense.categoryName}</div>
+                      <div className="text-xs text-muted-foreground">{expense.categoryName}</div>
                     </div>
                     <span className="font-semibold text-sm">
                       {formatCurrency(expense.amount)}
@@ -277,7 +277,7 @@ function FlexibilityView({
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa fixa neste mês
               </div>
             )}
@@ -295,7 +295,7 @@ function FlexibilityView({
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {expense.categoryName} - {formatDate(parseDateLocal(expense.date))}
                       </div>
                     </div>
@@ -306,7 +306,7 @@ function FlexibilityView({
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa variável neste mês
               </div>
             )}
@@ -322,20 +322,20 @@ function BinaryView({ data }: { data: FixedVariableData }) {
   return (
     <>
       {/* CTA to classify categories */}
-      <Card className="border-emerald-200 bg-emerald-50">
+      <Card className="border-primary/30 bg-primary-soft">
         <CardContent className="pt-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-emerald-800">
+              <p className="font-medium text-primary">
                 Classifique suas categorias para ver análise detalhada
               </p>
-              <p className="text-sm text-emerald-600 mt-1">
+              <p className="text-sm text-primary mt-1">
                 Com a classificação de flexibilidade, você verá 3 camadas (essencial, negociável, variável) e um simulador de economia.
               </p>
             </div>
             <Link
               href="/categories"
-              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              className="inline-flex items-center gap-1 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Categorias
               <ArrowRight className="h-4 w-4" />
@@ -348,11 +348,11 @@ function BinaryView({ data }: { data: FixedVariableData }) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Despesas Fixas</CardTitle>
-            <Lock className="h-4 w-4 text-blue-500" />
+            <CardTitle className="metric-label">Despesas Fixas</CardTitle>
+            <Lock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(data.currentMonth.fixed)}
             </div>
           </CardContent>
@@ -360,11 +360,11 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Despesas Variáveis</CardTitle>
-            <Shuffle className="h-4 w-4 text-amber-500" />
+            <CardTitle className="metric-label">Despesas Variáveis</CardTitle>
+            <Shuffle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
+            <div className="metric-value">
               {formatCurrency(data.currentMonth.variable)}
             </div>
           </CardContent>
@@ -372,11 +372,11 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">% Fixas</CardTitle>
-            <Percent className="h-4 w-4 text-purple-500" />
+            <CardTitle className="metric-label">% Fixas</CardTitle>
+            <Percent className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
+            <div className="metric-value">
               {data.currentMonth.fixedPercentage.toFixed(1)}%
             </div>
           </CardContent>
@@ -384,11 +384,11 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-500" />
+            <CardTitle className="metric-label">Total</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="metric-value">
               {formatCurrency(data.currentMonth.total)}
             </div>
           </CardContent>
@@ -404,7 +404,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
           {data.monthlyBreakdown.length > 0 ? (
             <FixedVariableChart data={data.monthlyBreakdown} />
           ) : (
-            <div className="flex h-64 items-center justify-center text-gray-500">
+            <div className="flex h-64 items-center justify-center text-muted-foreground">
               Sem dados para exibir
             </div>
           )}
@@ -424,7 +424,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">{expense.categoryName}</div>
+                      <div className="text-xs text-muted-foreground">{expense.categoryName}</div>
                     </div>
                     <span className="font-semibold text-sm">
                       {formatCurrency(expense.amount)}
@@ -433,7 +433,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa fixa neste mês
               </div>
             )}
@@ -451,7 +451,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                   <div key={idx} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-sm">{expense.description}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-muted-foreground">
                         {expense.categoryName} - {formatDate(parseDateLocal(expense.date))}
                       </div>
                     </div>
@@ -462,7 +462,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-32 items-center justify-center text-gray-500 text-sm">
+              <div className="flex h-32 items-center justify-center text-muted-foreground text-sm">
                 Nenhuma despesa variável neste mês
               </div>
             )}

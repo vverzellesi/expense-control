@@ -117,21 +117,21 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   };
 
   const sidebarContent = (
-    <div className="flex h-full w-64 flex-col border-r bg-white">
+    <div className="flex h-full w-64 flex-col border-r bg-card">
       {/* Header with close button on mobile */}
       <div className="flex h-16 items-center justify-between border-b px-6">
         <div className="flex items-center gap-2">
           <Image src="/logo-icon.svg" alt="MyPocket" width={28} height={28} />
-          <h1 className="text-xl font-bold text-gray-900">MyPocket</h1>
+          <h1 className="page-title">MyPocket</h1>
         </div>
         {/* Close button - only visible in mobile drawer */}
         {onClose && (
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-gray-100 md:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-muted md:hidden"
             aria-label="Fechar menu"
           >
-            <X className="h-5 w-5 text-gray-600" />
+            <X className="h-5 w-5 text-muted-foreground" />
           </button>
         )}
       </div>
@@ -151,14 +151,14 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-emerald-50 text-emerald-700 border-l-2 border-emerald-600 -ml-[2px]"
-                  : "text-gray-600 hover:bg-emerald-50/50 hover:text-gray-900"
+                  ? "bg-primary-soft text-primary border-l-2 border-primary -ml-[2px]"
+                  : "text-muted-foreground hover:bg-primary-soft hover:text-foreground"
               )}
             >
               <item.icon className="h-5 w-5" />
               <span className="flex-1">{item.name}</span>
               {showAlertBadge && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning text-xs font-bold text-white">
                   {alertCount}
                 </span>
               )}
@@ -175,7 +175,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             setShowBugReport(true);
             handleNavClick();
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-emerald-50/50 hover:text-gray-900"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
           title="Reportar um bug"
         >
           <Bug className="h-5 w-5" />
@@ -186,7 +186,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             setShowOnboarding(true);
             handleNavClick();
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-emerald-50/50 hover:text-gray-900"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
           title="Ver tutorial"
         >
           <HelpCircle className="h-5 w-5" />
@@ -195,7 +195,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         <Link
           href="/settings"
           onClick={handleNavClick}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-emerald-50/50 hover:text-gray-900"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
         >
           <Settings className="h-5 w-5" />
           Configurações
@@ -206,7 +206,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
       {session?.user && (
         <div className="border-t p-3">
           <div className="flex items-center gap-3 px-3 py-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
               {session.user.image ? (
                 <img
                   src={session.user.image}
@@ -214,21 +214,21 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                   className="h-8 w-8 rounded-full"
                 />
               ) : (
-                <User className="h-4 w-4 text-emerald-600" />
+                <User className="h-4 w-4 text-primary" />
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">
+              <p className="text-sm font-medium text-foreground truncate">
                 {session.user.name || "Usuário"}
               </p>
-              <p className="text-xs text-gray-500 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {session.user.email}
               </p>
             </div>
           </div>
           <button
             onClick={() => signOut({ callbackUrl: "/auth/login" })}
-            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-emerald-50/50 hover:text-gray-900"
+            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
           >
             <LogOut className="h-5 w-5" />
             Sair

@@ -345,9 +345,9 @@ export default function InvestmentsPage() {
   if (!permissions.loading && !permissions.canViewInvestments) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
-        <ShieldAlert className="h-12 w-12 text-gray-400 mb-4" />
-        <h2 className="text-xl font-semibold text-gray-900">Sem acesso</h2>
-        <p className="mt-2 text-sm text-gray-500">
+        <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
+        <h2 className="text-xl font-semibold text-foreground">Sem acesso</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Você não tem permissão para visualizar investimentos neste espaço.
         </p>
       </div>
@@ -358,7 +358,7 @@ export default function InvestmentsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Investimentos</h1>
+        <h1 className="page-title">Investimentos</h1>
         <Button onClick={() => setIsFormOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
           <span className="hidden sm:inline">Novo Investimento</span>
@@ -369,37 +369,37 @@ export default function InvestmentsPage() {
       {/* Summary Cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
         {/* Patrimônio Total */}
-        <Card className="border-emerald-200 bg-emerald-50">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-emerald-800">
+            <CardTitle className="metric-label">
               Patrimônio Total
             </CardTitle>
-            <Wallet className="h-4 w-4 text-emerald-600" />
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-900">
+            <div className="metric-value">
               {summary ? formatCurrency(summary.totalValue) : "R$ 0,00"}
             </div>
-            <p className="text-xs text-emerald-600">
+            <p className="text-xs text-muted-foreground">
               {summary?.investmentCount || 0} investimento{(summary?.investmentCount || 0) !== 1 ? "s" : ""}
             </p>
           </CardContent>
         </Card>
 
         {/* Total Investido */}
-        <Card className="border-blue-200 bg-blue-50">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-blue-800">
+            <CardTitle className="metric-label">
               Total Investido
             </CardTitle>
-            <PiggyBank className="h-4 w-4 text-blue-600" />
+            <PiggyBank className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-900">
+            <div className="metric-value">
               {summary ? formatCurrency(summary.totalInvested) : "R$ 0,00"}
             </div>
             {summary && summary.totalWithdrawn > 0 && (
-              <p className="text-xs text-blue-600">
+              <p className="text-xs text-muted-foreground">
                 Retirado: {formatCurrency(summary.totalWithdrawn)}
               </p>
             )}
@@ -407,22 +407,22 @@ export default function InvestmentsPage() {
         </Card>
 
         {/* Rendimento Total */}
-        <Card className={isPositiveReturn ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}>
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className={`text-sm font-medium ${isPositiveReturn ? "text-green-800" : "text-red-800"}`}>
+            <CardTitle className="metric-label">
               Rendimento Total
             </CardTitle>
             {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-600" />
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-600" />
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
             )}
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${isPositiveReturn ? "text-green-900" : "text-red-900"}`}>
+            <div className={`metric-value ${isPositiveReturn ? "text-positive" : "text-destructive"}`}>
               {summary ? formatCurrency(summary.totalReturn) : "R$ 0,00"}
             </div>
-            <p className={`text-xs ${isPositiveReturn ? "text-green-600" : "text-red-600"}`}>
+            <p className={`text-xs ${isPositiveReturn ? "text-positive" : "text-destructive"}`}>
               {isPositiveReturn ? "+" : ""}{summary?.totalReturnPercent?.toFixed(2) ?? "0.00"}%
             </p>
           </CardContent>
@@ -476,16 +476,16 @@ export default function InvestmentsPage() {
 
       {/* Investment List */}
       {loading ? (
-        <div className="text-center text-gray-500 py-8">Carregando...</div>
+        <div className="text-center text-muted-foreground py-8">Carregando...</div>
       ) : sortedInvestments.length === 0 ? (
         <Card>
           <CardContent className="py-12">
             <div className="text-center">
-              <PiggyBank className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-4 text-lg font-medium text-gray-900">
+              <PiggyBank className="mx-auto h-12 w-12 text-muted-foreground" />
+              <h3 className="mt-4 text-lg font-medium text-foreground">
                 Nenhum investimento encontrado
               </h3>
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted-foreground">
                 {filterCategory !== "all"
                   ? "Nenhum investimento nesta categoria. Tente outra categoria ou crie um novo investimento."
                   : "Comece a registrar seus investimentos para acompanhar seu patrimônio."}
@@ -521,7 +521,7 @@ export default function InvestmentsPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 bg-white/80 hover:bg-white"
+                  className="h-8 w-8 bg-card/80 hover:bg-card"
                   onClick={() => handleEdit(investment)}
                 >
                   <Pencil className="h-4 w-4" />
@@ -529,10 +529,10 @@ export default function InvestmentsPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 bg-white/80 hover:bg-white"
+                  className="h-8 w-8 bg-card/80 hover:bg-card"
                   onClick={() => setDeletingInvestment(investment)}
                 >
-                  <Trash2 className="h-4 w-4 text-red-500" />
+                  <Trash2 className="h-4 w-4 text-muted-foreground" />
                 </Button>
               </div>
             </div>
@@ -568,7 +568,7 @@ export default function InvestmentsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -588,10 +588,10 @@ export default function InvestmentsPage() {
             <DialogTitle>Realizar Aporte</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-lg bg-gray-50 p-3">
-              <p className="text-sm text-gray-600">Investimento</p>
+            <div className="rounded-lg bg-muted/50 p-3">
+              <p className="text-sm text-muted-foreground">Investimento</p>
               <p className="font-medium">{depositInvestment?.name}</p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Valor atual: {depositInvestment ? formatCurrency(depositInvestment.currentValue) : ""}
               </p>
             </div>
@@ -640,10 +640,10 @@ export default function InvestmentsPage() {
             <DialogTitle>Realizar Resgate</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-lg bg-gray-50 p-3">
-              <p className="text-sm text-gray-600">Investimento</p>
+            <div className="rounded-lg bg-muted/50 p-3">
+              <p className="text-sm text-muted-foreground">Investimento</p>
               <p className="font-medium">{withdrawInvestment?.name}</p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Valor disponível: {withdrawInvestment ? formatCurrency(withdrawInvestment.currentValue) : ""}
               </p>
             </div>
@@ -692,10 +692,10 @@ export default function InvestmentsPage() {
             <DialogTitle>Atualizar Valor</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-lg bg-gray-50 p-3">
-              <p className="text-sm text-gray-600">Investimento</p>
+            <div className="rounded-lg bg-muted/50 p-3">
+              <p className="text-sm text-muted-foreground">Investimento</p>
               <p className="font-medium">{updateValueInvestment?.name}</p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Valor atual: {updateValueInvestment ? formatCurrency(updateValueInvestment.currentValue) : ""}
               </p>
             </div>
@@ -706,7 +706,7 @@ export default function InvestmentsPage() {
                 value={operationAmount}
                 onChange={setOperationAmount}
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Use esta opção para atualizar o valor de mercado do investimento
                 (rendimentos, valorização/desvalorização).
               </p>

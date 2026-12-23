@@ -34,9 +34,9 @@ export function CategoryPieChart({ data, onCategoryClick }: Props) {
         <Pie
           data={chartData}
           cx="50%"
-          cy={isMobile ? "30%" : "50%"}
-          innerRadius={isMobile ? 35 : 60}
-          outerRadius={isMobile ? 60 : 100}
+          cy={isMobile ? "36%" : "50%"}
+          innerRadius={isMobile ? 58 : 66}
+          outerRadius={isMobile ? 94 : 100}
           paddingAngle={2}
           dataKey="value"
           onClick={onCategoryClick ? (_data: unknown, index: number) => {
@@ -53,11 +53,6 @@ export function CategoryPieChart({ data, onCategoryClick }: Props) {
             const percentage = props.payload?.percentage;
             return `${formatCurrency(value)} (${percentage?.toFixed(1)}%)`;
           }}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           layout={isMobile ? "horizontal" : "vertical"}
@@ -65,7 +60,7 @@ export function CategoryPieChart({ data, onCategoryClick }: Props) {
           verticalAlign={isMobile ? "bottom" : "middle"}
           wrapperStyle={isMobile ? { paddingTop: "10px" } : undefined}
           formatter={(value) => (
-            <span className={isMobile ? "text-xs text-gray-600" : "text-sm text-gray-600"}>{value}</span>
+            <span className={isMobile ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{value}</span>
           )}
         />
       </PieChart>

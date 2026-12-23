@@ -108,9 +108,9 @@ export function RegisterPurchaseDialog({
 
         <div className="space-y-4 py-4">
           {/* Summary */}
-          <div className="rounded-lg bg-gray-50 p-4">
-            <p className="font-medium text-gray-900">{description}</p>
-            <p className="text-sm text-gray-500 mt-1">
+          <div className="rounded-lg bg-muted/50 p-4">
+            <p className="font-medium text-foreground">{description}</p>
+            <p className="text-sm text-muted-foreground mt-1">
               {totalInstallments > 1
                 ? `${totalInstallments}x ${formatCurrency(installmentAmount)} (total: ${formatCurrency(totalAmount)})`
                 : formatCurrency(totalAmount)}
@@ -161,7 +161,7 @@ export function RegisterPurchaseDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
             Cancelar
           </Button>
-          <Button onClick={handleRegister} disabled={loading} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={handleRegister} disabled={loading} className="bg-primary hover:bg-primary/90">
             {loading ? "Registrando..." : "Confirmar compra"}
           </Button>
         </DialogFooter>

@@ -49,14 +49,14 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.origins.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -83,7 +83,7 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
           {/* Mobile Card View */}
           <div className="md:hidden space-y-3">
             {data.origins.map((origin) => (
-              <div key={origin.origin} className="rounded-lg border p-3 space-y-2">
+              <div key={origin.origin} className="rounded-md bg-muted/50 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-medium text-sm">{origin.origin}</div>
                   <div className="text-sm font-semibold">{formatCurrency(origin.totalExpense)}</div>
@@ -98,7 +98,7 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
                 </div>
               </div>
             ))}
-            <div className="rounded-lg border bg-muted/50 p-3">
+            <div className="rounded-md bg-muted p-3">
               <div className="flex items-center justify-between text-sm font-semibold">
                 <span>Total</span>
                 <span>{formatCurrency(data.totalExpense)}</span>
@@ -115,7 +115,7 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-gray-500">
+                <tr className="border-b text-left text-muted-foreground">
                   <th className="pb-3 font-medium">Origem</th>
                   <th className="pb-3 font-medium text-right">Total</th>
                   <th className="pb-3 font-medium text-right">Qtd</th>

@@ -59,7 +59,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
@@ -70,13 +70,13 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Total de Receitas
             </CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="metric-value text-positive">
               {formatCurrency(data?.summary.income || 0)}
             </div>
           </CardContent>
@@ -84,13 +84,13 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Total de Despesas
             </CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value">
               {formatCurrency(data?.summary.expense || 0)}
             </div>
           </CardContent>
@@ -98,14 +98,14 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Saldo do Mês</CardTitle>
+            <CardTitle className="metric-label">Saldo do Mês</CardTitle>
           </CardHeader>
           <CardContent>
             <div
-              className={`text-2xl font-bold ${
+              className={`metric-value ${
                 (data?.summary.balance || 0) >= 0
-                  ? "text-green-600"
-                  : "text-red-600"
+                  ? "text-positive"
+                  : "text-destructive"
               }`}
             >
               {formatCurrency(data?.summary.balance || 0)}
@@ -124,7 +124,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
             {data?.categoryBreakdown && data.categoryBreakdown.length > 0 ? (
               <CategoryPieChart data={data.categoryBreakdown} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Nenhuma despesa neste período
               </div>
             )}
@@ -139,7 +139,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
             {data?.monthlyData && data.monthlyData.length > 0 ? (
               <MonthlyBarChart data={data.monthlyData} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-gray-500">
+              <div className="flex h-64 items-center justify-center text-muted-foreground">
                 Sem dados para exibir
               </div>
             )}
@@ -169,7 +169,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="w-32">
-                      <div className="h-2 overflow-hidden rounded-full bg-gray-200">
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -179,7 +179,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
                         />
                       </div>
                     </div>
-                    <span className="min-w-[60px] text-right text-sm text-gray-500">
+                    <span className="min-w-[60px] text-right text-sm text-muted-foreground">
                       {item.percentage.toFixed(1)}%
                     </span>
                     <span className="min-w-[100px] text-right font-semibold">

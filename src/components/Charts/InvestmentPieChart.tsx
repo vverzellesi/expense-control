@@ -40,11 +40,6 @@ export function InvestmentPieChart({ data }: Props) {
             const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : "0.0";
             return `${formatCurrency(value)} (${percentage}%)`;
           }}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         {/* Center text showing total */}
         <text
@@ -52,12 +47,12 @@ export function InvestmentPieChart({ data }: Props) {
           y="50%"
           textAnchor="middle"
           dominantBaseline="middle"
-          className="fill-gray-900"
+          className="fill-foreground"
         >
           <tspan
             x="50%"
             dy="-0.5em"
-            className="text-xs fill-gray-500"
+            className="text-xs fill-muted-foreground"
             style={{ fontSize: "12px" }}
           >
             Total

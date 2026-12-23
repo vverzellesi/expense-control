@@ -47,7 +47,7 @@ export function SavingsHistoryChart({ data }: Props) {
         data={chartData}
         margin={isMobile ? { left: -10, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="label"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -72,11 +72,6 @@ export function SavingsHistoryChart({ data }: Props) {
             formatCurrency(value),
             name === "actual" ? "Economizado" : "Meta",
           ]}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           verticalAlign={isMobile ? "bottom" : "top"}
@@ -88,7 +83,7 @@ export function SavingsHistoryChart({ data }: Props) {
           {chartData.map((entry, index) => (
             <Cell
               key={`cell-${index}`}
-              fill={entry.isAchieved ? "#22c55e" : "#ef4444"}
+              fill={entry.isAchieved ? "hsl(var(--chart-income))" : "hsl(var(--chart-warning))"}
             />
           ))}
         </Bar>
@@ -96,7 +91,7 @@ export function SavingsHistoryChart({ data }: Props) {
           type="monotone"
           dataKey="goal"
           name="goal"
-          stroke="#9ca3af"
+          stroke="hsl(var(--muted-foreground))"
           strokeDasharray="5 5"
           strokeWidth={2}
           dot={false}

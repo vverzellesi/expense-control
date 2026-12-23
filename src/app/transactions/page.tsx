@@ -369,21 +369,21 @@ function TransactionsContent() {
   const balance = totalIncome - totalExpense;
 
   const typeButtons = [
-    { value: "all", label: "Todos", activeClass: "bg-emerald-600 text-white border-emerald-600" },
-    { value: "EXPENSE", label: "Despesa", activeClass: "bg-red-500 text-white border-red-500" },
-    { value: "INCOME", label: "Receita", activeClass: "bg-green-500 text-white border-green-500" },
-    { value: "TRANSFER", label: "Transferência", activeClass: "bg-blue-500 text-white border-blue-500" },
+    { value: "all", label: "Todos", activeClass: "bg-primary text-primary-foreground" },
+    { value: "EXPENSE", label: "Despesa", activeClass: "bg-foreground text-background" },
+    { value: "INCOME", label: "Receita", activeClass: "bg-positive text-positive-foreground" },
+    { value: "TRANSFER", label: "Transferência", activeClass: "bg-info text-info-foreground" },
   ];
 
   return (
     <div className="space-y-4 overflow-x-hidden">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Transações</h1>
+        <h1 className="page-title">Transações</h1>
         <div className="flex flex-col sm:flex-row gap-2">
           <form onSubmit={handleSearch} className="relative flex">
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -394,7 +394,7 @@ function TransactionsContent() {
                 <button
                   type="button"
                   onClick={clearSearch}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -411,7 +411,7 @@ function TransactionsContent() {
               <Filter className="mr-2 h-4 w-4" />
               Filtros
               {activeFilterCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">
+                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
                   {activeFilterCount}
                 </span>
               )}
@@ -447,11 +447,11 @@ function TransactionsContent() {
       </div>
 
       {/* Desktop Filters - Always visible */}
-      <div className="hidden md:block rounded-lg border bg-gray-50/50 p-4">
+      <div className="hidden rounded-lg bg-card p-4 shadow-sm md:block">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           {/* Date Range */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Período</span>
+            <span className="text-xs font-medium text-muted-foreground">Período</span>
             <DateRangePicker
               startDate={filterStartDate}
               endDate={filterEndDate}
@@ -461,16 +461,16 @@ function TransactionsContent() {
 
           {/* Type - Button Group */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Tipo</span>
-            <div className="inline-flex rounded-lg border bg-white overflow-hidden">
+            <span className="text-xs font-medium text-muted-foreground">Tipo</span>
+            <div className="inline-flex h-10 overflow-hidden rounded-md border border-input bg-card">
               {typeButtons.map((btn) => (
                 <button
                   key={btn.value}
                   type="button"
-                  className={`px-3 py-[7px] text-sm font-medium transition-colors border-r last:border-r-0 ${
+                  className={`px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring border-r last:border-r-0 ${
                     filterType === btn.value
                       ? btn.activeClass
-                      : "text-gray-600 hover:bg-gray-100"
+                      : "text-muted-foreground hover:bg-muted"
                   }`}
                   onClick={() => setFilterType(btn.value)}
                 >
@@ -482,9 +482,9 @@ function TransactionsContent() {
 
           {/* Category */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Categoria</span>
+            <span className="text-xs font-medium text-muted-foreground">Categoria</span>
             <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className={`w-[180px] bg-white ${filterCategory !== "all" ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
+              <SelectTrigger className={`w-[180px] bg-card ${filterCategory !== "all" ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent>
@@ -506,9 +506,9 @@ function TransactionsContent() {
 
           {/* Origin */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Origem</span>
+            <span className="text-xs font-medium text-muted-foreground">Origem</span>
             <Select value={filterOrigin} onValueChange={setFilterOrigin}>
-              <SelectTrigger className={`w-[160px] bg-white ${filterOrigin !== "all" ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
+              <SelectTrigger className={`w-[160px] bg-card ${filterOrigin !== "all" ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent>
@@ -524,7 +524,7 @@ function TransactionsContent() {
 
           {/* Amount Range */}
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500">Valor (R$)</span>
+            <span className="text-xs font-medium text-muted-foreground">Valor (R$)</span>
             <div className="flex items-center gap-1">
               <Input
                 type="number"
@@ -533,11 +533,11 @@ function TransactionsContent() {
                 onChange={(e) => setMinAmountInput(e.target.value)}
                 onBlur={() => handleAmountBlur("min")}
                 onKeyDown={(e) => handleAmountKeyDown(e, "min")}
-                className={`w-24 h-9 bg-white ${filterMinAmount ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}
+                className={`w-24 h-10 bg-card ${filterMinAmount ? "border-primary/30 ring-1 ring-primary/20" : ""}`}
                 min="0"
                 step="0.01"
               />
-              <span className="text-gray-400 text-sm">-</span>
+              <span className="text-muted-foreground text-sm">-</span>
               <Input
                 type="number"
                 placeholder="Máx"
@@ -545,7 +545,7 @@ function TransactionsContent() {
                 onChange={(e) => setMaxAmountInput(e.target.value)}
                 onBlur={() => handleAmountBlur("max")}
                 onKeyDown={(e) => handleAmountKeyDown(e, "max")}
-                className={`w-24 h-9 bg-white ${filterMaxAmount ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}
+                className={`w-24 h-10 bg-card ${filterMaxAmount ? "border-primary/30 ring-1 ring-primary/20" : ""}`}
                 min="0"
                 step="0.01"
               />
@@ -575,9 +575,9 @@ function TransactionsContent() {
           {/* Tags */}
           {allTags.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-gray-500">Tag</span>
+              <span className="text-xs font-medium text-muted-foreground">Tag</span>
               <Select value={filterTag || "__all__"} onValueChange={(v) => setFilterTag(v === "__all__" ? "" : v)}>
-                <SelectTrigger className={`w-[140px] bg-white ${filterTag ? "border-emerald-300 ring-1 ring-emerald-100" : ""}`}>
+                <SelectTrigger className={`w-[140px] bg-card ${filterTag ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
                   <SelectValue placeholder="Todas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -601,7 +601,7 @@ function TransactionsContent() {
               variant="ghost"
               size="sm"
               onClick={clearAllFilters}
-              className="text-gray-500 hover:text-gray-700 pb-1"
+              className="text-muted-foreground hover:text-foreground pb-1"
             >
               <X className="mr-1 h-3 w-3" />
               Limpar filtros ({activeFilterCount})
@@ -620,7 +620,7 @@ function TransactionsContent() {
               onClick={() => setFilterCategory("all")}
             >
               {categories.find((c) => c.id === filterCategory)?.name || "Categoria"}
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {filterType !== "all" && (
@@ -630,7 +630,7 @@ function TransactionsContent() {
               onClick={() => setFilterType("all")}
             >
               {typeButtons.find((b) => b.value === filterType)?.label}
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {filterOrigin !== "all" && (
@@ -640,7 +640,7 @@ function TransactionsContent() {
               onClick={() => setFilterOrigin("all")}
             >
               {filterOrigin}
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {filterFixed && (
@@ -650,7 +650,7 @@ function TransactionsContent() {
               onClick={() => setFilterFixed(false)}
             >
               Fixas
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {filterInstallment && (
@@ -660,7 +660,7 @@ function TransactionsContent() {
               onClick={() => setFilterInstallment(false)}
             >
               Parceladas
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {filterTag && (
@@ -671,7 +671,7 @@ function TransactionsContent() {
             >
               <Tag className="h-3 w-3" />
               {filterTag}
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {(filterMinAmount || filterMaxAmount) && (
@@ -691,7 +691,7 @@ function TransactionsContent() {
                 : filterMinAmount
                   ? `A partir de R$ ${filterMinAmount}`
                   : `Até R$ ${filterMaxAmount}`}
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
           {searchQuery && (
@@ -701,7 +701,7 @@ function TransactionsContent() {
               onClick={clearSearch}
             >
               Busca: &quot;{searchQuery}&quot;
-              <X className="h-3 w-3 hover:text-red-500" />
+              <X className="h-3 w-3 hover:text-foreground" />
             </Badge>
           )}
         </div>
@@ -716,16 +716,16 @@ function TransactionsContent() {
           {!loading && transactions.length > 0 && (
             <div className="flex flex-wrap gap-4 text-sm">
               <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Receitas:</span>
-                <span className="font-semibold text-green-600">+{formatCurrency(totalIncome)}</span>
+                <span className="text-muted-foreground">Receitas:</span>
+                <span className="font-semibold text-positive">+{formatCurrency(totalIncome)}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Despesas:</span>
-                <span className="font-semibold text-red-600">-{formatCurrency(totalExpense)}</span>
+                <span className="text-muted-foreground">Despesas:</span>
+                <span className="font-semibold text-foreground">-{formatCurrency(totalExpense)}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Saldo:</span>
-                <span className={`font-semibold ${balance >= 0 ? "text-green-600" : "text-red-600"}`}>
+                <span className="text-muted-foreground">Saldo:</span>
+                <span className={`font-semibold ${balance >= 0 ? "text-positive" : "text-destructive"}`}>
                   {formatCurrency(balance)}
                 </span>
               </div>
@@ -734,9 +734,9 @@ function TransactionsContent() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-center text-gray-500">Carregando...</div>
+            <div className="text-center text-muted-foreground">Carregando...</div>
           ) : transactions.length === 0 ? (
-            <div className="text-center text-gray-500">
+            <div className="text-center text-muted-foreground">
               Nenhuma transação encontrada
             </div>
           ) : (
@@ -744,27 +744,25 @@ function TransactionsContent() {
               {groupedTransactions.map((group) => (
                 <div key={group.label}>
                   <div className="mb-3 flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
                       {group.label}
                     </h3>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-muted-foreground">
                       ({group.transactions.length})
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="divide-y">
                     {group.transactions.map((transaction) => (
                       <div
                         key={transaction.id}
-                        className="rounded-lg border p-4 hover:bg-gray-50"
+                        className="-mx-2 rounded-md px-2 py-3 transition-colors hover:bg-muted/60"
                       >
                         <div className="flex items-start gap-3">
                           {/* Category dot */}
-                          {transaction.category && (
-                            <div
-                              className="mt-1 h-4 w-4 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: transaction.category.color }}
-                            />
-                          )}
+                          <div
+                            className="mt-1.5 h-3 w-3 flex-shrink-0 rounded-full bg-border"
+                            style={transaction.category ? { backgroundColor: transaction.category.color } : undefined}
+                          />
 
                           {/* Main content - grows to fill space */}
                           <div className="min-w-0 flex-1">
@@ -776,10 +774,10 @@ function TransactionsContent() {
                               <div
                                 className={`flex-shrink-0 font-semibold ${
                                   transaction.type === "INCOME"
-                                    ? "text-green-600"
+                                    ? "text-positive"
                                     : transaction.type === "TRANSFER"
-                                    ? "text-gray-400"
-                                    : "text-red-600"
+                                    ? "text-muted-foreground"
+                                    : "text-foreground"
                                 }`}
                               >
                                 {transaction.type === "INCOME" ? "+" : ""}
@@ -788,7 +786,7 @@ function TransactionsContent() {
                             </div>
 
                             {/* Middle row: metadata */}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                               <span>{formatDate(transaction.date)}</span>
                               <span className="hidden sm:inline">-</span>
                               <span className="hidden sm:inline">{transaction.origin}</span>
@@ -798,15 +796,15 @@ function TransactionsContent() {
                                   <span className="hidden sm:inline">
                                     {transaction.category.name}
                                     {transaction.categoryTag && (
-                                      <span className="text-gray-400"> · {transaction.categoryTag.name}</span>
+                                      <span className="text-muted-foreground"> · {transaction.categoryTag.name}</span>
                                     )}
                                   </span>
                                 </>
                               )}
                               {/* Mobile: show origin and category as badges */}
-                              <span className="sm:hidden text-xs bg-gray-100 px-1.5 py-0.5 rounded">{transaction.origin}</span>
+                              <span className="sm:hidden text-xs bg-muted px-1.5 py-0.5 rounded">{transaction.origin}</span>
                               {transaction.category && (
-                                <span className="sm:hidden text-xs bg-gray-100 px-1.5 py-0.5 rounded">
+                                <span className="sm:hidden text-xs bg-muted px-1.5 py-0.5 rounded">
                                   {transaction.category.name}
                                   {transaction.categoryTag && ` · ${transaction.categoryTag.name}`}
                                 </span>
@@ -823,7 +821,7 @@ function TransactionsContent() {
                                   </Badge>
                                 )}
                                 {transaction.recurringExpenseId && (
-                                  <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
+                                  <Badge variant="outline" className="text-xs bg-muted text-muted-foreground border-border">
                                     <Repeat className="mr-1 h-3 w-3" />
                                     Recorrente
                                   </Badge>
@@ -838,7 +836,7 @@ function TransactionsContent() {
                                       <Badge
                                         key={tag}
                                         variant="outline"
-                                        className="cursor-pointer bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 text-xs"
+                                        className="cursor-pointer border-transparent bg-muted text-muted-foreground hover:text-foreground text-xs"
                                         onClick={() => setFilterTag(tag)}
                                       >
                                         <Tag className="mr-1 h-3 w-3" />
@@ -861,7 +859,7 @@ function TransactionsContent() {
                                     setIsFormOpen(true);
                                   }}
                                 >
-                                  <Pencil className="h-4 w-4" />
+                                  <Pencil className="h-4 w-4 text-muted-foreground" />
                                 </Button>
                                 {!transaction.recurringExpenseId && !transaction.isInstallment && !transaction.installmentId && (
                                   <Button
@@ -871,7 +869,7 @@ function TransactionsContent() {
                                     onClick={() => setMakingRecurring(transaction)}
                                     title="Tornar recorrente"
                                   >
-                                    <Repeat className="h-4 w-4 text-blue-500" />
+                                    <Repeat className="h-4 w-4 text-muted-foreground" />
                                   </Button>
                                 )}
                                 <Button
@@ -880,7 +878,7 @@ function TransactionsContent() {
                                   className="h-8 w-8"
                                   onClick={() => setDeletingId(transaction.id)}
                                 >
-                                  <Trash2 className="h-4 w-4 text-red-500" />
+                                  <Trash2 className="h-4 w-4 text-muted-foreground" />
                                 </Button>
                               </div>
                             </div>
@@ -908,7 +906,7 @@ function TransactionsContent() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600">
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -926,14 +924,14 @@ function TransactionsContent() {
                   Deseja criar uma despesa recorrente a partir desta transação?
                 </p>
                 {makingRecurring && (
-                  <div className="rounded-lg bg-gray-50 p-3 text-sm">
+                  <div className="rounded-lg bg-muted/50 p-3 text-sm">
                     <p><strong>Descrição:</strong> {makingRecurring.description}</p>
                     <p><strong>Valor:</strong> {formatCurrency(Math.abs(makingRecurring.amount))}</p>
                     <p><strong>Dia do mês:</strong> {new Date(makingRecurring.date).getDate()}</p>
                     <p><strong>Origem:</strong> {makingRecurring.origin}</p>
                   </div>
                 )}
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   A transação será vinculada à nova despesa recorrente e marcada como fixa.
                 </p>
               </div>
@@ -975,7 +973,7 @@ function TransactionsContent() {
 
 export default function TransactionsPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center"><div className="text-gray-500">Carregando...</div></div>}>
+    <Suspense fallback={<div className="flex h-full items-center justify-center"><div className="text-muted-foreground">Carregando...</div></div>}>
       <TransactionsContent />
     </Suspense>
   );

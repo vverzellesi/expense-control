@@ -57,14 +57,14 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -76,11 +76,11 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Maior Gasto</CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-500" />
+            <CardTitle className="metric-label">Maior Gasto</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value">
               {formatCurrency(data.summary.highestDay.total)}
             </div>
             {data.summary.highestDay.date && (
@@ -93,11 +93,11 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Menor Gasto</CardTitle>
-            <TrendingDown className="h-4 w-4 text-green-500" />
+            <CardTitle className="metric-label">Menor Gasto</CardTitle>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="metric-value">
               {formatCurrency(data.summary.lowestDay.total)}
             </div>
             {data.summary.lowestDay.date && (
@@ -110,11 +110,11 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Média Diária</CardTitle>
-            <Calendar className="h-4 w-4 text-blue-500" />
+            <CardTitle className="metric-label">Média Diária</CardTitle>
+            <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(data.summary.averageDaily)}
             </div>
           </CardContent>
@@ -122,11 +122,11 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Dias sem Gasto</CardTitle>
-            <Hash className="h-4 w-4 text-emerald-500" />
+            <CardTitle className="metric-label">Dias sem Gasto</CardTitle>
+            <Hash className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
+            <div className="metric-value">
               {data.summary.zeroDays}
             </div>
             <p className="text-xs text-muted-foreground">

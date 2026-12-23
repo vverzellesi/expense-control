@@ -23,7 +23,7 @@ const CARD_COLORS = [
   "#3B82F6", // blue
   "#F59E0B", // amber
   "#8B5CF6", // violet
-  "#EF4444", // red
+  "#64748B", // slate
   "#06B6D4", // cyan
   "#EC4899", // pink
   "#F97316", // orange
@@ -45,7 +45,7 @@ function ProportionalBar({ cards, totalAllCards }: { cards: CardSummary[]; total
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Distribuição por Cartão</CardTitle>
+        <CardTitle>Distribuição por Cartão</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={50}>
@@ -72,7 +72,7 @@ function ProportionalBar({ cards, totalAllCards }: { cards: CardSummary[]; total
                 className="w-3 h-3 rounded-sm"
                 style={{ backgroundColor: CARD_COLORS[i % CARD_COLORS.length] }}
               />
-              <span className="text-gray-600">
+              <span className="text-muted-foreground">
                 {card.name} ({totalAllCards > 0 ? Math.round((card.currentMonth.total / totalAllCards) * 100) : 0}%)
               </span>
             </div>
@@ -133,9 +133,9 @@ export default function CartoesPage() {
   ];
 
   const statusColors = {
-    healthy: "bg-emerald-100 text-emerald-800",
-    warning: "bg-amber-100 text-amber-800",
-    critical: "bg-red-100 text-red-800",
+    healthy: "bg-primary-soft text-primary",
+    warning: "bg-warning-soft text-warning",
+    critical: "bg-destructive-soft text-destructive",
   };
 
   const statusLabels = {
@@ -148,7 +148,7 @@ export default function CartoesPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl sm:text-2xl font-bold">Cartões</h1>
+        <h1 className="page-title">Cartões</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={handlePrevMonth}>
             <ChevronLeft className="h-4 w-4" />
@@ -173,11 +173,11 @@ export default function CartoesPage() {
       ) : !data || data.cards.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <Wallet className="h-12 w-12 text-gray-300 mb-4" />
-            <p className="text-gray-500 text-lg font-medium">
+            <Wallet className="h-12 w-12 text-muted-foreground mb-4" />
+            <p className="text-muted-foreground text-lg font-medium">
               Nenhum cartão de crédito cadastrado
             </p>
-            <p className="text-gray-400 text-sm mt-1">
+            <p className="text-muted-foreground text-sm mt-1">
               Vá em Configurações &rarr; Origens e defina o tipo como &quot;Cartão de Crédito&quot;
             </p>
           </CardContent>
@@ -186,17 +186,17 @@ export default function CartoesPage() {
         <>
           {/* Total */}
           <Card>
-            <CardContent className="flex items-center justify-between p-6">
+            <CardContent className="flex items-center justify-between gap-4 p-[var(--space-card)]">
               <div>
-                <p className="text-sm text-gray-500">Total de todos os cartões</p>
-                <p className="text-2xl font-bold text-red-600">
+                <p className="text-sm text-muted-foreground">Total de todos os cartões</p>
+                <p className="metric-value">
                   {formatCurrency(data.totals.totalAllCards)}
                 </p>
               </div>
               {data.totals.projectedNextMonth > 0 && (
                 <div className="text-right">
-                  <p className="text-sm text-gray-500">Projeção próximo mês</p>
-                  <p className="text-lg font-semibold text-gray-700">
+                  <p className="text-sm text-muted-foreground">Projeção próximo mês</p>
+                  <p className="text-lg font-semibold text-foreground">
                     {formatCurrency(data.totals.projectedNextMonth)}
                   </p>
                 </div>
@@ -213,28 +213,28 @@ export default function CartoesPage() {
               <Card key={card.id} className="cursor-pointer transition-shadow hover:shadow-md" onClick={() => router.push(`/transactions?origin=${encodeURIComponent(card.name)}`)}>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-base">{card.name}</CardTitle>
-                    <Badge variant="outline" className={statusColors[card.currentMonth.status]}>
+                    <CardTitle>{card.name}</CardTitle>
+                    <Badge variant="outline" className={"border-transparent " + statusColors[card.currentMonth.status]}>
                       {statusLabels[card.currentMonth.status]}
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="text-2xl font-bold">
+                  <p className="metric-value">
                     {formatCurrency(card.currentMonth.total)}
                   </p>
 
                   {/* Breakdown */}
                   <div className="space-y-1 text-sm">
-                    <div className="flex justify-between text-gray-600">
+                    <div className="flex justify-between text-muted-foreground">
                       <span>Parcelas</span>
                       <span>{formatCurrency(card.currentMonth.installmentTotal)}</span>
                     </div>
-                    <div className="flex justify-between text-gray-600">
+                    <div className="flex justify-between text-muted-foreground">
                       <span>Gastos novos</span>
                       <span>{formatCurrency(card.currentMonth.newExpenseTotal)}</span>
                     </div>
-                    <div className="flex justify-between text-gray-600">
+                    <div className="flex justify-between text-muted-foreground">
                       <span>Fixos</span>
                       <span>{formatCurrency(card.currentMonth.fixedTotal)}</span>
                     </div>
@@ -243,7 +243,7 @@ export default function CartoesPage() {
                   {/* Limit Progress */}
                   {card.creditLimit && card.currentMonth.limitUsedPercent !== null && (
                     <div className="space-y-1">
-                      <div className="flex justify-between text-xs text-gray-500">
+                      <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Limite usado</span>
                         <span>{card.currentMonth.limitUsedPercent}%</span>
                       </div>
@@ -251,7 +251,7 @@ export default function CartoesPage() {
                         value={Math.min(card.currentMonth.limitUsedPercent, 100)}
                         className="h-2"
                       />
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-muted-foreground">
                         Limite: {formatCurrency(card.creditLimit)}
                       </p>
                     </div>
@@ -260,7 +260,7 @@ export default function CartoesPage() {
                   {/* Projection */}
                   {card.projection.estimatedTotal > 0 && (
                     <div className="pt-2 border-t">
-                      <p className="text-xs text-gray-500">Próximo mês (estimado)</p>
+                      <p className="text-xs text-muted-foreground">Próximo mês (estimado)</p>
                       <p className="text-sm font-medium">
                         {formatCurrency(card.projection.estimatedTotal)}
                       </p>
@@ -279,14 +279,14 @@ export default function CartoesPage() {
 
             if (!hasAnyRates) {
               return (
-                <Card className="border-dashed border-amber-300 bg-amber-50">
-                  <CardContent className="flex items-center gap-3 p-6">
-                    <Info className="h-5 w-5 text-amber-600 flex-shrink-0" />
+                <Card>
+                  <CardContent className="flex items-center gap-3 p-[var(--space-card)]">
+                    <Info className="h-5 w-5 text-warning flex-shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-amber-800">
+                      <p className="text-sm font-medium">
                         Configure as taxas dos seus cartões
                       </p>
-                      <p className="text-xs text-amber-600 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Vá em Configurações → Origens e edite cada cartão para informar taxas de juros. Isso permite comparar custos entre cartões.
                       </p>
                     </div>
@@ -306,17 +306,17 @@ export default function CartoesPage() {
             return (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Comparativo de Taxas</CardTitle>
+                  <CardTitle>Comparativo de Taxas</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {/* Mobile Card View */}
                   <div className="md:hidden space-y-3">
                     {data.cards.map((card) => (
-                      <div key={card.id} className="rounded-lg border bg-white p-4 space-y-2">
+                      <div key={card.id} className="rounded-md bg-muted/50 p-4 space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="font-medium text-sm">{card.name}</div>
                           {bestForParcelamento?.id === card.id && (
-                            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+                            <Badge variant="outline" className="border-transparent bg-primary-soft text-primary">
                               Parcelar
                             </Badge>
                           )}
@@ -356,29 +356,29 @@ export default function CartoesPage() {
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b">
-                          <th className="text-left py-2 pr-4 font-medium text-gray-500">Cartão</th>
-                          <th className="text-right py-2 px-4 font-medium text-gray-500">Rotativo (%/mês)</th>
-                          <th className="text-right py-2 px-4 font-medium text-gray-500">Parcelamento (%)</th>
-                          <th className="text-right py-2 px-4 font-medium text-gray-500">CET Anual (%)</th>
-                          <th className="text-left py-2 pl-4 font-medium text-gray-500">Melhor para</th>
+                          <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Cartão</th>
+                          <th className="text-right py-2 px-4 font-medium text-muted-foreground">Rotativo (%/mês)</th>
+                          <th className="text-right py-2 px-4 font-medium text-muted-foreground">Parcelamento (%)</th>
+                          <th className="text-right py-2 px-4 font-medium text-muted-foreground">CET Anual (%)</th>
+                          <th className="text-left py-2 pl-4 font-medium text-muted-foreground">Melhor para</th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.cards.map((card) => (
                           <tr key={card.id} className="border-b last:border-0">
                             <td className="py-2 pr-4 font-medium">{card.name}</td>
-                            <td className="text-right py-2 px-4 text-gray-600">
+                            <td className="text-right py-2 px-4 text-muted-foreground">
                               {card.rates.rotativoRateMonth !== null ? `${card.rates.rotativoRateMonth}%` : "\u2014"}
                             </td>
-                            <td className="text-right py-2 px-4 text-gray-600">
+                            <td className="text-right py-2 px-4 text-muted-foreground">
                               {card.rates.parcelamentoRate !== null ? `${card.rates.parcelamentoRate}%` : "\u2014"}
                             </td>
-                            <td className="text-right py-2 px-4 text-gray-600">
+                            <td className="text-right py-2 px-4 text-muted-foreground">
                               {card.rates.cetAnual !== null ? `${card.rates.cetAnual}%` : "\u2014"}
                             </td>
                             <td className="py-2 pl-4">
                               {bestForParcelamento?.id === card.id && (
-                                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+                                <Badge variant="outline" className="border-transparent bg-primary-soft text-primary">
                                   Parcelar
                                 </Badge>
                               )}

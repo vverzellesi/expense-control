@@ -42,7 +42,7 @@ export function CategoryTrendLineChart({ categories, months }: Props) {
         data={data}
         margin={isMobile ? { left: -10, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="month"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -64,11 +64,6 @@ export function CategoryTrendLineChart({ categories, months }: Props) {
         />
         <Tooltip
           formatter={(value: number) => formatCurrency(value)}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Legend
           layout="horizontal"

@@ -18,11 +18,11 @@ export function ImpactSummaryCards({ result, averageIncome }: ImpactSummaryCards
       {/* Parcela mensal */}
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-gray-500">Parcela mensal</p>
-          <p className="text-2xl font-bold text-emerald-600">
+          <p className="text-sm text-muted-foreground">Parcela mensal</p>
+          <p className="metric-value">
             {hasSimulation ? formatCurrency(result.monthlyInstallment) : "\u2014"}
           </p>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-muted-foreground">
             {hasSimulation ? "adicionado ao seu fluxo" : "preencha a simulação"}
           </p>
         </CardContent>
@@ -31,29 +31,29 @@ export function ImpactSummaryCards({ result, averageIncome }: ImpactSummaryCards
       {/* Mês mais apertado */}
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-gray-500">Mês mais apertado</p>
+          <p className="text-sm text-muted-foreground">Mês mais apertado</p>
           {hasSimulation && result.tightestMonth ? (
             <>
               <p className={cn(
-                "text-2xl font-bold",
+                "metric-value",
                 result.tightestMonth.freeBalance < 0
-                  ? "text-red-600"
+                  ? "text-destructive"
                   : result.tightestMonth.freeBalance < averageIncome * 0.1
-                    ? "text-yellow-600"
-                    : "text-gray-900"
+                    ? "text-warning"
+                    : "text-foreground"
               )}>
                 {result.tightestMonth.label}
               </p>
               <p className={cn(
                 "text-sm",
-                result.tightestMonth.freeBalance < 0 ? "text-red-500" : "text-gray-500"
+                result.tightestMonth.freeBalance < 0 ? "text-destructive" : "text-muted-foreground"
               )}>
                 {result.tightestMonth.freeBalance < 0 ? "Faltam " : "Sobram "}
                 {formatCurrency(Math.abs(result.tightestMonth.freeBalance))}
               </p>
             </>
           ) : (
-            <p className="text-2xl font-bold text-gray-300">{"\u2014"}</p>
+            <p className="metric-value text-muted-foreground">{"\u2014"}</p>
           )}
         </CardContent>
       </Card>
@@ -61,28 +61,28 @@ export function ImpactSummaryCards({ result, averageIncome }: ImpactSummaryCards
       {/* Comprometimento */}
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-gray-500">Comprometimento da renda</p>
+          <p className="text-sm text-muted-foreground">Comprometimento da renda</p>
           {hasSimulation ? (
             <div className="flex items-baseline gap-2">
-              <span className="text-lg text-gray-500">
+              <span className="text-lg text-muted-foreground">
                 {result.commitmentBefore.toFixed(0)}%
               </span>
-              <span className="text-gray-400">&rarr;</span>
+              <span className="text-muted-foreground">&rarr;</span>
               <span className={cn(
-                "text-2xl font-bold",
+                "metric-value",
                 result.commitmentAfter > 100
-                  ? "text-red-600"
+                  ? "text-destructive"
                   : result.commitmentAfter > 80
-                    ? "text-yellow-600"
-                    : "text-emerald-600"
+                    ? "text-warning"
+                    : "text-primary"
               )}>
                 {result.commitmentAfter.toFixed(0)}%
               </span>
             </div>
           ) : (
-            <p className="text-2xl font-bold text-gray-300">{"\u2014"}</p>
+            <p className="metric-value text-muted-foreground">{"\u2014"}</p>
           )}
-          <p className="text-xs text-gray-400">da renda média mensal</p>
+          <p className="text-xs text-muted-foreground">da renda média mensal</p>
         </CardContent>
       </Card>
     </div>

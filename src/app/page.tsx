@@ -11,7 +11,7 @@ import {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-card">
       <LandingNav />
       <main>
         <HeroSection />

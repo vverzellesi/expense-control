@@ -61,14 +61,14 @@ export function SavingsTab() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-gray-500">Carregando...</div>
+        <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem dados para exibir
       </div>
     );
@@ -90,11 +90,11 @@ export function SavingsTab() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Sequencia</CardTitle>
-            <Flame className="h-4 w-4 text-orange-500" />
+            <CardTitle className="metric-label">Sequência</CardTitle>
+            <Flame className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">
+            <div className="metric-value">
               {streak} {streak === 1 ? "mês" : "meses"}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -105,11 +105,11 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Melhor Mês</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <CardTitle className="metric-label">Melhor Mês</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="metric-value text-positive">
               {formatCurrency(bestMonth.actual)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -120,11 +120,11 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pior Mês</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <CardTitle className="metric-label">Pior Mês</CardTitle>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value">
               {formatCurrency(worstMonth.actual)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -135,13 +135,13 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="metric-label">
               Média Mensal
             </CardTitle>
-            <Target className="h-4 w-4 text-blue-500" />
+            <Target className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="metric-value">
               {formatCurrency(averageActual)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -170,15 +170,15 @@ export function SavingsTab() {
           {/* Mobile Card View */}
           <div className="md:hidden space-y-3">
             {data.map((entry) => (
-              <div key={entry.id} className="rounded-lg border p-3 space-y-2">
+              <div key={entry.id} className="rounded-md bg-muted/50 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-medium text-sm">
                     {MONTH_LABELS[entry.month - 1]}/{entry.year}
                   </div>
                   {entry.isAchieved ? (
-                    <CheckCircle className="h-5 w-5 text-green-500" />
+                    <CheckCircle className="h-5 w-5 text-positive" />
                   ) : (
-                    <XCircle className="h-5 w-5 text-red-400" />
+                    <XCircle className="h-5 w-5 text-destructive" />
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -189,7 +189,7 @@ export function SavingsTab() {
                   <span className="text-muted-foreground">Economizado:</span>
                   <span
                     className={`text-right font-semibold ${
-                      entry.isAchieved ? "text-green-600" : "text-red-600"
+                      entry.isAchieved ? "text-positive" : "text-destructive"
                     }`}
                   >
                     {formatCurrency(entry.actual)}
@@ -235,7 +235,7 @@ export function SavingsTab() {
                     </td>
                     <td
                       className={`py-3 text-right font-semibold ${
-                        entry.isAchieved ? "text-green-600" : "text-red-600"
+                        entry.isAchieved ? "text-positive" : "text-destructive"
                       }`}
                     >
                       {formatCurrency(entry.actual)}
@@ -245,9 +245,9 @@ export function SavingsTab() {
                     </td>
                     <td className="py-3 text-center">
                       {entry.isAchieved ? (
-                        <CheckCircle className="mx-auto h-5 w-5 text-green-500" />
+                        <CheckCircle className="mx-auto h-5 w-5 text-positive" />
                       ) : (
-                        <XCircle className="mx-auto h-5 w-5 text-red-400" />
+                        <XCircle className="mx-auto h-5 w-5 text-destructive" />
                       )}
                     </td>
                   </tr>

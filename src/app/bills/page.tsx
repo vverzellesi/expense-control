@@ -184,8 +184,8 @@ export default function BillsPage() {
     <div className="space-y-6 px-4 md:px-6 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-gray-900">Faturas</h1>
-          <p className="text-gray-500 text-sm sm:text-base">
+          <h1 className="page-title">Faturas</h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Visualize seus gastos por ciclo de fatura do cartão
           </p>
         </div>
@@ -240,7 +240,7 @@ export default function BillsPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <p className="text-sm text-gray-500 pb-2">
+              <p className="text-sm text-muted-foreground pb-2">
                 Período: dia {closingDay + 1} do mês anterior até dia {closingDay} do mês atual
               </p>
             </div>
@@ -252,25 +252,25 @@ export default function BillsPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Fatura Atual</CardTitle>
+            <CardTitle className="metric-label">Fatura Atual</CardTitle>
             <CreditCard className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="metric-value">
               {formatCurrency(currentBill?.total || 0)}
             </div>
             {currentBill && currentBill.changePercentage !== null && (
               <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                 {currentBill.changePercentage > 0 ? (
-                  <TrendingUp className="h-3 w-3 text-red-500" />
+                  <TrendingUp className="h-3 w-3 text-warning" />
                 ) : (
-                  <TrendingDown className="h-3 w-3 text-green-500" />
+                  <TrendingDown className="h-3 w-3 text-positive" />
                 )}
                 <span
                   className={
                     currentBill.changePercentage > 0
-                      ? "text-red-600"
-                      : "text-green-600"
+                      ? "text-warning"
+                      : "text-positive"
                   }
                 >
                   {currentBill.changePercentage > 0 ? "+" : ""}
@@ -284,11 +284,11 @@ export default function BillsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Média 6 meses</CardTitle>
+            <CardTitle className="metric-label">Média 6 meses</CardTitle>
             <Receipt className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(averageBill)}</div>
+            <div className="metric-value">{formatCurrency(averageBill)}</div>
             <p className="text-xs text-muted-foreground mt-1">
               Total: {formatCurrency(totalLast6Months)}
             </p>
@@ -297,11 +297,11 @@ export default function BillsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Transações</CardTitle>
+            <CardTitle className="metric-label">Transações</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="metric-value">
               {currentBill?.transactionCount || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -314,13 +314,13 @@ export default function BillsPage() {
       {/* Bills List */}
       {loading ? (
         <Card>
-          <CardContent className="py-8 text-center text-gray-500">
+          <CardContent className="py-8 text-center text-muted-foreground">
             Carregando faturas...
           </CardContent>
         </Card>
       ) : bills.length === 0 ? (
         <Card>
-          <CardContent className="py-8 text-center text-gray-500">
+          <CardContent className="py-8 text-center text-muted-foreground">
             Nenhuma fatura encontrada
           </CardContent>
         </Card>
@@ -335,16 +335,16 @@ export default function BillsPage() {
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 flex-wrap">
-                      <CardTitle className="text-lg">{bill.label}</CardTitle>
+                      <CardTitle>{bill.label}</CardTitle>
                       {index === 0 && (
                         <Badge className="bg-primary">Atual</Badge>
                       )}
                       {bill.carryover && (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
+                        <Badge variant="outline" className="bg-warning-soft text-warning border-warning/30">
                           Pagamento Parcial
                         </Badge>
                       )}
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-muted-foreground">
                         {formatPeriod(bill.startDate, bill.endDate)}
                       </span>
                     </div>
@@ -359,15 +359,15 @@ export default function BillsPage() {
                         Pagar Fatura
                       </Button>
                       <div className="text-right">
-                        <div className="text-xl font-bold text-red-600">
+                        <div className="text-xl font-bold text-foreground">
                           {formatCurrency(bill.total)}
                         </div>
                         {bill.changePercentage !== null && (
                           <span
                             className={`text-xs ${
                               bill.changePercentage > 0
-                                ? "text-red-600"
-                                : "text-green-600"
+                                ? "text-warning"
+                                : "text-positive"
                             }`}
                           >
                             {bill.changePercentage > 0 ? "+" : ""}
@@ -376,19 +376,19 @@ export default function BillsPage() {
                         )}
                       </div>
                       {expandedBill === index ? (
-                        <ChevronUp className="h-5 w-5 text-gray-400" />
+                        <ChevronUp className="h-5 w-5 text-muted-foreground" />
                       ) : (
-                        <ChevronDown className="h-5 w-5 text-gray-400" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground" />
                       )}
                     </div>
                   </div>
 
                   {/* Carryover badge info */}
                   {bill.carryover && (
-                    <div className="text-sm text-gray-600 border-l-2 border-amber-400 pl-3 ml-1">
+                    <div className="text-sm text-muted-foreground border-l-2 border-warning/30 pl-3 ml-1">
                       <div>Saldo anterior ({bill.carryover.fromBill}): <span className="font-medium">{formatCurrency(bill.carryover.amount)}</span></div>
                       {bill.carryover.interest > 0 && (
-                        <div>Juros: <span className="font-medium text-red-600">{formatCurrency(bill.carryover.interest)}</span></div>
+                        <div>Juros: <span className="font-medium text-destructive">{formatCurrency(bill.carryover.interest)}</span></div>
                       )}
                     </div>
                   )}
@@ -410,14 +410,14 @@ export default function BillsPage() {
                 <CardContent className="border-t pt-4">
                   {/* Category Breakdown */}
                   <div className="mb-6">
-                    <h4 className="text-sm font-medium text-gray-700 mb-3">
+                    <h4 className="text-sm font-medium text-foreground mb-3">
                       Por Categoria
                     </h4>
                     <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
                       {bill.categories.map((cat) => (
                         <div
                           key={cat.id}
-                          className="flex items-center justify-between p-2 rounded-lg bg-gray-50"
+                          className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
                         >
                           <div className="flex items-center gap-2">
                             <div
@@ -425,7 +425,7 @@ export default function BillsPage() {
                               style={{ backgroundColor: cat.color }}
                             />
                             <span className="text-sm">{cat.name}</span>
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-muted-foreground">
                               ({cat.count})
                             </span>
                           </div>
@@ -433,7 +433,7 @@ export default function BillsPage() {
                             <span className="text-sm font-medium">
                               {formatCurrency(cat.total)}
                             </span>
-                            <span className="text-xs text-gray-400 ml-1">
+                            <span className="text-xs text-muted-foreground ml-1">
                               ({cat.percentage.toFixed(0)}%)
                             </span>
                           </div>
@@ -444,7 +444,7 @@ export default function BillsPage() {
 
                   {/* Transactions Table - Desktop */}
                   <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-3">
+                    <h4 className="text-sm font-medium text-foreground mb-3">
                       Transações ({bill.transactionCount})
                     </h4>
 
@@ -453,7 +453,7 @@ export default function BillsPage() {
                       {bill.transactions.map((t) => (
                         <div
                           key={t.id}
-                          className="rounded-lg border bg-white p-4"
+                          className="rounded-md bg-muted/50 p-4"
                         >
                           {/* Row 1: Category dot + Description */}
                           <div className="flex items-start gap-2 mb-2">
@@ -461,17 +461,17 @@ export default function BillsPage() {
                               className="h-3 w-3 rounded-full mt-1 flex-shrink-0"
                               style={{ backgroundColor: t.categoryColor }}
                             />
-                            <p className="font-medium text-gray-900 truncate flex-1">
+                            <p className="font-medium text-foreground truncate flex-1">
                               {t.description}
                             </p>
                           </div>
 
                           {/* Row 2: Date and Amount */}
                           <div className="flex items-center justify-between mb-2">
-                            <span className="text-sm text-gray-500">
+                            <span className="text-sm text-muted-foreground">
                               {formatDate(t.date)}
                             </span>
-                            <span className="font-semibold text-red-600">
+                            <span className="font-semibold text-foreground">
                               {formatCurrency(t.amount)}
                             </span>
                           </div>
@@ -494,7 +494,7 @@ export default function BillsPage() {
                             {t.isInstallment && t.currentInstallment && (
                               <Badge
                                 variant="outline"
-                                className="text-xs bg-purple-50 text-purple-700 border-purple-200"
+                                className="text-xs bg-muted text-muted-foreground border-border"
                               >
                                 Parcela {t.currentInstallment}
                               </Badge>
@@ -527,7 +527,7 @@ export default function BillsPage() {
                                   {t.isInstallment && t.currentInstallment && (
                                     <Badge
                                       variant="outline"
-                                      className="text-xs bg-purple-50 text-purple-700"
+                                      className="text-xs bg-muted text-muted-foreground"
                                     >
                                       Parcela {t.currentInstallment}
                                     </Badge>
@@ -543,7 +543,7 @@ export default function BillsPage() {
                                   <span className="text-sm">{t.categoryName}</span>
                                 </div>
                               </TableCell>
-                              <TableCell className="text-right font-medium text-red-600">
+                              <TableCell className="text-right font-medium text-foreground">
                                 {formatCurrency(t.amount)}
                               </TableCell>
                             </TableRow>

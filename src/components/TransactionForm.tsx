@@ -158,8 +158,8 @@ export function TransactionForm({
         <div
           className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
             type === "EXPENSE"
-              ? "border-red-500 bg-red-50 text-red-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-foreground bg-muted text-foreground"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("EXPENSE")}
         >
@@ -168,8 +168,8 @@ export function TransactionForm({
         <div
           className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
             type === "INCOME"
-              ? "border-green-500 bg-green-50 text-green-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-positive bg-positive-soft text-positive"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("INCOME")}
         >
@@ -178,8 +178,8 @@ export function TransactionForm({
         <div
           className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
             type === "TRANSFER"
-              ? "border-gray-500 bg-gray-100 text-gray-700"
-              : "border-gray-200 hover:border-gray-300"
+              ? "border-border bg-muted text-foreground"
+              : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("TRANSFER")}
         >
@@ -266,7 +266,7 @@ export function TransactionForm({
           onChange={(e) => setTagsInput(e.target.value)}
           placeholder="Ex: trabalho, viagem, reunião"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Separe as tags por vírgula
         </p>
       </div>
@@ -296,7 +296,7 @@ export function TransactionForm({
           />
           <Label htmlFor="isInstallment">Compra parcelada</Label>
           {transaction?.installmentId && (
-            <span className="text-xs text-gray-500">(vinculada a grupo)</span>
+            <span className="text-xs text-muted-foreground">(vinculada a grupo)</span>
           )}
         </div>
 
@@ -327,7 +327,7 @@ export function TransactionForm({
               />
             </div>
             {!transaction && (
-              <p className="sm:col-span-2 text-xs text-gray-500">
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
                 {parseInt(currentInstallment) > 1
                   ? `Serão criadas ${parseInt(totalInstallments) - parseInt(currentInstallment) + 1} parcelas (${currentInstallment}/${totalInstallments} a ${totalInstallments}/${totalInstallments}) de `
                   : `Serão criadas ${totalInstallments} parcelas de `}
@@ -340,7 +340,7 @@ export function TransactionForm({
               </p>
             )}
             {transaction && !transaction.installmentId && (
-              <p className="sm:col-span-2 text-xs text-gray-500">
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
                 Parcela {currentInstallment} de {totalInstallments}
               </p>
             )}

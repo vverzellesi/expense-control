@@ -27,7 +27,7 @@ export function InvestmentCard({
     <Card className="flex flex-col">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-gray-900 truncate">
+          <h3 className="font-semibold text-foreground truncate">
             {investment.name}
           </h3>
           <InvestmentCategoryBadge
@@ -36,15 +36,15 @@ export function InvestmentCard({
           />
         </div>
         {investment.broker && (
-          <p className="text-xs text-gray-500">{investment.broker}</p>
+          <p className="text-xs text-muted-foreground">{investment.broker}</p>
         )}
       </CardHeader>
 
       <CardContent className="flex-1 space-y-4">
         {/* Current Value */}
         <div>
-          <p className="text-sm text-gray-500">Valor Atual</p>
-          <p className="text-2xl font-bold text-gray-900">
+          <p className="text-sm text-muted-foreground">Valor Atual</p>
+          <p className="metric-value text-foreground">
             {formatCurrency(investment.currentValue)}
           </p>
         </div>
@@ -53,13 +53,13 @@ export function InvestmentCard({
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
             {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-green-600" />
+              <TrendingUp className="h-4 w-4 text-positive" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-600" />
+              <TrendingDown className="h-4 w-4 text-destructive" />
             )}
             <span
               className={`text-sm font-medium ${
-                isPositiveReturn ? "text-green-600" : "text-red-600"
+                isPositiveReturn ? "text-positive" : "text-destructive"
               }`}
             >
               {formatCurrency(investment.totalReturn)}
@@ -67,7 +67,7 @@ export function InvestmentCard({
           </div>
           <span
             className={`text-sm font-semibold ${
-              isPositiveReturn ? "text-green-600" : "text-red-600"
+              isPositiveReturn ? "text-positive" : "text-destructive"
             }`}
           >
             ({isPositiveReturn ? "+" : ""}
@@ -79,26 +79,26 @@ export function InvestmentCard({
         {investment.goalAmount != null && investment.goalProgress != null && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-1 text-gray-600">
+              <div className="flex items-center gap-1 text-muted-foreground">
                 <Target className="h-4 w-4" />
                 <span>Meta</span>
               </div>
-              <span className="font-medium text-gray-900">
+              <span className="font-medium text-foreground">
                 {formatCurrency(investment.goalAmount)}
               </span>
             </div>
             <Progress
               value={Math.min(investment.goalProgress ?? 0, 100)}
-              className="h-2 [&>div]:bg-emerald-500"
+              className="h-2 [&>div]:bg-primary"
             />
-            <p className="text-xs text-gray-500 text-right">
+            <p className="text-xs text-muted-foreground text-right">
               {(investment.goalProgress ?? 0).toFixed(1)}% atingido
             </p>
           </div>
         )}
 
         {/* Total Invested Info */}
-        <div className="flex justify-between text-xs text-gray-500 pt-2 border-t">
+        <div className="flex justify-between text-xs text-muted-foreground pt-2 border-t">
           <span>Total Investido: {formatCurrency(investment.totalInvested)}</span>
           {investment.totalWithdrawn > 0 && (
             <span>Retirado: {formatCurrency(investment.totalWithdrawn)}</span>

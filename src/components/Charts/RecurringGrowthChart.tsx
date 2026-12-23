@@ -39,7 +39,7 @@ export function RecurringGrowthChart({ data }: Props) {
 
   if (chartData.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-gray-500">
+      <div className="flex h-64 items-center justify-center text-muted-foreground">
         Sem variação de preço no período
       </div>
     );
@@ -54,7 +54,7 @@ export function RecurringGrowthChart({ data }: Props) {
         layout="vertical"
         margin={isMobile ? { left: 10, right: 20 } : { left: 20, right: 30 }}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} />
         <XAxis
           type="number"
           tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -72,17 +72,12 @@ export function RecurringGrowthChart({ data }: Props) {
         />
         <Tooltip
           formatter={(value: number) => [`${value.toFixed(1)}%`, "Variação"]}
-          contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-          }}
         />
         <Bar dataKey="changePercent" name="changePercent" radius={[0, 4, 4, 0]}>
           {chartData.map((entry, index) => (
             <Cell
               key={`cell-${index}`}
-              fill={entry.changePercent > 0 ? "#ef4444" : "#22c55e"}
+              fill={entry.changePercent > 0 ? "hsl(var(--chart-warning))" : "hsl(var(--chart-income))"}
             />
           ))}
         </Bar>
