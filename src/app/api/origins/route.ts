@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { lockedTransactions } from "@/lib/space-access";
 import { Prisma } from "@prisma/client";
 
 const VALID_ORIGIN_TYPES = ["CREDIT_CARD", "DEBIT", "PIX", "OTHER"];
@@ -185,6 +186,13 @@ export async function PUT(request: NextRequest) {
     }
 
     const oldName = currentOrigin.name;
+
+    // Renomear altera todos os lançamentos da origem, inclusive os que a pessoa não pode editar.
+    const locked = lockedTransactions(ctx);
+    if (locked && trimmedName !== oldName) {
+      const lockedCount = await prisma.transaction.count({ where: { ...ctx.ownerFilter, origin: oldName, ...locked } });
+      if (lockedCount > 0) return forbiddenResponse();
+    }
 
     // Use transaction to update origin and all related transactions
     const origin = await prisma.$transaction(async (tx) => {

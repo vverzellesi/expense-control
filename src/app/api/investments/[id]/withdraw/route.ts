@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function POST(
@@ -9,6 +10,7 @@ export async function POST(
 ) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const { id } = await params;
     const body = await request.json();
     const { amount, date, notes } = body;
