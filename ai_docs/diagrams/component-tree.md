@@ -174,6 +174,8 @@ flowchart TB
         BP --> SV["StatementView"]
         SV --> BC["BillComposition · tipos e parcelas"]
         SV --> BI["BillItems · por tipo ou categoria"]
+        BI --> DP
+        SV --> EP["EndingPurchases · parcelas encerradas"]
         SV --> BF["BillForecast · próximos vencimentos"]
         SV --> PDF["StatementDocumentSummary · leitura local"]
     end

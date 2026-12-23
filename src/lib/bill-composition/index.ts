@@ -4,7 +4,12 @@ import type { SpendingSegment } from "@/lib/spending";
 const segments = ["current", "inheritedInstallments", "fixed", "debtCost"] as const;
 export type BillInput = Pick<CardStatement, "items" | "totalCents" | "differenceCents" | "dueDate">;
 
-export function itemType(item: StatementItem) {
+const adjustments = ["refund", "credit", "previous", "payment", "advance", "unknown", "difference"] as const;
+const order = [...segments, ...adjustments];
+export type BillRow = Omit<StatementItem, "kind"> & { kind: StatementItem["kind"] | "difference" };
+
+export function itemType(item: BillRow) {
+  if (item.kind === "difference") return "difference";
   if (item.kind === "previous" || item.kind === "advance" || item.kind === "payment") return item.kind;
   if (item.kind === "credit") return item.refund ? (item.segment ?? "refund") : "credit";
   return item.segment ?? "unknown";
@@ -26,6 +31,47 @@ export function amountsByType(items: StatementItem[]) {
   return amounts;
 }
 
+export function groupItems(bill: BillInput, by: "type" | "category") {
+  const rows: BillRow[] = [...bill.items];
+  if (bill.differenceCents) {
+    rows.push({
+      kind: "difference",
+      description: "Diferença sem detalhe",
+      id: null,
+      date: null,
+      cents: bill.differenceCents,
+    });
+  }
+  const groups = new Map<string, BillRow[]>();
+  for (const row of rows) {
+    const key = by === "type" ? itemType(row) : row.category || "Sem categoria";
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  const keys = by === "type" ? order : Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return keys.flatMap((key) => {
+    const items = groups.get(key);
+    if (!items) return [];
+    items.sort((a, b) => b.cents - a.cents);
+    return [{ key, items, cents: items.reduce((sum, item) => sum + item.cents, 0) }];
+  });
+}
+
+// Distribui apenas o arredondamento visual em décimos de ponto percentual.
+function shares(amounts: Record<SpendingSegment, number>) {
+  const total = segments.reduce((sum, key) => sum + amounts[key], 0);
+  if (total <= 0) return null;
+  const exact = segments.map((key) => (amounts[key] * 1000) / total);
+  const tenths = exact.map(Math.floor);
+  const left = 1000 - tenths.reduce((sum, value) => sum + value, 0);
+  const ranked = exact
+    .map((value, i) => ({ i, fraction: value - tenths[i] }))
+    .sort((a, b) => b.fraction - a.fraction);
+  for (const { i } of ranked.slice(0, left)) tenths[i]++;
+  return tenths.map((n) => n / 1000);
+}
+
 export function composeBill(bill: BillInput, prior?: CardStatementsResponse["previous"]) {
   const amounts = amountsByType(bill.items);
   const installments = { ending: 0, releasedCents: 0, continuingCents: 0 };
@@ -40,7 +86,8 @@ export function composeBill(bill: BillInput, prior?: CardStatementsResponse["pre
       installments.continuingCents += item.cents;
     }
   }
-  const parts = segments.map((segment) => {
+  const percentages = shares(amounts);
+  const parts = segments.map((segment, index) => {
     const cents = amounts[segment];
     const previousCents = prior?.amounts[segment] ?? null;
     return {
@@ -48,8 +95,14 @@ export function composeBill(bill: BillInput, prior?: CardStatementsResponse["pre
       cents,
       previousCents,
       differenceCents: previousCents === null ? null : cents - previousCents,
-      share: bill.totalCents > 0 ? cents / bill.totalCents : null,
+      share: percentages?.[index] ?? null,
     };
   });
-  return { installments, parts };
+  const groups = groupItems(bill, "type");
+  return {
+    installments,
+    parts,
+    groups,
+    extras: groups.filter((group) => !segments.some((key) => key === group.key)),
+  };
 }

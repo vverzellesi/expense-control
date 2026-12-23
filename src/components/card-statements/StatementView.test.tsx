@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { StatementView } from "./StatementView";
 import type { CardStatementsResponse } from "@/lib/card-statements/types";
@@ -15,8 +15,12 @@ it("mostra o encaixe do PDF, a divergência de corte e o pagamento excluído da 
     excluded: [{ kind: "payment", id: null, description: "Pagamento recebido", date: "2026-12-10", cents: -200 }],
   } }} />);
   expect(screen.getByText("Consultar PDF")).toBeVisible();
-  expect(screen.getByText(/O corte pode ter mudado/)).toBeVisible();
-  expect(screen.getByText("Antes do início previsto")).toBeVisible();
+  expect(screen.getByText("Fechamento a confirmar")).toBeVisible();
+  expect(screen.queryByText("Pendente")).toBeNull();
+
   expect(screen.getByText("Fora da estimativa (1)")).toBeVisible();
   expect(screen.queryByText("A pagar")).toBeNull();
+  fireEvent.click(screen.getByText("Papelaria"));
+  expect(screen.getByText(/Antes do início previsto/)).toBeVisible();
+  expect(screen.getByText("Pendente")).toBeVisible();
 });

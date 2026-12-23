@@ -41,9 +41,17 @@ describe("Composição da fatura", () => {
       "debtCost",
     ]);
     const typed = result.parts.reduce((sum, part) => sum + part.cents, 0);
-    const adjustments = 4000 - 300 - 50;
-    expect(typed + adjustments + (bankTotalCents - 11999)).toBe(bankTotalCents);
-    expect(result.parts[0].share).toBe(bankTotalCents > 0 ? 7900 / bankTotalCents : null);
+    const adjustments = result.extras.reduce((sum, group) => sum + group.cents, 0);
+    expect(typed + adjustments).toBe(bankTotalCents);
+    expect(result.parts.map((p) => p.share)).toEqual([0.946, 0, 0, 0.054]);
+    expect(result.groups.map((g) => g.key)).toEqual([
+      "current",
+      "debtCost",
+      "refund",
+      "credit",
+      "previous",
+      "difference",
+    ]);
   });
 
   it("respeita a precedência do livro de gastos e projeta só parcelas que continuam", () => {
@@ -81,4 +89,32 @@ describe("Composição da fatura", () => {
     expect(composeBill(bill, previous).parts.map((p) => p.differenceCents)).toEqual([-101, 0, 0, 449]);
     expect(composeBill(bill).parts.every((p) => p.previousCents === null)).toBe(true);
   });
+});
+
+it("ordena cada grupo e distribui o arredondamento apenas entre os quatro tipos", () => {
+  const row = bill.items[0];
+  const summary = composeBill({
+    ...bill,
+    differenceCents: -1,
+    totalCents: 16,
+    items: [
+      { ...row, kind: "payment", cents: -3 },
+      { ...row, segment: "fixed", cents: 5 },
+      { ...row, segment: "inheritedInstallments", cents: 5 },
+      { ...row, cents: 1 },
+      { ...row, kind: "previous", cents: 5 },
+      { ...row, cents: 4 },
+    ],
+  });
+  expect(summary.parts.map((part) => part.share)).toEqual([0.334, 0.333, 0.333, 0]);
+  expect(summary.groups.map((group) => group.key)).toEqual([
+    "current",
+    "inheritedInstallments",
+    "fixed",
+    "previous",
+    "payment",
+    "difference",
+  ]);
+  expect(summary.groups[0].items.map((item) => item.cents)).toEqual([4, 1]);
+  expect(summary.groups.reduce((sum, group) => sum + group.cents, 0)).toBe(16);
 });

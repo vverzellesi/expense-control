@@ -39,8 +39,10 @@ for (const width of [390, 1280]) {
       await expect(summary).toContainText("400,00");
       await expect(summary).toContainText("0,00");
       await expect(page.getByRole("button", { name: /pagar fatura/i })).toHaveCount(0);
+      await page.getByRole("button", { name: /Mercado/ }).click();
       await expect(page.getByRole("link", { name: /maio/i })).toHaveAttribute("href", "/dashboard?month=5&year=2025");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
       await page.getByRole("link", { name: /Ver débito/ }).click();
       await expect(page).toHaveURL(/\/caixa\?month=6&year=2025/);
       await page.getByRole("navigation", { name: "Visões financeiras" }).getByText("Mês calendário").click();
@@ -60,7 +62,7 @@ for (const width of [390, 1280]) {
       await page.goto("/bills?month=6&year=2025&origin=Sol");
       await expect(page.getByText("Parcialmente paga")).toBeVisible();
       await expect(page.getByRole("region", { name: "Resumo da fatura" })).toContainText("105,00");
-      await expect(page.getByText("Diferença sem detalhe").first()).toBeVisible();
+      await expect(page.getByRole("region", { name: "Raio-X da fatura" }).getByText("Sem detalhe", { exact: true })).toBeVisible();
       await page.getByRole("combobox", { name: "Cartão" }).click();
       await page.getByRole("option", { name: "Lua" }).click();
       await expect(page.getByText("Sem documento")).toBeVisible();
