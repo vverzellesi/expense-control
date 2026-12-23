@@ -190,6 +190,23 @@
       grid-template-columns: var(--name) minmax(0, 1fr) 56px 104px;
       grid-template-areas: "name bar share value";
     }
+    .comparison-row[data-count="true"] {
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 84px 64px 88px 104px;
+      grid-template-areas: "icon name bar count share diff value";
+    }
+    .comparison-row[data-count="true"][data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 84px 64px 88px 104px;
+      grid-template-areas: "name bar count share diff value";
+    }
+    .comparison-row[data-share="false"] {
+      --name: clamp(116px, 24%, 200px);
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 88px 104px;
+      grid-template-areas: "icon name bar diff value";
+    }
+    .comparison-row[data-share="false"][data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 88px 104px;
+      grid-template-areas: "name bar diff value";
+    }
     .comparison-bar {
       margin: 0 12px 0 4px;
     }

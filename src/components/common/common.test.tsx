@@ -168,6 +168,16 @@ describe("ComparisonList", () => {
     render(<ComparisonBar value={150} max={100} />);
     expect(widths()).toEqual(["100%"]);
   });
+
+  it("mostra a quantidade e o texto de igualdade, e tira o percentual quando pedido", () => {
+    const item = { id: "a", name: "Moradia", value: 100, previous: 100, count: 7 };
+    const { rerender } = render(
+      <ComparisonList items={[item]} previousLabel="novembro" countLabel="Lançamentos" sameLabel="igual" />
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent(/7100%igual/);
+    rerender(<ComparisonList items={[item]} previousLabel="novembro" showShare={false} />);
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("%");
+  });
 });
 
 describe("MonthlyBars", () => {
@@ -189,6 +199,12 @@ describe("MonthlyBars", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(within(screen.getByRole("list", { name: "Gasto por mês" })).getByText(/novembro de 2026: R\$\s1\.000,00/)).toBeInTheDocument();
   });
+});
+
+it("MonthlyBars escreve o valor curto sobre cada barra", () => {
+  const values = [842, 8512, 138405, 999_700, 0].map((value, index) => ({ month: index + 1, year: 2026, value }));
+  render(<MonthlyBars showValues months={values} selected={{ month: 1, year: 2026 }} />);
+  ["842", "8,5 mil", "138 mil", "1,0 mi"].forEach((label) => expect(screen.getByText(label)).toBeInTheDocument());
 });
 
 describe("eixos do gráfico acumulado", () => {

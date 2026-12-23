@@ -35,8 +35,9 @@ import { AppNavigation } from "./AppNavigation";
 import { initialsOf } from "./ProfileMenu";
 import { SectionNav } from "./SectionNav";
 
+// /reports é aberta por /gastos, e o teste daquela tela cobre o link.
 const ALL_ROUTES = [
-  "/dashboard", "/reports", "/transactions", "/recurring", "/installments", "/cartoes", "/bills",
+  "/dashboard", "/gastos", "/transactions", "/recurring", "/installments", "/cartoes", "/bills",
   "/projection", "/simulador", "/investments", "/settings", "/categories", "/import", "/trash",
 ];
 
@@ -92,6 +93,14 @@ describe("menu lateral", () => {
     state.pathname = "/bills";
     await renderNavigation();
     expect(within(desktopNav()).getByRole("link", { current: "page" })).toHaveTextContent("Cartões e faturas");
+  });
+
+  it("mantém Explorar gastos marcado em Outros relatórios", async () => {
+    state.pathname = "/reports";
+    await renderNavigation();
+    const current = within(desktopNav()).getByRole("link", { current: "page" });
+    expect(current).toHaveTextContent("Explorar gastos");
+    expect(current).toHaveAttribute("href", "/gastos");
   });
 
   it("esconde destinos sem permissão", async () => {

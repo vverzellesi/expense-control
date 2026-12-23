@@ -49,6 +49,8 @@ export interface ComparisonItem {
   href?: string;
   /** Substitui a barra, como "Revisar 3 lançamentos" em Sem categoria. */
   note?: React.ReactNode;
+  /** Quantidade na coluna de countLabel. */
+  count?: number;
 }
 
 export interface ComparisonListProps {
@@ -62,6 +64,12 @@ export interface ComparisonListProps {
   differenceLabel?: string;
   /** Base do percentual. O padrão é a soma dos itens. */
   total?: number;
+  /** Mostra a coluna de quantidade em blocos largos, como "Lançamentos". Pede previousLabel. */
+  countLabel?: string;
+  /** Texto no lugar de "0,00" quando os dois períodos têm o mesmo valor, como "igual". */
+  sameLabel?: string;
+  /** Desligue para tirar "Do total" e dar mais espaço às barras. */
+  showShare?: boolean;
   /** Ignorado nos itens com href. */
   onSelect?: (id: string) => void;
   className?: string;
@@ -77,6 +85,9 @@ export function ComparisonList({
   previousLabel,
   differenceLabel = "Diferença",
   total,
+  countLabel,
+  sameLabel,
+  showShare = true,
   onSelect,
   className,
 }: ComparisonListProps) {
@@ -87,7 +98,13 @@ export function ComparisonList({
     ...items.map((item) => Math.max(item.value, compare ? (item.previous ?? 0) : 0))
   );
   const base = total ?? items.reduce((sum, item) => sum + item.value, 0);
-  const rowData = { "data-compare": compare, "data-icons": hasIcons };
+  const showCount = countLabel !== undefined && compare && showShare;
+  const rowData = {
+    "data-compare": compare,
+    "data-icons": hasIcons,
+    ...(showCount && { "data-count": true }),
+    ...(!showShare && { "data-share": false }),
+  };
 
   const legend = compare && (
     <span className="flex items-center gap-[7px]">
@@ -108,7 +125,8 @@ export function ComparisonList({
               {nameLabel}
             </span>
             <span className="[grid-area:bar] pl-1">{legend}</span>
-            <span className="text-right [grid-area:share]">Do total</span>
+            {showCount && <span className="text-right [grid-area:count]">{countLabel}</span>}
+            {showShare && <span className="text-right [grid-area:share]">Do total</span>}
             {compare && <span className="text-right [grid-area:diff]">{differenceLabel}</span>}
             <span className="text-right [grid-area:value]">Valor (R$)</span>
           </div>
@@ -139,18 +157,29 @@ export function ComparisonList({
                   />
                 )}
               </span>
-              <span className="comparison-wide text-right text-[13px] text-muted-foreground [grid-area:share]">
-                {base > 0 ? `${Math.round((item.value / base) * 100)}%` : "0%"}
-              </span>
+              {showCount && (
+                <span className="comparison-wide text-right text-[13px] tabular-nums text-muted-foreground [grid-area:count]">
+                  {item.count}
+                </span>
+              )}
+              {showShare && (
+                <span className="comparison-wide text-right text-[13px] text-muted-foreground [grid-area:share]">
+                  {base > 0 ? `${Math.round((item.value / base) * 100)}%` : "0%"}
+                </span>
+              )}
               {compare && (
                 <span className="text-right text-xs text-muted-foreground [grid-area:diff] md:text-[13px]">
                   {item.previous != null ? (
                     <>
-                      <Money
-                        value={item.value - item.previous}
-                        currency={false}
-                        sign="always"
-                      />
+                      {sameLabel && Math.abs(item.value - item.previous) < 0.005 ? (
+                        sameLabel
+                      ) : (
+                        <Money
+                          value={item.value - item.previous}
+                          currency={false}
+                          sign="always"
+                        />
+                      )}
                       <span className="sr-only">
                         {`, ${previousLabel}: ${formatCurrency(item.previous)}`}
                       </span>
