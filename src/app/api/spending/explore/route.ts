@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       origins: params.getAll("origin").filter(Boolean),
     };
     const level = params.get("level") ?? (filters.merchant ? "transaction" : filters.categoryId ? "merchant" : "category");
-    if (!EXPLORE_LEVELS.includes(level as ExploreLevel)) return badRequest("level deve ser category, merchant ou transaction");
+    if (!EXPLORE_LEVELS.includes(level as ExploreLevel)) return badRequest("level deve ser category, origin, merchant ou transaction");
 
     const rawSeriesMonths = params.get("seriesMonths") ?? String(DEFAULT_SERIES_MONTHS);
     const seriesMonths = Number(rawSeriesMonths);

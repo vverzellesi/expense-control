@@ -22,7 +22,7 @@ export interface ExploreData {
   result: ExploreResult;
   /** Doze meses, com o mês em andamento até hoje. */
   bars: MonthTotal[];
-  /** Lançamentos do período, do mais recente ao mais antigo. Vazio na lista por categoria. */
+  /** Lançamentos do período, do mais recente ao mais antigo. Vazio na lista por categoria ou conta. */
   items: SpendingItem[];
   /** Gasto do período sem filtros, para "Parte do total". Só no detalhe de categoria. */
   overall: number | null;
@@ -199,9 +199,10 @@ export function comparisonItems({ view, result }: ExploreData): (ComparisonItem 
           ...item,
           previous: null,
           note: count > 0 ? `Revisar ${count} ${count === 1 ? "lançamento" : "lançamentos"}` : "Revisar lançamentos",
-          href: transactionsHref(view.period, UNCATEGORIZED_ID),
+          href: transactionsHref(view.period, { categoryId: UNCATEGORIZED_ID }),
         };
       }
+      if (result.level === "origin") return { ...item, href: transactionsHref(view.period, { origin: key }) };
       return { ...item, href: viewHref({ ...view, [isCategory ? "categoryId" : "merchant"]: key, transactionId: null }) };
     });
 }

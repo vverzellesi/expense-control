@@ -175,6 +175,20 @@ async function expectConsistentMonth(year: number, m: number) {
       for (const row of purchases(bottom)) expect(sum(row.entries.map((entry) => entry.amount))).toBe(row.total);
     }
   }
+
+  const byOrigin = await explore({ ...period, level: "origin" });
+  expect(byOrigin.total).toBe(top.total);
+  expect(byOrigin.count).toBe(top.count);
+  expect(byOrigin.comparison).toEqual(top.comparison);
+  expect(sum(groups(byOrigin).map((row) => row.total))).toBe(top.total);
+  expect(sum(groups(byOrigin).map((row) => row.comparison.difference))).toBe(top.comparison.difference);
+  for (const origin of groups(byOrigin)) {
+    expect(origin).toMatchObject({ name: origin.key, color: null });
+    const inside = await explore({ ...period, origin: origin.key });
+    expect(inside.total).toBe(origin.total);
+    expect(inside.comparison).toEqual(origin.comparison);
+    expect(sum(groups(inside).map((row) => row.total))).toBe(origin.total);
+  }
   return { data, view, top };
 }
 
@@ -207,7 +221,7 @@ describe("somas iguais em todos os níveis e no resumo", () => {
     add({ amount: -90, date: noon(2026, 11, 30), categoryId: "lazer", description: "Cinema Exemplo" });
     add({ amount: -75.33, date: noon(2026, 10, 31), categoryId: "lazer", description: "Cinema Exemplo" });
     add({ amount: -60, date: noon(2026, 10, 3), categoryId: "mercado", description: "Mercado Exemplo" });
-    addPurchase("a", 2026, 6, 12, 33.33);
+    addPurchase("a", 2026, 6, 12, 33.33, { origin: "Cartão Exemplo" });
     const { view, top } = await expectConsistentMonth(2026, 11);
     expect(view.totals).toMatchObject({ expense: 423.68, income: 5000, balance: 4576.32 });
     expect(groups(top).map((row) => row.key)).toContain("uncategorized");
@@ -499,6 +513,17 @@ describe("acesso", () => {
       await call(monthRoute, "", status);
       await call(exploreRoute, "", status);
     }
+  });
+});
+
+describe("agrupamento por conta", () => {
+  it("combina com o filtro de categoria e mantém a conta que só teve gasto antes", async () => {
+    add({ amount: -10, origin: "Cartão A" });
+    add({ amount: -40, origin: "Conta B", categoryId: "lazer" });
+    add({ amount: -5, origin: "Conta C", date: noon(2026, 10, 3) });
+    const period = { month: "11", year: "2026", level: "origin" };
+    expect(groups(await explore(period)).map(({ key, total }) => [key, total])).toEqual([["Conta B", 40], ["Cartão A", 10], ["Conta C", 0]]);
+    expect(groups(await explore({ ...period, categoryId: "lazer" })).map(({ key, total }) => [key, total])).toEqual([["Conta B", 40]]);
   });
 });
 

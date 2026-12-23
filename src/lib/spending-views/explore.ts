@@ -1,4 +1,4 @@
-/** Exploração do gasto em categoria, estabelecimento e lançamento. Sem banco. */
+/** Exploração do gasto por categoria, conta, estabelecimento e lançamento. Sem banco. */
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, type Parcel, type StandaloneParcel } from "@/lib/installment-schedule";
 import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
@@ -21,8 +21,9 @@ import {
   type PeriodStatus,
 } from "./period";
 
-export const EXPLORE_LEVELS = ["category", "merchant", "transaction"] as const;
+export const EXPLORE_LEVELS = ["category", "origin", "merchant", "transaction"] as const;
 export type ExploreLevel = (typeof EXPLORE_LEVELS)[number];
+type GroupLevel = Exclude<ExploreLevel, "transaction">;
 export const DEFAULT_SERIES_MONTHS = 6;
 export const MAX_SERIES_MONTHS = 24;
 
@@ -34,9 +35,9 @@ export interface ExploreFilters {
   origins: string[];
 }
 
-/** Linha dos níveis categoria e estabelecimento. */
+/** Linha dos níveis categoria, conta e estabelecimento. */
 export interface ExploreGroupRow {
-  /** Valor do filtro para descer um nível: categoryId ou merchant. */
+  /** Valor do filtro para descer um nível: categoryId, origin ou merchant. */
   key: string;
   name: string;
   /** Só no nível categoria. */
@@ -114,13 +115,18 @@ export function exploreRange(period: DateRange, seriesMonths: number, now: Date 
   return [seriesStart < start ? seriesStart : start, getMonthBoundaries(year, month)[1]];
 }
 
+const GROUP_KEYS: Record<GroupLevel, (entry: SpendingEntry) => string> = {
+  category: ({ transaction }) => categoryOf(transaction).categoryId,
+  origin: ({ transaction }) => transaction.origin,
+  merchant: merchantOf,
+};
+
 function groupRows(
-  level: "category" | "merchant",
+  level: GroupLevel,
   { entries, current, previous }: Record<"entries" | "current" | "previous", SpendingEntry[]>
 ): ExploreGroupRow[] {
-  const keyOf = level === "category" ? (entry: SpendingEntry) => categoryOf(entry.transaction).categoryId : merchantOf;
   const total = totalOf(entries);
-  const [all, now, before] = [entries, current, previous].map((list) => groupEntries(list, keyOf));
+  const [all, now, before] = [entries, current, previous].map((list) => groupEntries(list, GROUP_KEYS[level]));
   const keys = Array.from(new Set([...Array.from(all.keys()), ...Array.from(before.keys())]));
   return keys
     .map((key) => {

@@ -1,12 +1,15 @@
 import { compareMonths, shiftMonth, type MonthValue } from "@/components/common";
 
+const GROUPS = ["category", "origin", "merchant"] as const;
+export type GroupBy = (typeof GROUPS)[number];
+
 /** Tudo o que a tela mostra vem do endereço, para voltar e compartilhar funcionarem. */
 export interface SpendingView {
   period: MonthValue;
   categoryId: string | null;
   merchant: string | null;
   /** Só vale na lista inicial. */
-  groupBy: "category" | "merchant";
+  groupBy: GroupBy;
   /** Lançamento aberto no painel. */
   transactionId: string | null;
 }
@@ -27,7 +30,7 @@ export function parseView(params: Pick<URLSearchParams, "get">, today: MonthValu
     period: parsePeriod(params) ?? { month: today.month, year: today.year },
     categoryId: params.get("categoryId") || null,
     merchant: params.get("merchant") || null,
-    groupBy: params.get("level") === "merchant" ? "merchant" : "category",
+    groupBy: GROUPS.find((group) => group === params.get("level")) ?? "category",
     transactionId: params.get("transactionId") || null,
   };
 }
@@ -36,14 +39,14 @@ export function viewHref({ period, categoryId, merchant, groupBy, transactionId 
   const params = new URLSearchParams({ month: String(period.month), year: String(period.year) });
   if (categoryId) params.set("categoryId", categoryId);
   if (merchant) params.set("merchant", merchant);
-  if (groupBy === "merchant") params.set("level", "merchant");
+  if (groupBy !== "category") params.set("level", groupBy);
   if (transactionId) params.set("transactionId", transactionId);
   return `/gastos?${params}`;
 }
 
-export function transactionsHref(period: MonthValue, categoryId?: string | null): string {
-  const params = new URLSearchParams();
-  if (categoryId) params.set("categoryId", categoryId);
+/** Lançamentos da categoria ou as saídas da conta, no mês. */
+export function transactionsHref(period: MonthValue, filter: { categoryId: string } | { origin: string }): string {
+  const params = new URLSearchParams("origin" in filter ? { ...filter, type: "EXPENSE" } : filter);
   params.set("month", String(period.month));
   params.set("year", String(period.year));
   return `/transactions?${params}`;
