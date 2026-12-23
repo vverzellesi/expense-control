@@ -1,92 +1,319 @@
+import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const query = vi.hoisted(() => ({ current: new URLSearchParams() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => query.current }));
+const permissions = vi.hoisted(() => ({ canEditTransactions: true, canViewIncomes: true, loading: false }));
+vi.mock("@/lib/hooks/useSpacePermissions", () => ({ useSpacePermissions: () => permissions }));
 vi.mock("@/lib/hooks", () => ({ useScrollLock: () => {}, useMediaQuery: () => false }));
 
+// Como no Next, useSearchParams acompanha pushState, replaceState e o botão voltar.
+const address = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => {
+    const query = useSyncExternalStore(
+      (listener) => {
+        address.listeners.add(listener);
+        return () => address.listeners.delete(listener);
+      },
+      () => window.location.search
+    );
+    return new URLSearchParams(query);
+  },
+}));
+for (const method of ["pushState", "replaceState"] as const) {
+  const original = window.history[method].bind(window.history);
+  window.history[method] = (...args) => {
+    original(...args);
+    address.listeners.forEach((listener) => listener());
+  };
+}
+
+// O jsdom não tem ResizeObserver, usado pelo Switch.
+global.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+import { Toaster } from "@/components/ui/toaster";
 import TransactionsPage from "./page";
 
-function mockFetch(transactions: unknown[] = []) {
-  const fetchMock = vi.fn((url: string) =>
-    Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve(url.startsWith("/api/transactions?") ? transactions : []),
-    })
-  );
+const categories = ["Alimentação", "Mercado", "Transporte"].map((name) => ({
+  id: name.toLowerCase(), name, color: "#000000", icon: null,
+}));
+const base = {
+  date: "2026-03-10T15:00:00.000Z",
+  createdAt: "2026-03-10T15:00:00.000Z",
+  type: "EXPENSE",
+  origin: "Conta de teste",
+  category: null,
+  categoryId: null,
+  tags: null,
+  isInstallment: false,
+  isFixed: false,
+};
+const bakery = { ...base, id: "1", description: "Padaria", amount: -12.5 };
+const taxi = { ...base, id: "2", description: "Táxi", amount: -30 };
+const salary = { ...base, id: "3", description: "Salário", amount: 100, type: "INCOME", tags: "inválido" };
+const transfer = { ...base, id: "4", description: "Entre contas", amount: -500, type: "TRANSFER" };
+
+type Handler = (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined;
+
+function mockApi(transactions: unknown[] = [], handler: Handler = () => undefined) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const body = url.startsWith("/api/transactions?")
+      ? transactions
+      : url === "/api/categories"
+        ? categories
+        : [];
+    const { status, body: custom } = handler(url, init) ?? { status: 200 };
+    return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(custom ?? body) });
+  });
   global.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
 }
 
-const transactionCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
+const open = (query = "month=3&year=2026") => {
+  window.history.replaceState(null, "", "/transactions?" + query);
+  return render(<><TransactionsPage /><Toaster /></>);
+};
+const row = (id: string) => document.querySelector<HTMLElement>('[data-transaction="' + id + '"]');
+const lastQuery = (fetchMock: ReturnType<typeof mockApi>) =>
+  fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith("/api/transactions?")).at(-1);
+const saved = (fetchMock: ReturnType<typeof mockApi>) =>
   fetchMock.mock.calls
-    .map(([url]) => url)
-    .filter((url) => url.startsWith("/api/transactions?"));
+    .filter(([, init]) => init?.method === "PUT")
+    .map(([url, init]) => [url, JSON.parse(String(init?.body)).categoryId]);
 
-describe("/transactions: filtro sem categoria", () => {
-  beforeEach(() => {
-    query.current = new URLSearchParams();
-  });
-
-  it("aceita categoryId=uncategorized na URL e repassa o identificador à API", async () => {
-    query.current = new URLSearchParams("categoryId=uncategorized&month=3&year=2026");
-    const fetchMock = mockFetch();
-    render(<TransactionsPage />);
-
-    await waitFor(() => {
-      const url = transactionCalls(fetchMock).at(-1)!;
-      expect(url).toContain("categoryId=uncategorized");
-      expect(url).toContain("startDate=2026-03-01");
-    });
-    // Seletor do computador e etiqueta do filtro ativo
-    expect((await screen.findAllByText("Sem categoria")).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("chegar com filtro na URL não abre a gaveta por cima da lista", async () => {
-    query.current = new URLSearchParams("categoryId=uncategorized");
-    const fetchMock = mockFetch();
-    render(<TransactionsPage />);
-    await waitFor(() => expect(transactionCalls(fetchMock).length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: "Aplicar Filtros" })).toBeNull();
-  });
-
-  it("não envia categoria quando não há filtro", async () => {
-    const fetchMock = mockFetch();
-    render(<TransactionsPage />);
-    await waitFor(() => expect(transactionCalls(fetchMock).length).toBeGreaterThan(0));
-    expect(transactionCalls(fetchMock).at(-1)).not.toContain("categoryId");
-    expect(await screen.findByText("Nenhuma transação encontrada")).toBeInTheDocument();
-  });
+beforeEach(() => {
+  Object.assign(permissions, { canEditTransactions: true, canViewIncomes: true });
 });
 
 describe("/transactions: lista", () => {
-  const base = {
-    date: "2026-03-10T12:00:00",
-    origin: "Conta de teste",
-    category: null,
-    categoryId: null,
-    tags: null,
-    isInstallment: false,
-    isFixed: false,
-  };
+  it("mostra saída sem sinal, entrada com mais e transferência fora dos totais", async () => {
+    mockApi([bakery, salary, transfer]);
+    open();
+    await screen.findByText("Padaria");
+    expect(row("1")).toHaveTextContent(/12,50$/);
+    expect(row("1")).not.toHaveTextContent(/[-−]\s?12,50/);
+    expect(row("3")).toHaveTextContent(/\+\s?100,00/);
+    expect(row("4")).toHaveTextContent("Transferência");
+    expect(screen.getByText(/^Saídas/)).toHaveTextContent("12,50");
+    expect(screen.getByText(/^Entradas/)).toHaveTextContent("100,00");
+    expect(screen.getByText(/^Diferença/)).toHaveTextContent("87,50");
+  });
 
-  it("mostra gasto sem sinal, entrada com mais e ações em um menu", async () => {
-    query.current = new URLSearchParams("month=3&year=2026");
-    mockFetch([
-      { ...base, id: "1", description: "Padaria", amount: -12.5, type: "EXPENSE" },
-      { ...base, id: "2", description: "Salário", amount: 100, type: "INCOME", tags: "inválido" },
-    ]);
-    render(<TransactionsPage />);
+  it("esconde entradas e diferença de quem não pode ver receitas", async () => {
+    permissions.canViewIncomes = false;
+    mockApi([bakery]);
+    open();
+    await screen.findByText("Padaria");
+    expect(screen.queryByText(/^Entradas/)).toBeNull();
+    expect(screen.queryByText(/^Diferença/)).toBeNull();
+  });
 
-    const expense = (await screen.findByText("Padaria")).closest("li")!;
-    expect(expense).toHaveTextContent(/12,50$/);
-    expect(expense).not.toHaveTextContent(/[-−]\s?12,50/);
-    expect(expense).toHaveTextContent("Sem categoria, Conta de teste");
-    expect(screen.getByText("Salário").closest("li")).toHaveTextContent(/\+\s?100,00/);
+  it("não oferece edição a quem só pode ver", async () => {
+    permissions.canEditTransactions = false;
+    mockApi([bakery]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Padaria/ }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    for (const name of [/Adicionar/, /^Revisar/, /Escolher categoria/, "Editar", "Excluir"]) {
+      expect(screen.queryByRole("button", { name, hidden: true })).toBeNull();
+    }
+  });
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Ações de Padaria" }), { key: "Enter" });
-    expect(await screen.findByRole("menuitem", { name: "Tornar recorrente" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  it("mostra o erro e carrega na nova tentativa", async () => {
+    let fail = true;
+    mockApi([bakery], (url) => (fail && url.startsWith("/api/transactions?") ? { status: 500 } : undefined));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    open();
+    await screen.findByText("Não foi possível carregar os lançamentos.");
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Padaria")).toBeInTheDocument();
+  });
+
+  it("explica o mês vazio e o filtro sem resultado", async () => {
+    mockApi();
+    const { unmount } = open("month=1&year=2020");
+    expect(await screen.findByText("Nenhum lançamento em janeiro de 2020")).toBeInTheDocument();
+    unmount();
+    open("month=1&year=2020&origin=Conta");
+    expect(await screen.findByText("Nenhum lançamento com esses filtros")).toBeInTheDocument();
+  });
+});
+
+describe("/transactions: filtros", () => {
+  it("repassa os filtros do endereço à API e mostra etiquetas removíveis", async () => {
+    const fetchMock = mockApi([bakery]);
+    open("categoryId=uncategorized&isFixed=true&month=3&year=2026");
+    await screen.findByText("Padaria");
+    fireEvent.click(screen.getByRole("button", { name: "Remover filtro Fixas" }));
+    await waitFor(() =>
+      expect(lastQuery(fetchMock)).toBe("/api/transactions?startDate=2026-03-01&endDate=2026-03-31&categoryId=uncategorized")
+    );
+    expect(window.location.search).toBe("?month=3&year=2026&categoryId=uncategorized");
+  });
+
+  it("busca sem diferenciar maiúsculas e acentos e guarda no endereço", async () => {
+    mockApi([bakery, taxi]);
+    open();
+    await screen.findByText("Padaria");
+    fireEvent.change(screen.getByLabelText("Buscar lançamento"), { target: { value: "TAXI" } });
+    await waitFor(() => expect(row("1")).toBeNull());
+    expect(row("2")).not.toBeNull();
+    expect(window.location.search).toContain("search=TAXI");
+    fireEvent.click(screen.getByRole("button", { name: "Remover filtro “TAXI”" }));
+    await waitFor(() => expect(row("1")).not.toBeNull());
+    expect(screen.getByLabelText("Buscar lançamento")).toHaveValue("");
+  });
+
+  it("aplica tipo, valor e datas de Mais filtros", async () => {
+    const fetchMock = mockApi([bakery]);
+    open();
+    await screen.findByText("Padaria");
+    fireEvent.click(screen.getByRole("button", { name: "Mais filtros" }));
+    const panel = await screen.findByRole("dialog");
+    fireEvent.click(within(panel).getByLabelText("Saídas"));
+    fireEvent.change(within(panel).getByLabelText("Mínimo"), { target: { value: "10" } });
+    fireEvent.change(within(panel).getByLabelText("De"), { target: { value: "2026-02-10" } });
+    fireEvent.click(within(panel).getByLabelText("Parceladas"));
+    fireEvent.submit(panel.querySelector("form")!);
+    await waitFor(() =>
+      expect(lastQuery(fetchMock)).toBe(
+        "/api/transactions?startDate=2026-02-10&endDate=2026-03-31&type=EXPENSE&isInstallment=true&minAmount=10"
+      )
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("new=true abre o formulário e sai do endereço ao fechar", async () => {
+    mockApi();
+    open("new=true");
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("/transactions: revisão", () => {
+  it("filtra pelo atalho e leva o foco à primeira categoria", async () => {
+    mockApi([bakery, taxi]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Revisar 2 sem categoria" }));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-choice"));
+    expect(window.location.search).toContain("categoryId=uncategorized&type=EXPENSE");
+    expect(row("1")).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("um clique categoriza, tira da lista, passa ao próximo e pode ser desfeito", async () => {
+    const fetchMock = mockApi([bakery, taxi]);
+    open("categoryId=uncategorized&month=3&year=2026");
+    await screen.findByText("Padaria");
+    fireEvent.click(await within(row("1")!).findByRole("button", { name: "Mercado" }));
+    await waitFor(() => expect(row("1")).toBeNull());
+    expect(row("2")).toContainElement(document.activeElement as HTMLElement);
+    await waitFor(() => expect(saved(fetchMock)).toEqual([["/api/transactions/1", "mercado"]]));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(row("1")).not.toBeNull());
+    await waitFor(() => expect(saved(fetchMock).at(-1)).toEqual(["/api/transactions/1", null]));
+  });
+
+  it("usa números para escolher, setas para andar e mostra o fim", async () => {
+    const fetchMock = mockApi([bakery, taxi]);
+    open("categoryId=uncategorized&month=3&year=2026");
+    await screen.findByText("Padaria");
+    const first = (await within(row("1")!).findAllByRole("button", { name: "Alimentação" }))[0];
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(row("2")).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(document.activeElement!, { key: "3" });
+    await waitFor(() => expect(row("2")).toBeNull());
+    fireEvent.keyDown(document.activeElement!, { key: "1" });
+    expect(await screen.findByText("Tudo revisado")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(saved(fetchMock)).toEqual([["/api/transactions/2", "transporte"], ["/api/transactions/1", "alimentação"]])
+    );
+  });
+
+  it("devolve o lançamento à lista se a gravação falhar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockApi([bakery], (_url, init) => (init?.method === "PUT" ? { status: 500 } : undefined));
+    open("categoryId=uncategorized&month=3&year=2026");
+    await screen.findByText("Padaria");
+    fireEvent.click(await within(row("1")!).findByRole("button", { name: "Mercado" }));
+    expect(await screen.findByText("A categoria não foi salva")).toBeInTheDocument();
+    expect(row("1")).not.toBeNull();
+  });
+
+  it("escolhe pela lista completa, com busca", async () => {
+    const fetchMock = mockApi([bakery, transfer]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Escolher categoria de Padaria" }));
+    const search = await screen.findByRole("combobox", { name: "Buscar categoria" });
+    await screen.findByRole("option", { name: "Mercado" });
+    fireEvent.change(search, { target: { value: "ALIMENTACAO" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(row("1")).toHaveTextContent("Alimentação"));
+    expect(saved(fetchMock)).toEqual([["/api/transactions/1", "alimentação"]]);
+    // A API perderia o sinal da transferência, então ela não recebe o atalho.
+    expect(within(row("4")!).getAllByRole("button")).toHaveLength(1);
+  });
+});
+
+describe("/transactions: painel", () => {
+  it("exclui só depois de confirmar", async () => {
+    const fetchMock = mockApi([bakery, taxi]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Padaria/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Excluir" }));
+    await waitFor(() => expect(row("1")).toBeNull());
+    expect(fetchMock).toHaveBeenCalledWith("/api/transactions/1", { method: "DELETE" });
+    expect(row("2")).not.toBeNull();
+  });
+
+  it("mantém o lançamento se a exclusão falhar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockApi([bakery], (_url, init) => (init?.method === "DELETE" ? { status: 403 } : undefined));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Padaria/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Excluir" }));
+    expect(await screen.findByText("O lançamento não foi excluído")).toBeInTheDocument();
+    expect(row("1")).not.toBeNull();
+  });
+
+  it("torna recorrente com o dia do lançamento e abre a edição", async () => {
+    const fetchMock = mockApi([bakery]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Padaria/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tornar recorrente" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tornar recorrente" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/transactions/1/make-recurring",
+        expect.objectContaining({ body: JSON.stringify({ dayOfMonth: 10, autoGenerate: true }) })
+      )
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    expect(await screen.findByRole("dialog", { name: "Editar lançamento" })).toBeInTheDocument();
+  });
+
+  it("não oferece recorrência em parcela nem em lançamento já recorrente", async () => {
+    mockApi([{ ...bakery, isInstallment: true, currentInstallment: 1, totalInstallments: 3 }, { ...taxi, recurringExpenseId: "r" }]);
+    open();
+    for (const name of [/^Padaria/, /^Táxi/]) {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      await screen.findByRole("button", { name: "Editar" });
+      expect(screen.queryByRole("button", { name: "Tornar recorrente" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
   });
 });
