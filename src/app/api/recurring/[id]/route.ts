@@ -16,7 +16,7 @@ export async function GET(
       include: {
         category: true,
         transactions: {
-          where: visibleTransactionsOnly(ctx),
+          where: { ...visibleTransactionsOnly(ctx), deletedAt: null },
           orderBy: { date: "desc" },
           include: { category: true },
         },

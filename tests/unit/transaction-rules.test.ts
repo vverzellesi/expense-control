@@ -28,6 +28,7 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
+import { GET as recurringDetail } from "@/app/api/recurring/[id]/route";
 import { PUT as updateTransaction } from "@/app/api/transactions/[id]/route";
 
 function add(overrides: Row = {}): Row {
@@ -48,6 +49,11 @@ async function call(handler: unknown, id: string, body?: unknown) {
 const edit = (overrides: Row = {}) => ({
   description: "Loja Exemplo", amount: 100, date: "2026-12-10", type: "EXPENSE", origin: "Conta Exemplo", ...overrides,
 });
+const addRecurring = (id: string, overrides: Row = {}) =>
+  db.recurringExpense.push({
+    id, description: "Mensal", defaultAmount: 50, dayOfMonth: 5, type: "EXPENSE", origin: "Conta Exemplo", categoryId: null, isActive: true,
+    autoGenerate: true, userId: "ana", spaceId: context.spaceId, ...overrides,
+  });
 
 beforeEach(() => {
   for (const name of ["transaction", "recurringExpense", "category", "categoryTag"]) db[name] = [];
@@ -75,5 +81,15 @@ describe("sentido do valor ao editar", () => {
   ])("%s", async (_name, type, saved, nextType, expected) => {
     const { id } = add({ type, amount: saved });
     expect((await call(updateTransaction, id as string, edit({ type: nextType }))).data.amount).toBe(expected);
+  });
+});
+
+describe("detalhe da recorrente", () => {
+  it("não traz lançamentos da lixeira", async () => {
+    addRecurring("mensal");
+    add({ id: "ativo", recurringExpenseId: "mensal" });
+    add({ id: "excluido", recurringExpenseId: "mensal", deletedAt: new Date(2026, 11, 11) });
+    const { data } = await call(recurringDetail, "mensal");
+    expect(data.transactions.map((transaction: Row) => transaction.id)).toEqual(["ativo"]);
   });
 });
