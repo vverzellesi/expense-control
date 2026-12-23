@@ -1,3 +1,5 @@
+import type { CycleHistory } from "@/lib/card-cycle";
+
 export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 
 // Special transaction types for credit card statements
@@ -89,6 +91,7 @@ export interface Origin {
   cetAnual: number | null;
   billingCycleDay: number | null;
   dueDateDay: number | null;
+  cycleHistory?: CycleHistory;
 }
 
 export interface Budget {

@@ -33,7 +33,7 @@
 import { namedBillCard } from "./card-bill";
 import { isCarryoverTransaction } from "./carryover-detector";
 import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "./constants";
-import { getBillCycle } from "./date-utils";
+import { getBillCycle, hasEffectiveChange, monthKey, type CycleHistory } from "./card-cycle";
 import { isRefundDescription } from "./pluggy/rules";
 
 export interface SpendingTransaction {
@@ -90,6 +90,8 @@ export interface CardOrigin {
   name: string;
   type: string;
   billingCycleDay: number | null;
+  dueDateDay?: number | null;
+  cycleHistory?: CycleHistory;
 }
 
 export type SpendingSegment = "current" | "fixed" | "inheritedInstallments" | "debtCost";
@@ -229,10 +231,20 @@ function namedBill(tx: SpendingTransaction, { cards, defaultClosingDay }: BillIn
   const name = namedBillCard(tx.description, cards.map((card) => card.name));
   // Pagamento lançado no próprio cartão segue a regra da fatura do mês.
   if (!name || (isUnlinkedBillPayment(tx) && cards.some((card) => card.name === tx.origin))) return null;
-  const closingDay = cards.find((card) => card.name === name)!.billingCycleDay ?? defaultClosingDay;
-  const [year, month] = [tx.date.getFullYear(), tx.date.getMonth() + 1];
-  const [, closing] = getBillCycle(year, month, closingDay);
-  return billFromIndex(name, monthIndex(year, month) - (tx.date > closing ? 0 : 1));
+  const card = cards.find((candidate) => candidate.name === name)!;
+  const index = dateMonthIndex(tx.date);
+  // Um vencimento no início do mês pode fechar no mês anterior.
+  const effective = hasEffectiveChange(card, monthKey(tx.date.getFullYear(), tx.date.getMonth() + 1));
+  for (const offset of effective ? [1, 0, -1] : [0, -1]) {
+    const bill = billFromIndex(name, index + offset);
+    const [, closing] = billCycle(bill, card, defaultClosingDay);
+    if (tx.date > closing) return bill;
+  }
+  return null;
+}
+
+export function billCycle(bill: BillReference, card?: CardOrigin, fallback = DEFAULT_CLOSING_DAY) {
+  return getBillCycle(bill.billYear, bill.billMonth, fallback, card && { ...card, dueDateDay: card.dueDateDay ?? null });
 }
 
 /** Fatura a que o lançamento se refere, ou null quando é uma despesa comum. */
@@ -327,8 +339,7 @@ export function buildSpendingLedger({
 
   /** Compras menos estornos gravados no ciclo da fatura, sem os lançamentos de pagamento. */
   const itemizedCents = (bill: BillReference): number => {
-    const closingDay = originByName.get(bill.origin)?.billingCycleDay ?? defaultClosingDay;
-    const [start, end] = getBillCycle(bill.billYear, bill.billMonth, closingDay);
+    const [start, end] = billCycle(bill, originByName.get(bill.origin), defaultClosingDay);
     let cents = 0;
     for (const tx of cardActivity) {
       if (tx.origin !== bill.origin || tx.investmentTransaction || tx.date < start || tx.date > end) continue;

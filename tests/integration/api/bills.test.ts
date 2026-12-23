@@ -12,6 +12,7 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn(),
       findMany: vi.fn().mockResolvedValue([])
     },
+    settings: { findMany: vi.fn().mockResolvedValue([]) },
     origin: {
       findMany: vi.fn()
     }
@@ -84,6 +85,27 @@ describe('GET /api/bills', () => {
     mockPrisma.transaction.findMany.mockResolvedValue([])
     mockPrisma.billPayment.findFirst.mockResolvedValue(null)
     mockPrisma.origin.findMany.mockResolvedValue([{ name: 'Nubank' }, { name: 'Itau' }])
+  })
+
+  it('respeita os dois cortes e o vencimento no mês da troca', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-10T12:00:00Z'))
+    try {
+      const next = { billingCycleDay: 7, dueDateDay: 11 }
+      mockPrisma.origin.findMany.mockResolvedValueOnce([{ id: 'c', name: 'Lua', ...next }])
+      vi.mocked(prisma.settings.findMany).mockResolvedValueOnce([{
+        key: 'card-cycle:personal:c', id: 's', userId: testUser.id, updatedAt: new Date(),
+        value: JSON.stringify({ base: { billingCycleDay: 16, dueDateDay: 23 }, changes: [{ ...next, from: '2027-01' }] }),
+      }])
+      const { bills } = await (await GET(createRequest('http://localhost/api/bills'))).json()
+      expect(bills[0]).toMatchObject({
+        startDate: new Date(2026, 11, 17).toISOString(),
+        endDate: new Date(2027, 0, 7, 23, 59, 59, 999).toISOString(),
+        dueDate: '2027-01-11',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('limita a leitura legada ao cartão escolhido sem presumir o vencimento', async () => {

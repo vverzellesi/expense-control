@@ -28,6 +28,8 @@
  * Variáveis: PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, PLUGGY_ITEM_ID, PLUGGY_OWNER_USER_ID e o
  * banco. Nenhum valor é impresso.
  */
+import { closingBefore, parseHistory, ruleFor } from "@/lib/card-cycle";
+import { personalCycleKey } from "@/lib/card-cycle-data";
 import { readFileSync } from "fs";
 import { createPluggyClientFromEnv, missingPluggyEnv, type PluggyClient } from "@/lib/pluggy/client";
 import { toBusinessDate } from "@/lib/pluggy/dates";
@@ -60,20 +62,6 @@ function plusDays(day: string, days: number): string {
   const [y, m, d] = day.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d) + days * 86_400_000);
   return date.toISOString().slice(0, 10);
-}
-
-/** Último dia de fechamento (dia do mês do origin) antes do vencimento. */
-function closingFromCycleDay(dueDay: string, cycleDay: number): string {
-  const [y, m] = dueDay.split("-").map(Number);
-  for (let back = 0; back < 3; back++) {
-    const monthIndex = y * 12 + (m - 1) - back;
-    const year = Math.floor(monthIndex / 12);
-    const month = (monthIndex % 12) + 1;
-    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const day = [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(Math.min(cycleDay, last)).padStart(2, "0")].join("-");
-    if (day < dueDay) return day;
-  }
-  return fail("Dia de fechamento do origin inválido.");
 }
 
 function dayOf(value: Date | null | undefined): string {
@@ -167,12 +155,16 @@ async function upsertLink(target: ScriptDatabase, owner: string, apply: boolean)
         .sort()
         .pop() ?? null;
     const closingArg = parseDayArg(argValue("cutoff-bill-closing"), "cutoff-bill-closing");
+    const saved = await target.db.settings.findUnique({
+      where: { key_userId: { key: personalCycleKey(origin.id), userId: owner } },
+    });
+    const cycle = ruleFor({ ...origin, cycleHistory: saved ? parseHistory(saved.value) : undefined }, cutoffArg.slice(0, 7));
     let closing: string | null;
     if (closingArg) {
       closing = closingArg;
       closingNote = "informado";
-    } else if (origin.billingCycleDay) {
-      closing = closingFromCycleDay(cutoffArg, origin.billingCycleDay);
+    } else if (cycle.billingCycleDay) {
+      closing = closingBefore(cutoffArg, cycle.billingCycleDay);
       closingNote = "pelo dia de fechamento do origin";
     } else {
       closing = latestInBill;

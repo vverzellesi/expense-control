@@ -1,11 +1,12 @@
 import type { AuthContext } from "@/lib/auth-utils";
 import { namedBillCard } from "@/lib/card-bill";
+import { withCycles } from "@/lib/card-cycle-data";
 import prisma from "@/lib/db";
 import { isCardBillPayment } from "@/lib/pluggy/rules";
 import { canViewIncomes, isInSpace, visibleTransactions } from "@/lib/space-access";
 import { buildSpendingLedger, isRefundTransaction, type SpendingTransaction } from "@/lib/spending";
 import { amountsByType } from "@/lib/bill-composition";
-import { loadForecast } from "./forecast";
+import { loadForecast, matchesSchedule } from "./forecast";
 import { matchBills, type BankLine } from "./bank";
 import { buildStatement, civilDay, consecutive, cycleDay, debitKind, forecastCycle, monthKey, projectedDue } from "./statements";
 import type { CardStatement, CardStatementsResponse, StatementItem } from "./types";
@@ -13,11 +14,12 @@ import type { CardStatement, CardStatementsResponse, StatementItem } from "./typ
 export async function listCards(ctx: AuthContext) {
   if (ctx.permissions && !ctx.permissions.canViewTransactions()) throw new Error("Forbidden");
   const owner = isInSpace(ctx) ? ctx.ownerFilter : { userId: ctx.userId, spaceId: null };
-  return prisma.origin.findMany({
+  const cards = await prisma.origin.findMany({
     where: { ...owner, type: "CREDIT_CARD" },
     select: { id: true, name: true, billingCycleDay: true, dueDateDay: true },
     orderBy: { name: "asc" },
   });
+  return withCycles(ctx, cards);
 }
 
 type Card = Awaited<ReturnType<typeof listCards>>[number];
@@ -234,7 +236,33 @@ async function readOpen(ctx: AuthContext, card: Card, bank: BankData | null,
   // Com regra divergente, não alocar compras avulsas pelo corte antigo.
   const local = due ? { lines: [], updatedAt: null } : await localEstimate(ctx, card, cycle.startDate, today);
   const latest = [bank?.updatedAt, local.updatedAt].filter((d): d is string => !!d).sort().pop();
-  const statement = buildStatement(cycle, today, [...(bank?.lines ?? []), ...local.lines], latest, lastPurchase);
+  // Só a pendência efetivamente incluída na aberta substitui o registro local.
+  const pending = buildStatement(cycle, today, bank?.lines ?? [], latest, lastPurchase);
+  const pendingIds = new Set(pending?.items.map(item => item.installmentId));
+  const observed = new Map<string, Parameters<typeof matchesSchedule>[0]>();
+  for (const bill of bank?.statements ?? []) {
+    if (bill.dueDate.slice(0, 7) >= key) continue;
+    for (const item of bill.items) {
+      if (!item.installmentId || !item.installment || item.kind !== "installment") continue;
+      const last = observed.get(item.installmentId);
+      if (!last || last.due < bill.dueDate) {
+        observed.set(item.installmentId, { due: bill.dueDate, number: item.installment.current,
+          total: item.installment.total, cents: item.cents });
+      }
+    }
+  }
+  const localLines = local.lines.filter(line => {
+    const { installmentId, installment } = line.details ?? {};
+    if (!installmentId || !installment || line.kind !== "installment") return true;
+    if (pendingIds.has(installmentId)) return false;
+    const last = observed.get(installmentId);
+    return !last || matchesSchedule(last, {
+      due: cycle.dueDate, number: installment.current, total: installment.total, cents: line.cents,
+    });
+  });
+  const statement = localLines.length
+    ? buildStatement(cycle, today, [...(bank?.lines ?? []), ...localLines], latest, lastPurchase)
+    : pending;
   if (statement && due) {
     if (today > due) return null;
     statement.dueDate = due;

@@ -146,3 +146,44 @@ describe("previsão do cartão", () => {
     expect(await load({ ...open, source: "bank" }, [], space(role))).toEqual([]);
   });
 });
+
+describe("sequência observada", () => {
+  const changed = { ...card, billingCycleDay: 7, dueDateDay: 11, cycleHistory: {
+    base: { billingCycleDay: 16, dueDateDay: 23 },
+    changes: [{ from: "2027-01", billingCycleDay: 7, dueDateDay: 11 }],
+  } };
+  const previous = { ...closed("2026-12-23"), items: [parcel] };
+
+  it("não antecipa a quarta parcela quando o agendamento cai no ciclo da terceira", async () => {
+    transactions.mockResolvedValue([{ date: new Date("2027-01-03T12:00:00Z"), description: "Mesa", amount: 4,
+      installmentId: parcel.installmentId, currentInstallment: 4, totalInstallments: 4 }]);
+    const bills = await load(null, [previous], personal, changed);
+    expect(bills.map(b => b.committedCents)).toEqual([400, 400, null]);
+    expect(bills[0].layers[0].items[0].description).toBe("Mesa · 3/4");
+    expect(bills[1].layers[0].items[0].description).toBe("Mesa · 4/4");
+  });
+
+  it("mantém o valor observado mesmo após uma parcela agendada mais cara", async () => {
+    transactions.mockResolvedValue([{ date: new Date("2027-01-03T12:00:00Z"), description: "Mesa", amount: 7,
+      installmentId: parcel.installmentId, currentInstallment: 3, totalInstallments: 4 }]);
+    const bills = await load(null, [previous], personal, changed);
+    expect(bills.map(b => b.committedCents)).toEqual([400, 400, null]);
+    expect(bills[0].layers[0].items[0].estimated).toBe(true);
+  });
+
+  it("retoma o corte cadastrado quando a vigência muda dentro da previsão", async () => {
+    const origin = { ...changed, cycleHistory: { ...changed.cycleHistory,
+      changes: [{ from: "2027-02", billingCycleDay: 7, dueDateDay: 11 }] } };
+    const bills = await load({ ...open, startDate: null, closingDate: null, dueDate: "2027-01-18" }, [], personal, origin);
+    expect(bills[0]).toMatchObject({ due: "2027-01-18", byDueDate: true });
+    expect(bills[1]).toMatchObject({ start: "2027-01-17", closing: "2027-02-07", due: "2027-02-11" });
+  });
+
+  it("leva o saldo parcial ao ciclo curto sem estender o vencimento antigo", async () => {
+    const bills = await load(null, [closed("2026-10-23"), closed("2026-11-23"),
+      { ...closed("2026-12-23"), status: "partial", balanceCents: 101 }], personal, changed);
+    expect(bills[0]).toMatchObject({ start: "2026-12-17", closing: "2027-01-07", due: "2027-01-11",
+      committedCents: 101, missingInterest: true });
+    expect(bills[1].missingInterest).toBe(false);
+  });
+});

@@ -1,3 +1,5 @@
+import { withCycles } from "@/lib/card-cycle-data";
+import { ruleFor, monthKey } from "@/lib/card-cycle";
 import prisma from "./db";
 import type { AuthContext } from "./auth-utils";
 import { getMonthBoundaries } from "./date-utils";
@@ -69,7 +71,7 @@ export async function calculateCardsSummary(
   targetYear: number
 ): Promise<CardsSummaryResponse> {
   // Fetch credit card origins
-  const creditCards = await prisma.origin.findMany({
+  const rows = await prisma.origin.findMany({
     where: {
       ...ctx.ownerFilter,
       type: "CREDIT_CARD",
@@ -77,6 +79,7 @@ export async function calculateCardsSummary(
     orderBy: { name: "asc" },
   });
 
+  const creditCards = await withCycles(ctx, rows);
   if (creditCards.length === 0) {
     return { cards: [], totals: { totalAllCards: 0, projectedNextMonth: 0 } };
   }
@@ -110,6 +113,7 @@ export async function calculateCardsSummary(
   // Build per-card summaries
   const cards: CardSummary[] = creditCards.map((card) => {
     // Current month breakdown
+    const rule = ruleFor(card, monthKey(targetYear, targetMonth));
     const cardExpenses = currentExpenses.filter(({ transaction }) => transaction.origin === card.name);
     const total = totalOf(cardExpenses);
     const installmentTotal = totalOf(cardExpenses.filter(({ transaction }) => transaction.isInstallment));
@@ -133,8 +137,8 @@ export async function calculateCardsSummary(
       id: card.id,
       name: card.name,
       creditLimit: card.creditLimit,
-      billingCycleDay: card.billingCycleDay,
-      dueDateDay: card.dueDateDay,
+      billingCycleDay: rule.billingCycleDay,
+      dueDateDay: rule.dueDateDay,
       currentMonth: {
         total,
         installmentTotal,

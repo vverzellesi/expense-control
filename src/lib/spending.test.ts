@@ -280,6 +280,18 @@ describe("buildSpendingLedger", () => {
       expect(billEvidenceOf(alone.billEvents).hasUndetailedBills).toBe(true);
     });
 
+    it("mantém o pagamento parcial de março e só os juros do saldo em abril após a troca", () => {
+      const card = { name: "Cartão Exemplo", type: "CREDIT_CARD", billingCycleDay: 7, dueDateDay: 11,
+        cycleHistory: { base: { billingCycleDay: 16, dueDateDay: 23 },
+          changes: [{ from: "2026-04", billingCycleDay: 7, dueDateDay: 11 }] } };
+      const ledger = buildSpendingLedger({
+        transactions: [purchase(), entry(), carry()], billPayments: [bill()],
+        cardActivity: [purchase()], origins: [card],
+      });
+      expect(monthTotal(ledger, 2026, 3)).toBe(1000);
+      expect(monthTotal(ledger, 2026, 4)).toBe(60);
+    });
+
     it("respeita o dia de fechamento do cartão ao procurar as compras", () => {
       const late = tx({ amount: -1000, date: day(2026, 3, 20) });
       const build = (closingDay: number) =>

@@ -113,3 +113,14 @@ describe("Ciclos de cartão", () => {
     expect(buildStatement(cycle, "2026-12-23", [])).toBeNull();
   });
 });
+
+it("respeita o corte anterior ao encurtar o ciclo na virada do ano", () => {
+  const origin = { billingCycleDay: 7, dueDateDay: 11, cycleHistory: {
+    base: { billingCycleDay: 16, dueDateDay: 23 }, changes: [{ billingCycleDay: 7, dueDateDay: 11, from: "2027-01" }],
+  } };
+  expect(projectedDue(origin, "2027-01", ["2026-10-23", "2026-11-23", "2026-12-23"])).toBeNull();
+  for (const day of ["2026-12-07", "2026-12-08", "2026-12-16", "2026-12-17", "2027-01-07", "2027-01-08"]) {
+    const matches = ["2026-12", "2027-01", "2027-02"].flatMap(key => forecastCycle(origin, key, day)?.dueDate ?? []);
+    expect(matches).toEqual([day <= "2026-12-16" ? "2026-12-23" : day <= "2027-01-07" ? "2027-01-11" : "2027-02-11"]);
+  }
+});

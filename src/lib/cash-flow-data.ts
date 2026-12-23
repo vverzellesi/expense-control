@@ -1,3 +1,4 @@
+import { withCycles } from "@/lib/card-cycle-data";
 import { readBank as readCardStatements } from "./card-statements/data";
 import type { AuthContext } from "./auth-utils";
 import { buildCashFlow, cashDay, type BankRecord, type CashInput } from "./cash-flow";
@@ -235,7 +236,7 @@ export async function loadCashFlow(ctx: AuthContext, period: Period) {
   const bank =
     shared || seesOnlyOwn(ctx) || !canViewIncomes(ctx) || !canViewInvestments(ctx)
       ? { banks: [], records: [], mirrors: [], calendar: null }
-      : await readBank(ctx, period, cardOrigins);
+      : await readBank(ctx, period, await withCycles(ctx, cardOrigins));
   return buildCashFlow({
     period,
     shared,

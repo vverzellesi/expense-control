@@ -337,7 +337,9 @@ sequenceDiagram
     end
     D->>S: findBillReferences()
     alt há pagamento de fatura ou saldo rolado no período
-        D->>DB: origin, billClosingDay e compras dos ciclos dessas faturas
+        D->>DB: Origin, histórico por cartão em Settings e billClosingDay
+        D->>D: delimita o ciclo pelos cortes do vencimento anterior e do atual
+        D->>DB: compras dos ciclos dessas faturas
     end
     D->>S: buildSpendingLedger()
     Note over S: Estorno reduz a categoria.<br/>Pagamento e saldo rolado só contam no valor sem compra gravada.<br/>Juros são custo de dívida.
@@ -360,12 +362,15 @@ flowchart TD
     AUTH --> F["GET /api/bills/statements"]
     F --> B["Cartão e mês de vencimento"]
     B --> S["Evidência bancária pessoal ou estimativa identificada"]
+    V["Origin e vigências em Settings por titular e cartão"] --> S
+    V --> L
+    V --> R["Previsão e hipóteses de duplicidade"]
     S --> RX["Itens por tipo e comparação com a fatura anterior do mesmo cartão"]
     S --> PREV["Fatura aberta e futuras · parcelas e recorrentes visíveis por vencimento"]
     AUTH --> T["GET /api/purchase-trail · pessoal"]
     T --> S
     AUTH --> P["GET /api/commitments"]
-    P --> R["Previsão e hipóteses de duplicidade"]
+    P --> R
 ```
 
 A fatura bancária exige associação única entre vínculo, contagem, débitos e créditos. A confirmação de pagamento exige o débito correspondente. O PDF é conferido no navegador. Nenhuma dessas consultas grava dados financeiros.

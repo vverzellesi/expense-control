@@ -10,6 +10,7 @@ vi.mock('@/lib/db', () => ({
       findMany: vi.fn(),
       create: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
     spaceMember: {
       findMany: vi.fn(),
@@ -23,7 +24,8 @@ vi.mock('@/lib/db', () => ({
       update: vi.fn(),
     },
     category: { findMany: vi.fn(), createMany: vi.fn() },
-    origin: { findMany: vi.fn(), createMany: vi.fn() },
+    origin: { findMany: vi.fn(), createManyAndReturn: vi.fn() },
+    settings: { findMany: vi.fn(), createMany: vi.fn() },
     categoryRule: { findMany: vi.fn(), createMany: vi.fn() },
     investmentCategory: { findMany: vi.fn(), createMany: vi.fn() },
     transaction: {
@@ -104,7 +106,7 @@ const mockPrisma = prisma as unknown as {
   }
   origin: {
     findMany: ReturnType<typeof vi.fn>
-    createMany: ReturnType<typeof vi.fn>
+    createManyAndReturn: ReturnType<typeof vi.fn>
   }
   categoryRule: {
     findMany: ReturnType<typeof vi.fn>
@@ -131,6 +133,7 @@ describe('Shared Spaces - Complete Flow', () => {
 
   describe('1. Create space and verify data copy setup', () => {
     it('creates a space, adds creator as ADMIN, and copies user data', async () => {
+      mockPrisma.$transaction.mockImplementationOnce(work => work(prisma))
       mockPrisma.space.create.mockResolvedValue({
         id: 'space-1',
         name: 'Familia Silva',
@@ -151,9 +154,19 @@ describe('Shared Spaces - Complete Flow', () => {
       mockPrisma.category.createMany.mockResolvedValue({ count: 2 })
 
       mockPrisma.origin.findMany.mockResolvedValue([
-        { id: 'origin-1', name: 'Itau', userId: 'user-admin', spaceId: null },
+        { id: 'origin-1', name: 'Cartão', userId: 'user-admin', spaceId: null },
       ])
-      mockPrisma.origin.createMany.mockResolvedValue({ count: 1 })
+      mockPrisma.origin.createManyAndReturn.mockResolvedValue([{ id: 'nova', name: 'Cartão' }])
+      const value = JSON.stringify({
+        base: { billingCycleDay: 16, dueDateDay: 23 },
+        changes: [{ billingCycleDay: 7, dueDateDay: 11, from: '2026-07' }],
+      })
+      vi.mocked(prisma.settings.findMany).mockResolvedValue([
+        { key: 'card-cycle:personal:origin-1', value, id: 'regra', userId: 'user-admin', updatedAt: new Date() },
+      ])
+      vi.mocked(prisma.space.findUniqueOrThrow).mockResolvedValue({
+        id: 'space-1', name: 'Espaço', createdBy: 'user-admin', createdAt: new Date(), updatedAt: new Date(),
+      })
 
       mockPrisma.investmentCategory.findMany.mockResolvedValue([])
       mockPrisma.categoryRule.findMany.mockResolvedValue([
@@ -193,8 +206,12 @@ describe('Shared Spaces - Complete Flow', () => {
           expect.objectContaining({ name: 'Transporte', spaceId: 'space-1' }),
         ]),
       })
-      expect(mockPrisma.origin.createMany).toHaveBeenCalledWith({
-        data: [expect.objectContaining({ name: 'Itau', spaceId: 'space-1' })],
+      expect(mockPrisma.origin.createManyAndReturn).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ name: 'Cartão', spaceId: 'space-1' })],
+        select: { id: true, name: true },
+      })
+      expect(prisma.settings.createMany).toHaveBeenCalledWith({
+        data: [{ key: 'card-cycle:space:space-1:nova', userId: 'user-admin', value }],
       })
       expect(mockPrisma.categoryRule.createMany).toHaveBeenCalledWith({
         data: [expect.objectContaining({ keyword: 'ifood', categoryId: 'space-cat-1', spaceId: 'space-1' })],

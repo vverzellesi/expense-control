@@ -3,7 +3,8 @@ import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { canViewIncomes, isInSpace, visibleTransactions } from "@/lib/space-access";
 import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
-import { getBillCycle, getBusinessToday } from "@/lib/date-utils";
+import { type CycleCard, getBillCycle, monthKey, projectedCycle, ruleFor } from "@/lib/card-cycle";
+import { getBusinessToday } from "@/lib/date-utils";
 import { isRefundTransaction } from "@/lib/spending";
 import { listCards } from "@/lib/card-statements/data";
 
@@ -23,7 +24,7 @@ interface CarryoverInfo {
 }
 
 // Compatibilidade com a simulação legada por dia de corte, sem vencimento presumido.
-function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
+function getBillPeriods(closingDay: number, card?: CycleCard, count = 6): BillPeriod[] {
   const periods: BillPeriod[] = [];
   const today = getBusinessToday();
 
@@ -34,7 +35,7 @@ function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
     const refYear = refDate.getFullYear();
 
     // Bill period: from (closingDay + 1) of previous month to closingDay of current month
-    const [startDate, endDate] = getBillCycle(refYear, refMonth + 1, closingDay);
+    const [startDate, endDate] = getBillCycle(refYear, refMonth + 1, closingDay, card);
 
     const monthNames = [
       "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -72,7 +73,9 @@ export async function GET(request: NextRequest) {
     const shared = isInSpace(ctx);
 
     // Get bill periods (last 6 months)
-    const periods = getBillPeriods(closingDay, 6);
+    const selected = origins.find(card => card.name === origin);
+    const card = selected?.cycleHistory ? selected : undefined;
+    const periods = getBillPeriods(closingDay, card);
 
     // Pagamento e saldo rolado não são compras da fatura: o saldo entra em carryover.
     const recordedPayments = shared ? [] : await prisma.billPayment.findMany({
@@ -199,7 +202,7 @@ export async function GET(request: NextRequest) {
           year: period.year,
           startDate: period.startDate.toISOString(),
           endDate: period.endDate.toISOString(),
-          dueDate: null,
+          dueDate: card ? projectedCycle(card, monthKey(period.year, period.month))?.dueDate ?? null : null,
           total,
           transactionTotal,
           carryover,
@@ -236,7 +239,7 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({
-      closingDay,
+      closingDay: card ? ruleFor(card, monthKey(periods[0].year, periods[0].month)).billingCycleDay ?? closingDay : closingDay,
       bills: billsWithComparison,
       origins,
     });

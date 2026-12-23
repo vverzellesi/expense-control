@@ -1,5 +1,7 @@
 "use client";
 
+import { addMonths, format } from "date-fns";
+import { ruleFor, type CardRule } from "@/lib/card-cycle";
 import { useEffect, useState } from "react";
 import { Section, SectionContent, SectionHeader, SectionTitle, SectionDescription } from "@/components/ui/section";
 import { CategoryIcon } from "@/components/common";
@@ -43,6 +45,17 @@ interface RuleWithCategory extends CategoryRule {
 
 interface TagWithCategory extends CategoryTag {
   category: Category;
+}
+
+function nextDueMonth(card: Origin) {
+  const today = new Date();
+  const month = format(today, "yyyy-MM");
+  const { dueDateDay } = ruleFor(card, month);
+  return dueDateDay && today.getDate() > dueDateDay ? format(addMonths(today, 1), "yyyy-MM") : month;
+}
+
+function describeCycle(rule: CardRule) {
+  return `Fecha dia ${rule.billingCycleDay ?? "—"} · Vence dia ${rule.dueDateDay ?? "—"}`;
 }
 
 export default function SettingsPage() {
@@ -95,8 +108,18 @@ export default function SettingsPage() {
   const [editOriginRotativo, setEditOriginRotativo] = useState("");
   const [editOriginParcelamento, setEditOriginParcelamento] = useState("");
   const [editOriginCet, setEditOriginCet] = useState("");
-  const [editOriginBillingDay, setEditOriginBillingDay] = useState("");
-  const [editOriginDueDay, setEditOriginDueDay] = useState("");
+  const [cycleFrom, setCycleFrom] = useState("");
+  const [correctCycle, setCorrectCycle] = useState(false);
+  const [cycleEdits, setCycleEdits] = useState<Partial<CardRule>>({});
+  const originalCycle = editingOrigin ? ruleFor(editingOrigin, cycleFrom) : null;
+  const cycle = { ...originalCycle, ...cycleEdits };
+  const cycleChanged = cycle.billingCycleDay !== originalCycle?.billingCycleDay ||
+    cycle.dueDateDay !== originalCycle?.dueDateDay;
+
+  function selectCycle(month: string) {
+    setCycleFrom(month);
+    setCycleEdits({});
+  }
 
   // Current month spending
   const [spending, setSpending] = useState<Record<string, number>>({});
@@ -508,8 +531,11 @@ export default function SettingsPage() {
           rotativoRateMonth: editOriginRotativo ? parseFloat(editOriginRotativo) : null,
           parcelamentoRate: editOriginParcelamento ? parseFloat(editOriginParcelamento) : null,
           cetAnual: editOriginCet ? parseFloat(editOriginCet) : null,
-          billingCycleDay: editOriginBillingDay ? parseInt(editOriginBillingDay) : null,
-          dueDateDay: editOriginDueDay ? parseInt(editOriginDueDay) : null,
+          ...(editOriginType === "CREDIT_CARD" && (correctCycle || cycleChanged) && {
+            billingCycleDay: cycle.billingCycleDay,
+            dueDateDay: cycle.dueDateDay,
+            ...(correctCycle ? { correctCycle: true } : { cycleFrom }),
+          }),
         }),
       });
 
@@ -1091,7 +1117,13 @@ export default function SettingsPage() {
                       className="flex items-center justify-between border-t py-3"
                     >
                       {editingOrigin?.id === origin.id ? (
-                        <div className="flex flex-col gap-3 flex-1">
+                        <form
+                          className="flex min-w-0 flex-col gap-3 flex-1"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            handleEditOrigin();
+                          }}
+                        >
                           <div className="flex flex-col sm:flex-row gap-2">
                             <Input
                               value={editOriginName}
@@ -1136,25 +1168,77 @@ export default function SettingsPage() {
                                 <Input type="number" step="0.01" value={editOriginCet} onChange={(e) => setEditOriginCet(e.target.value)} placeholder="84.42" className="min-h-[32px]" />
                               </div>
                               <div>
-                                <Label className="text-xs text-muted-foreground">Dia fechamento</Label>
-                                <Input type="number" min="1" max="31" value={editOriginBillingDay} onChange={(e) => setEditOriginBillingDay(e.target.value)} placeholder="15" className="min-h-[32px]" />
+                                <Label htmlFor="cycle-close" className="text-xs text-muted-foreground">Dia fechamento</Label>
+                                <Input id="cycle-close" type="number" min="1" max="31" value={cycle.billingCycleDay ?? ""}
+                                  onChange={(e) => setCycleEdits({ ...cycleEdits, billingCycleDay: e.target.value ? Number(e.target.value) : null })}
+                                  placeholder="15" className="min-h-[32px]" />
                               </div>
                               <div>
-                                <Label className="text-xs text-muted-foreground">Dia vencimento</Label>
-                                <Input type="number" min="1" max="31" value={editOriginDueDay} onChange={(e) => setEditOriginDueDay(e.target.value)} placeholder="22" className="min-h-[32px]" />
+                                <Label htmlFor="cycle-due" className="text-xs text-muted-foreground">Dia vencimento</Label>
+                                <Input id="cycle-due" type="number" min="1" max="31" value={cycle.dueDateDay ?? ""}
+                                  onChange={(e) => setCycleEdits({ ...cycleEdits, dueDateDay: e.target.value ? Number(e.target.value) : null })}
+                                  placeholder="22" className="min-h-[32px]" />
+                              </div>
+                              <div className="col-span-full space-y-3 border-t pt-2 text-xs">
+                                {!correctCycle && (
+                                  <div>
+                                    <Label htmlFor="cycle-from" className="text-xs text-muted-foreground">A partir do vencimento</Label>
+                                    <div className="flex gap-2">
+                                      <select id="cycle-from" value={cycleFrom.slice(-2)}
+                                        className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base md:text-sm"
+                                        onChange={(e) => setCycleFrom(cycleFrom.split("-")[0] + "-" + e.target.value)}>
+                                        {["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto",
+                                          "Setembro", "Outubro", "Novembro", "Dezembro"].map((name, i) => (
+                                          <option key={name} value={String(i + 1).padStart(2, "0")}>{name}</option>
+                                        ))}
+                                      </select>
+                                      <Input aria-label="Ano do vencimento" className="w-24" type="number"
+                                        min="1000" max="9999" required value={cycleFrom.split("-")[0]}
+                                        onChange={(e) => setCycleFrom(e.target.value + "-" + cycleFrom.slice(-2))} />
+                                    </div>
+                                  </div>
+                                )}
+                                {origin.cycleHistory && (
+                                  <div className="space-y-1">
+                                    <p className="font-medium">Histórico de regras</p>
+                                    <p className="text-muted-foreground">Inicial · {describeCycle(origin.cycleHistory.base)}</p>
+                                    {origin.cycleHistory.changes.map((rule) => {
+                                      const month = rule.from.split("-").reverse().join("/");
+                                      return (
+                                        <button type="button" key={rule.from} disabled={correctCycle}
+                                          aria-label={`Editar vigência de ${month}`}
+                                          onClick={() => selectCycle(rule.from)}
+                                          className="flex min-h-8 w-full items-center justify-between gap-1 text-left hover:underline disabled:opacity-60">
+                                          {month} · {describeCycle(rule)}
+                                          <Pencil className="h-3 w-3 shrink-0" />
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between gap-2">
+                                  <Label htmlFor="cycle-correction" className="text-xs">Corrigir todo o histórico</Label>
+                                  <Switch id="cycle-correction" checked={correctCycle} onCheckedChange={setCorrectCycle} />
+                                </div>
+                                {correctCycle && (
+                                  <p role="alert" className="text-destructive">
+                                    Salvar apaga as mudanças de regra e pode alterar os gastos de meses passados.
+                                  </p>
+                                )}
                               </div>
                             </div>
                           )}
                           <div className="flex gap-2">
                             <Button
                               size="sm"
-                              onClick={handleEditOrigin}
+                              type="submit"
                               className="min-h-[36px]"
                             >
                               Salvar
                             </Button>
                             <Button
                               size="sm"
+                              type="button"
                               variant="ghost"
                               onClick={() => {
                                 setEditingOrigin(null);
@@ -1165,7 +1249,7 @@ export default function SettingsPage() {
                               Cancelar
                             </Button>
                           </div>
-                        </div>
+                        </form>
                       ) : (
                         <>
                           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1182,6 +1266,7 @@ export default function SettingsPage() {
                               variant="ghost"
                               size="icon"
                               className="min-h-[44px] min-w-[44px]"
+                              aria-label={`Editar ${origin.name}`}
                               onClick={() => {
                                 setEditingOrigin(origin);
                                 setEditOriginName(origin.name);
@@ -1190,8 +1275,8 @@ export default function SettingsPage() {
                                 setEditOriginRotativo(origin.rotativoRateMonth?.toString() || "");
                                 setEditOriginParcelamento(origin.parcelamentoRate?.toString() || "");
                                 setEditOriginCet(origin.cetAnual?.toString() || "");
-                                setEditOriginBillingDay(origin.billingCycleDay?.toString() || "");
-                                setEditOriginDueDay(origin.dueDateDay?.toString() || "");
+                                setCorrectCycle(false);
+                                selectCycle(nextDueMonth(origin));
                               }}
                             >
                               <Pencil className="h-4 w-4 text-muted-foreground" />

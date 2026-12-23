@@ -1,48 +1,31 @@
+import { cycleDay, projectedCycle, ruleFor, type CycleCard } from "@/lib/card-cycle";
 import { addMonthsToDate } from "@/lib/pluggy/dates";
 import type { BankLine } from "./bank";
 import type { CardStatement, StatementItem, StatementKind } from "./types";
+
+export { cycleDay, projectedCycle, monthKey } from "@/lib/card-cycle";
 
 const formatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
 });
 export const civilDay = (date: Date) => formatter.format(date);
-export const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
 
-interface CardRule {
-  billingCycleDay: number | null;
-  dueDateDay: number | null;
+export function changedSince(card: CycleCard, since: string, target: string) {
+  return card.cycleHistory?.changes.some(({ from }) => since.slice(0, 7) < from && from <= target);
 }
 
-export function cycleDay(month: string, offset: number, day: number) {
-  const [year, number] = month.split("-").map(Number);
-  const last = new Date(Date.UTC(year, number + offset, 0)).getUTCDate();
-  return new Date(Date.UTC(year, number - 1 + offset, Math.min(last, day))).toISOString().slice(0, 10);
-}
-
-// A origem só guarda a regra atual. Não há vigência para projetá-la sobre o histórico.
-export function forecastCycle(card: CardRule, month: string, today: string) {
+export function forecastCycle(card: CycleCard, month: string, today: string) {
   const cycle = projectedCycle(card, month);
   return cycle && cycle.startDate <= today && today <= cycle.closingDate ? cycle : null;
 }
 
-export function projectedCycle(card: CardRule, month: string) {
-  const { billingCycleDay: close, dueDateDay: due } = card;
-  if (!close || !due || close === due || close < 1 || due < 1 || close > 31 || due > 31) return null;
-  const offset = close < due ? 0 : -1;
-  const dueDate = cycleDay(month, 0, due);
-  const closingDate = cycleDay(month, offset, close);
-  const previous = cycleDay(month, offset - 1, close);
-  if (closingDate >= dueDate) return null;
-  const startDate = new Date(Date.parse(previous) + 86400000).toISOString().slice(0, 10);
-  return { startDate, closingDate, dueDate };
-}
-
 /** A série pode indicar um vencimento diferente do cadastro, nunca o dia de corte. */
-export function projectedDue(card: CardRule, month: string, dueDates: string[]) {
+export function projectedDue(card: CycleCard, month: string, dueDates: string[]) {
   const recent = [...dueDates].sort().slice(-3);
   if (recent.length < 3 || !consecutive(recent[2], month + "-01")) return null;
   const day = Number(recent[2].slice(-2));
-  if (day === card.dueDateDay || !recent.every((date, i) => date === cycleDay(month, i - 3, day))) return null;
+  if (changedSince(card, recent[0], month) || day === ruleFor(card, month).dueDateDay ||
+      !recent.every((date, i) => date === cycleDay(month, i - 3, day))) return null;
   return cycleDay(month, 0, day);
 }
 

@@ -6,6 +6,7 @@ import { GET } from "@/app/api/cash-flow/route";
 
 const db = vi.hoisted(() => ({
   origin: { findMany: vi.fn() },
+  settings: { findMany: vi.fn() },
   pluggyAccountLink: { findMany: vi.fn() },
   pluggyTransactionLink: { findMany: vi.fn() },
   transaction: { findMany: vi.fn() },

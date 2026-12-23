@@ -97,6 +97,7 @@ vi.mock("@/lib/db", () => {
     return {
       findFirst,
       findUnique: findFirst,
+      findUniqueOrThrow: async ({ where }: { where: Row }) => single(where),
       findMany: async (query: { where?: Row } = {}) => rows(query.where).map((row) => read(row, query)),
       count: async ({ where }: { where?: Row } = {}) => rows(where).length,
       create: async ({ data, ...query }: { data: Row }) => {
@@ -222,10 +223,11 @@ const find = (table: string, id: string) => db[table].find((row) => row.id === i
 describe("permissões do espaço nas escritas", () => {
   beforeEach(() => {
     for (const name of [
-      "transaction", "installment", "recurringExpense", "origin", "category", "investment", "investmentTransaction", "investmentCategory",
+      "space", "settings", "transaction", "installment", "recurringExpense", "origin", "category", "investment", "investmentTransaction", "investmentCategory",
     ]) db[name] = [];
     addPerson("leo");
     addPerson("ana");
+    db.space.push({ id: "space-1", createdBy: "leo" });
     db.origin.push({ id: "cartao", name: "Cartão", type: "CREDIT_CARD", creditLimit: 1000, userId: "leo", spaceId: "space-1" });
     db.investmentCategory.push({ id: "cat-inv", name: "Renda Fixa", isDefault: false, userId: "leo", spaceId: "space-1" });
     db.investment.push({

@@ -174,6 +174,7 @@ describe("lançamento privado", () => {
       "transaction", "installment", "recurringExpense", "billPayment", "origin", "budget", "category", "categoryRule", "settings",
       "investment", "investmentSnapshot", "spaceMember",
     ]) db[name] = [];
+    db.space = [{ id: "space-1", createdBy: "bob" }];
     db.origin.push({ id: "cartao", name: "Cartão", type: "CREDIT_CARD", creditLimit: 100000, billingCycleDay: 28, spaceId: "space-1" });
     db.category.push({ ...shopping, spaceId: "space-1", flexibilityType: null });
     db.budget.push({ categoryId: "compras", category: shopping, amount: 10000, isActive: true, spaceId: "space-1" });
