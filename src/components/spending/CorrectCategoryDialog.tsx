@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -118,22 +117,11 @@ function CorrectionForm({
         </DialogHeader>
         {plan && (
           <div className="space-y-2 break-words text-sm">
-            {!plan.overriddenBy && <p>Os próximos lançamentos com “{plan.keyword}” na descrição entram em {categoryName}.</p>}
+            <p>Os próximos lançamentos com “{plan.keyword}” na descrição entram em {categoryName}.</p>
             {plan.replaces.length > 0 && (
               <p>
                 A regra atual desse texto, que leva a {plan.replaces[0].category?.name ?? "outra categoria"}, será
                 substituída.
-              </p>
-            )}
-            {plan.overriddenBy && (
-              <p className="text-warning">
-                A regra para “{plan.keyword}” fica salva, mas “{plan.overriddenBy.keyword}”, de{" "}
-                {plan.overriddenBy.category?.name ?? "outra categoria"}, é mais antiga e vale antes. Os próximos só
-                entram em {categoryName} depois que ela for excluída em{" "}
-                <Link href="/settings" className="font-medium underline underline-offset-4">
-                  Configurações
-                </Link>
-                .
               </p>
             )}
             <p className="text-muted-foreground">Os lançamentos de outros meses não mudam.</p>

@@ -226,7 +226,18 @@ describe("regras puras", () => {
     expect(sorted.map((r) => r.externalId)).toEqual(["b", "c"]);
   });
 
-  it("regra de categoria pessoal: primeira palavra-chave contida", () => {
+  it("regra de categoria pessoal: a palavra-chave mais longa vence e o empate mantém a ordem", () => {
+    const rules = [
+      { keyword: "MERCADO", categoryId: "mercado" },
+      { keyword: "Mercado Livre", categoryId: "compras" },
+      { keyword: "AURORA1", categoryId: "aurora" },
+    ];
+    expect(suggestPersonalCategory("MERCADO LIVRE 1234", rules)).toBe("compras");
+    expect(suggestPersonalCategory("MERCADO NORTE", rules)).toBe("mercado");
+    expect(suggestPersonalCategory("AURORA1 MERCADO", rules)).toBe("mercado");
+  });
+
+  it("regra de categoria pessoal: palavra-chave contida, sem diferenciar maiúsculas", () => {
     expect(suggestPersonalCategory("COMPRA MERCADO EXEMPLO", [{ keyword: "mercado", categoryId: "cat_1" }])).toBe("cat_1");
     expect(suggestPersonalCategory("OUTRA", [{ keyword: "mercado", categoryId: "cat_1" }])).toBeNull();
   });

@@ -1,3 +1,4 @@
+import { findCategoryRule } from "@/lib/category-rules";
 import { normalizeMerchant } from "@/lib/merchant-normalizer";
 import { toLocalDateString } from "@/lib/utils";
 import type { Transaction } from "@/types";
@@ -24,26 +25,13 @@ export interface RulePlan {
   create: boolean;
   /** Regras com a mesma palavra-chave e outra categoria, que a nova substitui. */
   replaces: SavedRule[];
-  /** Regra mais antiga que casa antes da nova e leva a outra categoria. */
-  overriddenBy: SavedRule | null;
 }
 
-/** A primeira regra que casa vence, da mais antiga para a mais nova. */
+/** A palavra-chave mais longa vence, então a regra nova vale antes das mais amplas. */
 export function planRule(keyword: string, categoryId: string, rules: SavedRule[]): RulePlan {
-  const matching = rules
-    .filter((rule) => keyword.includes(rule.keyword.toUpperCase()))
-    .sort((a, b) => (a.id < b.id ? -1 : 1));
-  const isSameKeyword = (rule: SavedRule) => rule.keyword.toUpperCase() === keyword;
-  const replaces = matching.filter((rule) => isSameKeyword(rule) && rule.categoryId !== categoryId);
-  const winner = matching.find((rule) => !replaces.includes(rule));
-  const alreadySaved = matching.some((rule) => isSameKeyword(rule) && rule.categoryId === categoryId);
-  const alreadyApplies = winner?.categoryId === categoryId;
-  return {
-    keyword,
-    create: !alreadySaved && !alreadyApplies,
-    replaces,
-    overriddenBy: winner && !alreadyApplies ? winner : null,
-  };
+  const replaces = rules.filter((rule) => rule.keyword.toUpperCase() === keyword && rule.categoryId !== categoryId);
+  const current = findCategoryRule(keyword, rules.filter((rule) => !replaces.includes(rule)));
+  return { keyword, create: current?.categoryId !== categoryId, replaces };
 }
 
 async function request(url: string, method = "GET", body?: unknown) {

@@ -1,4 +1,5 @@
 import prisma from "./db";
+import { findCategoryRule } from "./category-rules";
 import type { Category, CategoryRule } from "@/types";
 
 interface RuleWithCategory extends CategoryRule {
@@ -96,16 +97,7 @@ export async function suggestCategory(
   description: string,
   userId?: string
 ): Promise<Category | null> {
-  const rules = await getRules(userId);
-  const upperDesc = description.toUpperCase();
-
-  for (const rule of rules) {
-    if (upperDesc.includes(rule.keyword.toUpperCase())) {
-      return rule.category;
-    }
-  }
-
-  return null;
+  return findCategoryRule(description, await getRules(userId))?.category ?? null;
 }
 
 export async function addRule(

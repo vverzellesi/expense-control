@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { findCategoryRule } from "@/lib/category-rules";
 import { normalizeDescription } from "@/lib/dedup";
 import { replaceInstallmentNumber } from "@/lib/import-service";
 import { matchRecurring } from "@/lib/recurring-matcher";
@@ -698,13 +699,9 @@ export async function loadPersonalRules(db: ReadClient, ownerUserId: string): Pr
   return rules;
 }
 
-/** Mesma regra de suggestCategory (palavra-chave contida, primeira que casar). */
+/** Mesma regra de suggestCategory. Só é usada na criação de lançamentos. */
 export function suggestPersonalCategory(description: string, rules: PersonalRule[]): string | null {
-  const upper = description.toUpperCase();
-  for (const rule of rules) {
-    if (upper.includes(rule.keyword.toUpperCase())) return rule.categoryId;
-  }
-  return null;
+  return findCategoryRule(description, rules)?.categoryId ?? null;
 }
 
 /** Mesma regra de importTransactions para recorrentes, restrita ao escopo pessoal. */
