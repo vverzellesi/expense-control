@@ -19,7 +19,7 @@ function readTheme(): Theme {
   }
 }
 
-function setTheme(theme: Theme) {
+export function setTheme(theme: Theme) {
   fallbackTheme = theme;
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
@@ -41,7 +41,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function useTheme(): Theme {
+export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, readTheme, () => "light");
 }
 
@@ -71,11 +71,11 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-medium",
         className
       )}
     >
-      <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <Moon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex-1">Tema escuro</span>
       <Switch
         checked={theme === "dark"}
