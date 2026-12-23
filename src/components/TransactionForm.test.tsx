@@ -40,7 +40,7 @@ describe('TransactionForm - isPrivate toggle', () => {
   it('should show privacy toggle when user has spaces', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => [{ id: 'm1', spaceId: 's1', space: { id: 's1', name: 'Família' } }],
+      json: async () => [{ id: 'm1', userId: 'u1', spaceId: 's1', space: { id: 's1', name: 'Família' } }],
     })
 
     render(<TransactionForm {...defaultProps} />)
@@ -68,7 +68,7 @@ describe('TransactionForm - isPrivate toggle', () => {
   it('should default isPrivate to false', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => [{ id: 'm1', spaceId: 's1', space: { id: 's1', name: 'Família' } }],
+      json: async () => [{ id: 'm1', userId: 'u1', spaceId: 's1', space: { id: 's1', name: 'Família' } }],
     })
 
     render(<TransactionForm {...defaultProps} />)
@@ -135,5 +135,39 @@ describe('TransactionForm - transferência', () => {
   it('não envia o sentido em gasto ou receita', async () => {
     render(<TransactionForm {...defaultProps} transaction={{ ...transfer, type: 'EXPENSE' }} />)
     expect((await save('Atualizar')).body).not.toHaveProperty('transferDirection')
+  })
+})
+
+describe('TransactionForm - quem pode mudar a marca de privado', () => {
+  const inSpace = {
+    id: 't1', description: 'Loja Exemplo', amount: -50, date: '2026-12-10T15:00:00.000Z', type: 'EXPENSE', origin: 'Nubank',
+    categoryId: null, isFixed: false, isInstallment: false, isPrivate: false, tags: null, spaceId: 's1', createdByUserId: 'eu',
+  } as any
+  const open = async (transaction: any) => {
+    mockFetch.mockReset()
+    mockFetch.mockResolvedValue({ ok: true, json: async () => [{ id: 'm1', userId: 'eu', spaceId: 's1' }] })
+    render(<TransactionForm {...defaultProps} transaction={transaction} />)
+    return screen.findByRole('switch', { name: 'Transação privada' })
+  }
+
+  it.each([
+    ['lançamento novo', null],
+    ['lançamento que a pessoa criou', inSpace],
+    ['conta pessoal', { ...inSpace, spaceId: null, createdByUserId: null }],
+  ])('%s: pode mudar', async (_name, transaction) => {
+    const toggle = await open(transaction)
+    expect(toggle).toBeEnabled()
+    expect(screen.queryByText('Só quem criou pode mudar.')).toBeNull()
+  })
+
+  it.each([
+    ['de outra pessoa', 'outra'],
+    ['sem autor gravado', null],
+  ])('lançamento do espaço %s: mostra a marca, sem permitir mudar', async (_name, createdByUserId) => {
+    const toggle = await open({ ...inSpace, createdByUserId })
+    expect(toggle).toBeDisabled()
+    expect(toggle).toHaveAccessibleDescription('Só quem criou pode mudar.')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
   })
 })
