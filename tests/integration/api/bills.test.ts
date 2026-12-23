@@ -9,7 +9,8 @@ vi.mock('@/lib/db', () => ({
       findMany: vi.fn()
     },
     billPayment: {
-      findFirst: vi.fn()
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([])
     },
     origin: {
       findMany: vi.fn()
@@ -28,6 +29,7 @@ const mockPrisma = prisma as unknown as {
   }
   billPayment: {
     findFirst: ReturnType<typeof vi.fn>
+    findMany: ReturnType<typeof vi.fn>
   }
   origin: {
     findMany: ReturnType<typeof vi.fn>
@@ -124,6 +126,27 @@ describe('GET /api/bills', () => {
 
       expect(data.closingDay).toBe(13)
     })
+  })
+
+  it('subtracts refunds and leaves out payment and carryover transactions', async () => {
+    const base = { date: new Date(), type: 'EXPENSE', origin: 'Cartão Exemplo', categoryId: null, category: null, isInstallment: false, currentInstallment: null }
+    mockPrisma.transaction.findMany.mockResolvedValueOnce([
+      { ...base, id: 'purchase', description: 'Loja Exemplo', amount: -300 },
+      { ...base, id: 'refund', description: 'ESTORNO Loja Exemplo', amount: 100, type: 'INCOME' },
+      { ...base, id: 'income', description: 'Pix recebido', amount: 900, type: 'INCOME' },
+      { ...base, id: 'entry', description: 'Pagamento Fatura', amount: -500 },
+      { ...base, id: 'carry', description: 'Saldo Anterior Fatura', amount: -200 }
+    ])
+    mockPrisma.billPayment.findMany.mockResolvedValueOnce([
+      { entryTransactionId: 'entry', carryoverTransactionId: 'carry', linkedTransactionId: null }
+    ])
+
+    const response = await GET(createRequest('http://localhost:3000/api/bills?closingDay=13'))
+    const bill = (await response.json()).bills[0]
+
+    expect(bill.transactionTotal).toBe(200)
+    expect(bill.categories[0].total).toBe(200)
+    expect(bill.transactions.map((t: { id: string }) => t.id)).toEqual(['purchase', 'refund'])
   })
 
   describe('bill without carryover (baseline)', () => {

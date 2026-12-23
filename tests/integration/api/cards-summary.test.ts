@@ -17,6 +17,9 @@ vi.mock("@/lib/db", () => ({
     billPayment: {
       findMany: vi.fn(),
     },
+    settings: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
   },
 }));
 
@@ -34,6 +37,20 @@ const mockPrisma = prisma as unknown as {
 
 function createRequest(url: string): NextRequest {
   return new NextRequest(new URL(url, "http://localhost:3000"));
+}
+
+let sequence = 0;
+function cardTx(overrides: Record<string, unknown>) {
+  return {
+    id: "tx-" + ++sequence,
+    description: "Loja Exemplo",
+    type: "EXPENSE",
+    origin: "Cartao C6",
+    date: new Date(2026, 2, 10, 12),
+    isInstallment: false,
+    isFixed: false,
+    ...overrides,
+  };
 }
 
 describe("GET /api/cards/summary", () => {
@@ -71,17 +88,14 @@ describe("GET /api/cards/summary", () => {
     ]);
 
     // Current month transactions
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce([
+    mockPrisma.transaction.findMany.mockResolvedValue([
         // Current month transactions
-        { origin: "Cartao C6", amount: -200, isInstallment: true, isFixed: false },
-        { origin: "Cartao C6", amount: -150, isInstallment: false, isFixed: true },
-        { origin: "Cartao C6", amount: -100, isInstallment: false, isFixed: false },
-      ])
-      .mockResolvedValueOnce([
+        cardTx({ amount: -200, isInstallment: true, isFixed: false }),
+        cardTx({ amount: -150, isInstallment: false, isFixed: true }),
+        cardTx({ amount: -100, isInstallment: false, isFixed: false }),
         // Future installments for next month
-        { origin: "Cartao C6", amount: -200 },
-      ]);
+        cardTx({ amount: -200, isInstallment: true, date: new Date(2026, 3, 10, 12) }),
+    ]);
 
     mockPrisma.recurringExpense.findMany.mockResolvedValue([
       { origin: "Cartao C6", defaultAmount: -150 },
@@ -132,11 +146,9 @@ describe("GET /api/cards/summary", () => {
       },
     ]);
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce([
-        { origin: "Cartao C6", amount: -900, isInstallment: false, isFixed: false },
-      ])
-      .mockResolvedValueOnce([]);
+    mockPrisma.transaction.findMany.mockResolvedValue([
+        cardTx({ amount: -900, isInstallment: false, isFixed: false }),
+    ]);
 
     mockPrisma.recurringExpense.findMany.mockResolvedValue([]);
 
@@ -162,11 +174,9 @@ describe("GET /api/cards/summary", () => {
       },
     ]);
 
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce([
-        { origin: "Cartao C6", amount: -500, isInstallment: false, isFixed: false },
-      ])
-      .mockResolvedValueOnce([]);
+    mockPrisma.transaction.findMany.mockResolvedValue([
+        cardTx({ amount: -500, isInstallment: false, isFixed: false }),
+    ]);
 
     mockPrisma.recurringExpense.findMany.mockResolvedValue([]);
 
@@ -187,37 +197,21 @@ describe("GET /api/cards/summary", () => {
     expect(data.cards).toEqual([]);
   });
 
-  it("excludes bill payment synthetic transactions from totals", async () => {
+  it("does not count bill payment and carryover as new purchases", async () => {
     mockPrisma.origin.findMany.mockResolvedValue([
-      {
-        id: "card-1",
-        name: "Cartao C6",
-        type: "CREDIT_CARD",
-        creditLimit: 10000,
-        billingCycleDay: null,
-        dueDateDay: null,
-        rotativoRateMonth: null,
-        parcelamentoRate: null,
-        cetAnual: null,
-      },
+      { id: "card-1", name: "Cartao C6", type: "CREDIT_CARD", creditLimit: 10000, billingCycleDay: null },
     ]);
-
-    // Bill payments exist — entry and carryover transactions should be excluded
     mockPrisma.billPayment.findMany.mockResolvedValue([
       {
-        entryTransactionId: "bp-entry-1",
-        carryoverTransactionId: "bp-carryover-1",
-        installmentId: "bp-installment-1",
+        billMonth: 3, billYear: 2026, origin: "Cartao C6", totalBillAmount: 300, amountPaid: 200, amountCarried: 100,
+        paymentType: "PARTIAL", entryTransactionId: "bp-entry-1", carryoverTransactionId: "bp-carryover-1",
       },
     ]);
-
-    // Current month: only real purchases (bill payment transactions are excluded by ID filter)
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce([
-        { origin: "Cartao C6", amount: -300, isInstallment: false, isFixed: false },
-      ])
-      .mockResolvedValueOnce([]); // No future installments
-
+    mockPrisma.transaction.findMany.mockResolvedValue([
+      cardTx({ amount: -300 }),
+      cardTx({ id: "bp-entry-1", amount: -200, description: "Pagamento Fatura", date: new Date(2026, 2, 15, 12) }),
+      cardTx({ id: "bp-carryover-1", amount: -100, description: "Saldo Anterior Fatura", date: new Date(2026, 3, 15, 12) }),
+    ]);
     mockPrisma.recurringExpense.findMany.mockResolvedValue([]);
 
     const response = await GET(createRequest("/api/cards/summary?month=3&year=2026"));
@@ -226,13 +220,5 @@ describe("GET /api/cards/summary", () => {
     expect(response.status).toBe(200);
     expect(data.cards[0].currentMonth.total).toBe(300);
     expect(data.totals.totalAllCards).toBe(300);
-
-    // Verify billPayment.findMany was called
-    expect(mockPrisma.billPayment.findMany).toHaveBeenCalled();
-
-    // Verify transaction query includes exclusion filters
-    const txCallArgs = mockPrisma.transaction.findMany.mock.calls[0][0];
-    expect(txCallArgs.where.id).toEqual({ notIn: ["bp-entry-1", "bp-carryover-1"] });
-    expect(txCallArgs.where.installmentId).toEqual({ notIn: ["bp-installment-1"] });
   });
 });

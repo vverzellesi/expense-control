@@ -33,6 +33,7 @@ vi.mock("@/lib/db", () => ({
   default: {
     transaction: mockTransaction,
     recurringExpense: mockRecurringExpense,
+    billPayment: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 
@@ -68,12 +69,13 @@ describe("GET /api/simulation/data", () => {
 
     // Income: Nov 2025 = 5000, Dec 2025 = 6000, Jan 2026 = 7000
     mockTransaction.findMany.mockImplementation(
-      async (args: { where: { type?: string; isInstallment?: boolean } }) => {
-        if (args.where.type === "INCOME") {
+      async (args: { where: { type?: unknown } }) => {
+        if (args.where.type) {
+          const income = { type: "INCOME", description: "Salário" };
           return [
-            { amount: 5000, date: new Date(2025, 10, 5) }, // Nov
-            { amount: 6000, date: new Date(2025, 11, 5) }, // Dec
-            { amount: 7000, date: new Date(2026, 0, 5) }, // Jan
+            { ...income, amount: 5000, date: new Date(2025, 10, 5) }, // Nov
+            { ...income, amount: 6000, date: new Date(2025, 11, 5) }, // Dec
+            { ...income, amount: 7000, date: new Date(2026, 0, 5) }, // Jan
           ];
         }
         return [];
@@ -146,25 +148,13 @@ describe("GET /api/simulation/data", () => {
     mockGetAuthContext.mockResolvedValue(defaultAuthContext);
 
     mockTransaction.findMany.mockImplementation(
-      async (args: { where: { type?: string; isInstallment?: boolean; installmentId?: unknown } }) => {
-        if (args.where.type === "INCOME") {
-          return [];
-        }
-        // Grouped installments
-        if (
-          args.where.isInstallment === true &&
-          args.where.installmentId !== undefined
-        ) {
-          return [
-            { amount: -500, date: new Date(2026, 1, 10) }, // Feb
-            { amount: -500, date: new Date(2026, 2, 10) }, // Mar
-          ];
-        }
-        // Standalone installments
-        if (args.where.isInstallment === true) {
-          return [];
-        }
-        return [];
+      async (args: { where: { type?: unknown } }) => {
+        if (!args.where.type) return []; // Standalone installments
+        const parcel = { type: "EXPENSE", description: "Loja Exemplo", amount: -500, isInstallment: true, installmentId: "group" };
+        return [
+          { ...parcel, date: new Date(2026, 1, 10) }, // Feb
+          { ...parcel, date: new Date(2026, 2, 10) }, // Mar
+        ];
       }
     );
 

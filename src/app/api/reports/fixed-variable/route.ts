@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { toLocalDateString } from "@/lib/utils";
-import { MONTH_LABELS } from "@/lib/constants";
+import { MONTH_LABELS, UNCATEGORIZED_NAME } from "@/lib/constants";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { entriesBetween, perTransaction, totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,38 +15,11 @@ export async function GET(request: NextRequest) {
     const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()), 10);
 
     // Calculate 12-month range ending at the given month
-    const endDate = new Date(year, month, 0); // last day of target month
+    const [currentMonthStart, endDate] = getMonthBoundaries(year, month);
     // Start from 11 months before the target month (total of 12 months inclusive)
     const startDate = new Date(year, month - 12, 1);
 
-    // Fetch 12 months of expense transactions
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        deletedAt: null,
-        type: "EXPENSE",
-        investmentTransaction: null,
-        date: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      select: {
-        description: true,
-        amount: true,
-        date: true,
-        isFixed: true,
-        categoryId: true,
-        category: {
-          select: {
-            name: true,
-          },
-        },
-      },
-      orderBy: {
-        date: "asc",
-      },
-    });
+    const { expenses } = await loadSpending(ctx, startDate, endDate);
 
     // Build monthly breakdown
     const monthlyEntries: { key: string; label: string; fixed: number; variable: number }[] = [];
@@ -58,19 +34,12 @@ export async function GET(request: NextRequest) {
       entryMap.set(key, entry);
     }
 
-    // Aggregate transactions into monthly buckets
-    for (const t of transactions) {
-      const d = new Date(t.date);
-      const key = `${d.getFullYear()}-${d.getMonth()}`;
-      const entry = entryMap.get(key);
-      if (entry) {
-        const absAmount = Math.abs(t.amount);
-        if (t.isFixed) {
-          entry.fixed += absAmount;
-        } else {
-          entry.variable += absAmount;
-        }
-      }
+    // Aggregate expenses into monthly buckets
+    for (const { transaction, amount } of expenses) {
+      const entry = entryMap.get(`${transaction.date.getFullYear()}-${transaction.date.getMonth()}`);
+      if (!entry) continue;
+      if (transaction.isFixed) entry.fixed += amount;
+      else entry.variable += amount;
     }
 
     const monthlyBreakdown = monthlyEntries.map((e) => ({
@@ -80,50 +49,38 @@ export async function GET(request: NextRequest) {
     }));
 
     // Current month data
-    const currentMonthStart = new Date(year, month - 1, 1);
-    const currentMonthEnd = new Date(year, month, 0);
-    const currentMonthTransactions = transactions.filter((t) => {
-      const d = new Date(t.date);
-      return d >= currentMonthStart && d <= currentMonthEnd;
-    });
-
-    const fixed = currentMonthTransactions
-      .filter((t) => t.isFixed)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-    const variable = currentMonthTransactions
-      .filter((t) => !t.isFixed)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-    const total = fixed + variable;
+    const currentMonthExpenses = entriesBetween(expenses, currentMonthStart, endDate);
+    const fixedEntries = currentMonthExpenses.filter(({ transaction }) => transaction.isFixed);
+    const variableEntries = currentMonthExpenses.filter(({ transaction }) => !transaction.isFixed);
+    const fixed = totalOf(fixedEntries);
+    const variable = totalOf(variableEntries);
+    const total = totalOf(currentMonthExpenses);
     const fixedPercentage = total > 0 ? (fixed / total) * 100 : 0;
 
     // Distinct fixed expenses for current month
-    const fixedTransactions = currentMonthTransactions.filter((t) => t.isFixed);
     const seenDescriptions = new Set<string>();
     const fixedExpenses: { description: string; amount: number; categoryName: string }[] = [];
 
-    for (const t of fixedTransactions) {
-      if (!seenDescriptions.has(t.description)) {
-        seenDescriptions.add(t.description);
-        fixedExpenses.push({
-          description: t.description,
-          amount: Math.abs(t.amount),
-          categoryName: t.category?.name || "Sem categoria",
-        });
-      }
+    for (const { transaction, amount, isRefund } of fixedEntries) {
+      if (isRefund || seenDescriptions.has(transaction.description)) continue;
+      seenDescriptions.add(transaction.description);
+      fixedExpenses.push({
+        description: transaction.description,
+        amount,
+        categoryName: transaction.category?.name || UNCATEGORIZED_NAME,
+      });
     }
 
     fixedExpenses.sort((a, b) => b.amount - a.amount);
 
     // Top 10 variable expenses for current month
-    const topVariableExpenses = currentMonthTransactions
-      .filter((t) => !t.isFixed)
-      .map((t) => ({
-        description: t.description,
-        amount: Math.abs(t.amount),
-        categoryName: t.category?.name || "Sem categoria",
-        date: toLocalDateString(new Date(t.date)),
+    const topVariableExpenses = perTransaction(variableEntries)
+      .filter(({ isRefund }) => !isRefund)
+      .map(({ transaction, amount }) => ({
+        description: transaction.description,
+        amount,
+        categoryName: transaction.category?.name || UNCATEGORIZED_NAME,
+        date: toLocalDateString(transaction.date),
       }))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 10);
@@ -159,21 +116,20 @@ export async function GET(request: NextRequest) {
       let flexVariable = 0;
       let unclassified = 0;
 
-      for (const t of currentMonthTransactions) {
-        const absAmount = Math.abs(t.amount);
+      for (const { transaction: t, amount } of currentMonthExpenses) {
         const flexType = t.categoryId ? categoryFlexMap.get(t.categoryId) : null;
         switch (flexType) {
           case "ESSENTIAL":
-            essential += absAmount;
+            essential += amount;
             break;
           case "NEGOTIABLE":
-            negotiable += absAmount;
+            negotiable += amount;
             break;
           case "VARIABLE":
-            flexVariable += absAmount;
+            flexVariable += amount;
             break;
           default:
-            unclassified += absAmount;
+            unclassified += amount;
             break;
         }
       }
@@ -206,25 +162,24 @@ export async function GET(request: NextRequest) {
         flexEntryMap.set(key, entry);
       }
 
-      for (const t of transactions) {
+      for (const { transaction: t, amount } of expenses) {
         const d = new Date(t.date);
         const key = `${d.getFullYear()}-${d.getMonth()}`;
         const entry = flexEntryMap.get(key);
         if (entry) {
-          const absAmount = Math.abs(t.amount);
           const flexType = t.categoryId ? categoryFlexMap.get(t.categoryId) : null;
           switch (flexType) {
             case "ESSENTIAL":
-              entry.essential += absAmount;
+              entry.essential += amount;
               break;
             case "NEGOTIABLE":
-              entry.negotiable += absAmount;
+              entry.negotiable += amount;
               break;
             case "VARIABLE":
-              entry.variable += absAmount;
+              entry.variable += amount;
               break;
             default:
-              entry.unclassified += absAmount;
+              entry.unclassified += amount;
               break;
           }
         }

@@ -1,7 +1,19 @@
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { getMonthBoundaries } from "@/lib/date-utils";
 import { groupByMerchant } from "@/lib/merchant-normalizer";
-import prisma from "@/lib/db";
+import { entriesBetween, perTransaction, totalOf, type SpendingEntry } from "@/lib/spending";
+import { loadSpending } from "@/lib/spending-data";
 import { NextRequest, NextResponse } from "next/server";
+
+function toMerchantTransactions(entries: SpendingEntry[]) {
+  return perTransaction(entries).map(({ transaction, amount, isRefund }) => ({
+    id: transaction.id,
+    description: transaction.description,
+    amount,
+    date: transaction.date,
+    isRefund,
+  }));
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,39 +22,13 @@ export async function GET(request: NextRequest) {
     const month = parseInt(searchParams.get("month") || String(new Date().getMonth() + 1));
     const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()));
 
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59);
+    const [startDate, endDate] = getMonthBoundaries(year, month);
+    const [prevStartDate, prevEndDate] = getMonthBoundaries(year, month - 1);
 
-    // Previous month for comparison
-    const prevStartDate = new Date(year, month - 2, 1);
-    const prevEndDate = new Date(year, month - 1, 0, 23, 59, 59);
-
-    // Current and previous month transactions in parallel
-    const [transactions, prevTransactions] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          type: "EXPENSE",
-          deletedAt: null,
-          date: { gte: startDate, lte: endDate },
-          investmentTransaction: null,
-        },
-        select: { id: true, description: true, amount: true, date: true },
-      }),
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          type: "EXPENSE",
-          deletedAt: null,
-          date: { gte: prevStartDate, lte: prevEndDate },
-          investmentTransaction: null,
-        },
-        select: { id: true, description: true, amount: true, date: true },
-      }),
-    ]);
-
-    const currentGroups = groupByMerchant(transactions);
-    const prevGroups = groupByMerchant(prevTransactions);
+    const { expenses } = await loadSpending(ctx, prevStartDate, endDate);
+    const currentExpenses = entriesBetween(expenses, startDate, endDate);
+    const currentGroups = groupByMerchant(toMerchantTransactions(currentExpenses));
+    const prevGroups = groupByMerchant(toMerchantTransactions(entriesBetween(expenses, prevStartDate, prevEndDate)));
 
     const prevMap = new Map(prevGroups.map((g) => [g.merchant, g.total]));
 
@@ -60,7 +46,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       topMerchants,
       totalMerchants: currentGroups.length,
-      totalExpenses: currentGroups.reduce((sum, g) => sum + g.total, 0),
+      totalExpenses: totalOf(currentExpenses),
     });
   } catch (error) {
     return handleApiError(error, "buscar maiores gastos");

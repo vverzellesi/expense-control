@@ -1,44 +1,20 @@
 import prisma from "@/lib/db"
+import { getBusinessToday, getMonthBoundaries } from "@/lib/date-utils"
+import { loadSpending } from "@/lib/spending-data"
+import { segmentsOf, totalOf, totalsByCategory } from "@/lib/spending"
 import { formatCurrency } from "@/lib/utils"
 import { sendMessage, type InlineKeyboardButton } from "./client"
 
 export async function handleSummaryQuery(chatId: number, userId: string) {
-  const now = new Date()
-  const month = now.getMonth() + 1
-  const year = now.getFullYear()
+  const { year, month } = getBusinessToday()
+  const [monthStart, monthEnd] = getMonthBoundaries(year, month)
+  const ledger = await loadSpending({ userId, ownerFilter: { userId } }, monthStart, monthEnd)
 
-  const monthStart = new Date(year, month - 1, 1)
-  const monthEnd = new Date(year, month, 0, 23, 59, 59, 999)
-
-  // Fetch transactions for current month
-  const transactions = await prisma.transaction.findMany({
-    where: {
-      userId,
-      date: { gte: monthStart, lte: monthEnd },
-      deletedAt: null,
-    },
-    include: { investmentTransaction: true },
-  })
-
-  // Calculate totals (same logic as /api/summary)
-  let income = 0
-  let expense = 0
-  let fixedTotal = 0
-  let installmentsTotal = 0
-  for (const t of transactions) {
-    if ("investmentTransaction" in t && t.investmentTransaction) continue
-    if (t.type === "TRANSFER") continue
-    if (t.type === "INCOME") {
-      income += Math.abs(t.amount)
-    } else if (t.type === "EXPENSE") {
-      const abs = Math.abs(t.amount)
-      expense += abs
-      if ("isFixed" in t && t.isFixed) fixedTotal += abs
-      if ("isInstallment" in t && t.isInstallment) installmentsTotal += abs
-    }
-  }
+  const income = totalOf(ledger.incomes)
+  const expense = totalOf(ledger.expenses)
+  // Partes que não se sobrepõem: somam o total de despesas.
+  const parts = segmentsOf(ledger.expenses)
   const balance = income - expense
-  const variableTotal = Math.max(0, expense - fixedTotal - installmentsTotal)
   const available = income - expense
 
   // Get total budget
@@ -64,9 +40,10 @@ export async function handleSummaryQuery(chatId: number, userId: string) {
 
     lines.push("")
     lines.push(`${indicator} Comprometimento: ${commitmentPct}%`)
-    lines.push(`🔒 Fixas:      ${formatCurrency(fixedTotal)}`)
-    lines.push(`📦 Parcelas:   ${formatCurrency(installmentsTotal)}`)
-    lines.push(`🛒 Variável:   ${formatCurrency(variableTotal)}`)
+    lines.push(`🔒 Fixas:      ${formatCurrency(parts.fixed)}`)
+    lines.push(`📦 Parcelas:   ${formatCurrency(parts.inheritedInstallments)}`)
+    if (parts.debtCost !== 0) lines.push(`💳 Juros:      ${formatCurrency(parts.debtCost)}`)
+    lines.push(`🛒 Variável:   ${formatCurrency(parts.current)}`)
     lines.push(`💰 Sobra:      ${formatCurrency(available)}`)
   }
 
@@ -87,33 +64,11 @@ export async function handleSummaryQuery(chatId: number, userId: string) {
 }
 
 export async function handleCategoryQuery(chatId: number, userId: string) {
-  const now = new Date()
-  const month = now.getMonth() + 1
-  const year = now.getFullYear()
+  const { year, month } = getBusinessToday()
+  const [monthStart, monthEnd] = getMonthBoundaries(year, month)
+  const ledger = await loadSpending({ userId, ownerFilter: { userId } }, monthStart, monthEnd)
 
-  const monthStart = new Date(year, month - 1, 1)
-  const monthEnd = new Date(year, month, 0, 23, 59, 59, 999)
-
-  // Fetch expense transactions with categories
-  const transactions = await prisma.transaction.findMany({
-    where: {
-      userId,
-      type: "EXPENSE",
-      date: { gte: monthStart, lte: monthEnd },
-      deletedAt: null,
-    },
-    include: { category: true },
-  })
-
-  // Aggregate by category
-  const categoryTotals = new Map<string, { name: string; total: number }>()
-  for (const t of transactions) {
-    const catName = t.category?.name || "Sem categoria"
-    const catId = t.categoryId || "none"
-    const existing = categoryTotals.get(catId) || { name: catName, total: 0 }
-    existing.total += Math.abs(t.amount)
-    categoryTotals.set(catId, existing)
-  }
+  const categories = totalsByCategory(ledger.expenses)
 
   // Fetch budgets
   const budgets = await prisma.budget.findMany({
@@ -126,10 +81,7 @@ export async function handleCategoryQuery(chatId: number, userId: string) {
 
   const lines = [`🏷️ Gastos por categoria - ${monthName}`, ""]
 
-  // Sort by total descending
-  const sorted = Array.from(categoryTotals.entries()).sort((a, b) => b[1].total - a[1].total)
-
-  for (const [catId, { name, total }] of sorted) {
+  for (const { categoryId: catId, categoryName: name, total } of categories) {
     const budget = budgetMap.get(catId)
     if (budget) {
       const pct = Math.round((total / budget) * 100)
@@ -140,7 +92,7 @@ export async function handleCategoryQuery(chatId: number, userId: string) {
     }
   }
 
-  if (sorted.length === 0) {
+  if (categories.length === 0) {
     lines.push("Nenhuma despesa neste mês.")
   }
 

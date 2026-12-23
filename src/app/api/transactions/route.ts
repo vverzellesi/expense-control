@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { parseDateLocal } from "@/lib/utils";
-import { parseDateBoundary, getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
+import { UNCATEGORIZED_ID } from "@/lib/constants";
+import { addMonthsClamped, parseDateBoundary, getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (categoryId) {
-      where.categoryId = categoryId;
+      where.categoryId = categoryId === UNCATEGORIZED_ID ? null : categoryId;
     }
 
     if (origin) {
@@ -195,8 +196,7 @@ export async function POST(request: NextRequest) {
 
       for (let i = 0; i < installmentsToCreate; i++) {
         const installmentNumber = firstInstallment + i;
-        const transactionDate = new Date(startDate);
-        transactionDate.setMonth(transactionDate.getMonth() + i);
+        const transactionDate = addMonthsClamped(startDate, i);
 
         const transaction = await prisma.transaction.create({
           data: {

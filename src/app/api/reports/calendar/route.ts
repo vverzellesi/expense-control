@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { countPurchases, groupEntries, perTransaction, totalOf } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
@@ -10,43 +12,11 @@ export async function GET(request: NextRequest) {
     const month = parseInt(searchParams.get("month") || String(new Date().getMonth() + 1), 10);
     const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()), 10);
 
-    const monthStart = new Date(year, month - 1, 1);
-    const monthEnd = new Date(year, month, 0);
+    const [monthStart, monthEnd] = getMonthBoundaries(year, month);
     const daysInMonth = monthEnd.getDate();
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        deletedAt: null,
-        type: "EXPENSE",
-        investmentTransaction: null,
-        date: {
-          gte: monthStart,
-          lte: monthEnd,
-        },
-      },
-      select: {
-        description: true,
-        amount: true,
-        date: true,
-      },
-      orderBy: {
-        date: "asc",
-      },
-    });
-
-    // Group transactions by day
-    const dayMap = new Map<number, { totalExpense: number; transactionCount: number; transactions: { description: string; amount: number }[] }>();
-
-    for (const t of transactions) {
-      const day = new Date(t.date).getDate();
-      const existing = dayMap.get(day) || { totalExpense: 0, transactionCount: 0, transactions: [] };
-      const absAmount = Math.abs(t.amount);
-      existing.totalExpense += absAmount;
-      existing.transactionCount += 1;
-      existing.transactions.push({ description: t.description, amount: absAmount });
-      dayMap.set(day, existing);
-    }
+    const { expenses } = await loadSpending(ctx, monthStart, monthEnd);
+    const expensesByDay = groupEntries(expenses, ({ transaction }) => String(transaction.date.getDate()));
 
     // Build days array for ALL days in the month
     let maxExpense = 0;
@@ -54,8 +24,8 @@ export async function GET(request: NextRequest) {
 
     for (let d = 1; d <= daysInMonth; d++) {
       const dateObj = new Date(year, month - 1, d);
-      const dayData = dayMap.get(d);
-      const totalExpense = dayData?.totalExpense || 0;
+      const dayExpenses = expensesByDay.get(String(d)) ?? [];
+      const totalExpense = totalOf(dayExpenses);
 
       if (totalExpense > maxExpense) {
         maxExpense = totalExpense;
@@ -66,8 +36,12 @@ export async function GET(request: NextRequest) {
         dayOfMonth: d,
         dayOfWeek: dateObj.getDay(),
         totalExpense,
-        transactionCount: dayData?.transactionCount || 0,
-        transactions: dayData?.transactions || [],
+        transactionCount: countPurchases(dayExpenses),
+        // Estorno aparece com valor negativo.
+        transactions: perTransaction(dayExpenses).map(({ transaction, amount }) => ({
+          description: transaction.description,
+          amount,
+        })),
       });
     }
 
