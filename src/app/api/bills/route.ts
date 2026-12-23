@@ -42,7 +42,7 @@ function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
 
     // Label: month/year of the due date
     const monthNames = [
-      "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+      "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
       "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
     ];
     const label = `${monthNames[refMonth]} ${refYear}`;
@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
           interestAmount = carryoverPayment.interestAmount || 0;
 
           const monthNames = [
-            "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
             "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
           ];
 

@@ -28,6 +28,7 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
+import { GET as bills } from "@/app/api/bills/route";
 import { POST as generateRecurring } from "@/app/api/recurring/[id]/generate/route";
 import { GET as recurringDetail } from "@/app/api/recurring/[id]/route";
 import { PUT as updateTransaction } from "@/app/api/transactions/[id]/route";
@@ -57,7 +58,7 @@ const addRecurring = (id: string, overrides: Row = {}) =>
   });
 
 beforeEach(() => {
-  for (const name of ["transaction", "recurringExpense", "category", "categoryTag"]) db[name] = [];
+  for (const name of ["transaction", "recurringExpense", "category", "categoryTag", "billPayment", "origin"]) db[name] = [];
   Object.assign(context, { userId: "ana", spaceId: null, role: "ADMIN" });
 });
 
@@ -155,5 +156,20 @@ describe("lançamento privado em um espaço", () => {
       const row = add({ createdByUserId: null });
       expect((await call(updateTransaction, row.id as string, edit({ isPrivate: true }))).status).toBe(200);
     });
+  });
+});
+
+describe("nome dos meses nas faturas", () => {
+  it("escreve março com cedilha no período e no saldo anterior", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 3, 10, 12));
+    try {
+      db.billPayment.push({ id: "p", billMonth: 3, billYear: 2027, origin: "Cartão", paymentType: "PARTIAL", amountCarried: 10, userId: "ana" });
+      const { data } = await call(bills, "");
+      expect(data.bills.map((bill: Row) => bill.label)).toContain("Março 2027");
+      expect(data.bills[0].carryover.fromBill).toBe("Março/2027");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
