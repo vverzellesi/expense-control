@@ -1,87 +1,63 @@
 "use client";
 
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/hooks";
 
-interface CategoryInfo {
-  categoryName: string;
-  categoryColor: string;
-  monthlyTotals: number[];
-}
-
 interface Props {
-  categories: CategoryInfo[];
+  /** Categoria em destaque, em verde. */
+  category: { categoryName: string; monthlyTotals: number[] };
+  /** Soma de todas as categorias por mês, em cinza. */
+  totals: number[];
   months: string[];
 }
 
-export function CategoryTrendLineChart({ categories, months }: Props) {
+export function CategoryTrendLineChart({ category, totals, months }: Props) {
   const isMobile = useMediaQuery("(max-width: 768px)");
-
-  // Build data: array of objects like { month: "Jan", "Alimentacao": 500, ... }
-  const data = months.map((month, idx) => {
-    const point: Record<string, string | number> = { month };
-    for (const cat of categories) {
-      point[cat.categoryName] = cat.monthlyTotals[idx] || 0;
-    }
-    return point;
-  });
+  const data = months.map((month, index) => ({
+    month,
+    category: category.monthlyTotals[index] || 0,
+    total: totals[index] || 0,
+  }));
 
   return (
-    <ResponsiveContainer width="100%" height={isMobile ? 280 : 320}>
-      <LineChart
-        data={data}
-        margin={isMobile ? { left: 0, right: 5 } : undefined}
-      >
-        <CartesianGrid strokeDasharray="3 3" />
+    <ResponsiveContainer width="100%" height={isMobile ? 200 : 264}>
+      <LineChart data={data} margin={{ top: 8, right: 12, left: isMobile ? 12 : 0 }}>
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="month"
-          tick={{ fontSize: isMobile ? 9 : 12 }}
+          tick={{ fontSize: 12 }}
           tickLine={false}
           axisLine={false}
-          interval={0}
+          interval={isMobile ? 1 : 0}
         />
         <YAxis
-          tick={{ fontSize: isMobile ? 10 : 12 }}
+          hide={isMobile}
+          tick={{ fontSize: 12 }}
           tickLine={false}
           axisLine={false}
-          width={isMobile ? 40 : 60}
+          tickCount={3}
           tickFormatter={(value) =>
-            new Intl.NumberFormat("pt-BR", {
-              notation: "compact",
-              compactDisplay: "short",
-            }).format(value)
+            new Intl.NumberFormat("pt-BR", { notation: "compact", compactDisplay: "short" }).format(value)
           }
         />
-        <Tooltip
-          formatter={(value: number) => formatCurrency(value)}
+        <Tooltip formatter={(value: number) => formatCurrency(value)} />
+        <Line
+          dataKey="total"
+          name="Total"
+          stroke="hsl(var(--chart-compare))"
+          strokeWidth={1.5}
+          dot={false}
+          isAnimationActive={false}
         />
-        <Legend
-          layout="horizontal"
-          verticalAlign={isMobile ? "bottom" : "top"}
-          align="center"
-          wrapperStyle={isMobile ? { fontSize: "11px" } : undefined}
+        <Line
+          dataKey="category"
+          name={category.categoryName}
+          stroke="hsl(var(--chart-current))"
+          strokeWidth={2.25}
+          dot={false}
+          isAnimationActive={false}
         />
-        {categories.map((cat) => (
-          <Line
-            key={cat.categoryName}
-            type="monotone"
-            dataKey={cat.categoryName}
-            stroke={cat.categoryColor}
-            strokeWidth={2}
-            dot={{ r: 3 }}
-            activeDot={{ r: 5 }}
-          />
-        ))}
       </LineChart>
     </ResponsiveContainer>
   );

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CategoryIcon, EmptyState } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
@@ -31,16 +32,7 @@ import {
 import { InvestmentCard } from "@/components/InvestmentCard";
 import { InvestmentForm } from "@/components/InvestmentForm";
 import { formatCurrency } from "@/lib/utils";
-import {
-  Plus,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  PiggyBank,
-  Pencil,
-  Trash2,
-  ShieldAlert,
-} from "lucide-react";
+import { Plus, Pencil, Trash2, ShieldAlert } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
 import type { Investment, InvestmentCategory, InvestmentSummary } from "@/types";
@@ -340,7 +332,6 @@ export default function InvestmentsPage() {
   }
 
   const sortedInvestments = getSortedInvestments();
-  const isPositiveReturn = summary ? summary.totalReturn >= 0 : true;
 
   if (!permissions.loading && !permissions.canViewInvestments) {
     return (
@@ -359,84 +350,41 @@ export default function InvestmentsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="page-title">Investimentos</h1>
-        <Button onClick={() => setIsFormOpen(true)}>
+        <Button variant="outline" onClick={() => setIsFormOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
-          <span className="hidden sm:inline">Novo Investimento</span>
+          <span className="hidden sm:inline">Novo investimento</span>
           <span className="sm:hidden">Novo</span>
         </Button>
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
+      <StatGroup>
         {/* Patrimônio Total */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Patrimônio Total
-            </CardTitle>
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {summary ? formatCurrency(summary.totalValue) : "R$ 0,00"}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {summary?.investmentCount || 0} investimento{(summary?.investmentCount || 0) !== 1 ? "s" : ""}
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Patrimônio total" hint={<>{summary?.investmentCount || 0} investimento{(summary?.investmentCount || 0) !== 1 ? "s" : ""}</>}>
+          {summary ? formatCurrency(summary.totalValue) : "R$ 0,00"}
+        </Stat>
 
         {/* Total Investido */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Investido
-            </CardTitle>
-            <PiggyBank className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {summary ? formatCurrency(summary.totalInvested) : "R$ 0,00"}
-            </div>
-            {summary && summary.totalWithdrawn > 0 && (
-              <p className="text-xs text-muted-foreground">
+        <Stat label="Total investido" hint={<>{summary && summary.totalWithdrawn > 0 && (
+              <>
                 Retirado: {formatCurrency(summary.totalWithdrawn)}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+              </>
+            )}</>}>
+          {summary ? formatCurrency(summary.totalInvested) : "R$ 0,00"}
+        </Stat>
 
         {/* Rendimento Total */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Rendimento Total
-            </CardTitle>
-            {isPositiveReturn ? (
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-muted-foreground" />
-            )}
-          </CardHeader>
-          <CardContent>
-            <div className={`metric-value ${isPositiveReturn ? "text-positive" : "text-destructive"}`}>
-              {summary ? formatCurrency(summary.totalReturn) : "R$ 0,00"}
-            </div>
-            <p className={`text-xs ${isPositiveReturn ? "text-positive" : "text-destructive"}`}>
-              {isPositiveReturn ? "+" : ""}{summary?.totalReturnPercent?.toFixed(2) ?? "0.00"}%
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Rendimento total" hint={`${summary?.totalReturnPercent?.toFixed(2).replace('.', ',') ?? '0,00'}%`}>
+          {summary ? formatCurrency(summary.totalReturn) : "R$ 0,00"}
+        </Stat>
+      </StatGroup>
 
       {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-wrap items-end gap-4">
             <div className="w-full sm:w-auto">
               <Label>Categoria</Label>
               <Select value={filterCategory} onValueChange={setFilterCategory}>
-                <SelectTrigger className="w-full sm:w-[200px]">
+                <SelectTrigger className="border-border w-full sm:w-[200px]">
                   <SelectValue placeholder="Todas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -444,10 +392,7 @@ export default function InvestmentsPage() {
                   {categories.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       <div className="flex items-center gap-2">
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: c.color }}
-                        />
+                        <CategoryIcon name={c.name} />
                         {c.name}
                       </div>
                     </SelectItem>
@@ -459,7 +404,7 @@ export default function InvestmentsPage() {
             <div className="w-full sm:w-auto">
               <Label>Ordenar por</Label>
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
-                <SelectTrigger className="w-full sm:w-[180px]">
+                <SelectTrigger className="border-border w-full sm:w-[180px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -471,71 +416,63 @@ export default function InvestmentsPage() {
               </Select>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
+        
       {/* Investment List */}
       {loading ? (
         <div className="text-center text-muted-foreground py-8">Carregando...</div>
       ) : sortedInvestments.length === 0 ? (
-        <Card>
-          <CardContent className="py-12">
-            <div className="text-center">
-              <PiggyBank className="mx-auto h-12 w-12 text-muted-foreground" />
-              <h3 className="mt-4 text-lg font-medium text-foreground">
-                Nenhum investimento encontrado
-              </h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {filterCategory !== "all"
-                  ? "Nenhum investimento nesta categoria. Tente outra categoria ou crie um novo investimento."
-                  : "Comece a registrar seus investimentos para acompanhar seu patrimônio."}
-              </p>
-              <Button onClick={() => setIsFormOpen(true)} className="mt-6">
-                <Plus className="mr-2 h-4 w-4" />
-                Criar Primeiro Investimento
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="Nenhum investimento encontrado"
+          description={
+            filterCategory !== "all"
+              ? "Tente outra categoria ou crie um novo investimento."
+              : "Registre seus investimentos para acompanhar seu patrimônio."
+          }
+          action={
+            <Button variant="outline" onClick={() => setIsFormOpen(true)}>
+              Criar investimento
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div>
           {sortedInvestments.map((investment) => (
-            <div key={investment.id} className="group relative min-w-0">
-              <InvestmentCard
-                investment={investment}
-                onUpdateValue={(inv) => {
-                  setUpdateValueInvestment(inv);
-                  setOperationAmount(String(inv.currentValue));
-                }}
-                onDeposit={(inv) => {
-                  setDepositInvestment(inv);
-                  setOperationAmount("");
-                }}
-                onWithdraw={(inv) => {
-                  setWithdrawInvestment(inv);
-                  setOperationAmount("");
-                }}
-              />
-              {/* Edit/Delete buttons overlay */}
-              <div className="absolute top-2 right-2 flex gap-1 rounded-md bg-card opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 bg-card hover:bg-muted"
-                  onClick={() => handleEdit(investment)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 bg-card hover:bg-muted"
-                  onClick={() => setDeletingInvestment(investment)}
-                >
-                  <Trash2 className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </div>
-            </div>
+            <InvestmentCard
+              key={investment.id}
+              investment={investment}
+              onUpdateValue={(inv) => {
+                setUpdateValueInvestment(inv);
+                setOperationAmount(String(inv.currentValue));
+              }}
+              onDeposit={(inv) => {
+                setDepositInvestment(inv);
+                setOperationAmount("");
+              }}
+              onWithdraw={(inv) => {
+                setWithdrawInvestment(inv);
+                setOperationAmount("");
+              }}
+              actions={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Editar ${investment.name}`}
+                    onClick={() => handleEdit(investment)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Excluir ${investment.name}`}
+                    onClick={() => setDeletingInvestment(investment)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </>
+              }
+            />
           ))}
         </div>
       )}
@@ -585,7 +522,7 @@ export default function InvestmentsPage() {
       >
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Realizar Aporte</DialogTitle>
+            <DialogTitle>Realizar aporte</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded-lg bg-muted/50 p-3">
@@ -637,7 +574,7 @@ export default function InvestmentsPage() {
       >
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Realizar Resgate</DialogTitle>
+            <DialogTitle>Realizar resgate</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded-lg bg-muted/50 p-3">
@@ -689,7 +626,7 @@ export default function InvestmentsPage() {
       >
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Atualizar Valor</DialogTitle>
+            <DialogTitle>Atualizar valor</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded-lg bg-muted/50 p-3">

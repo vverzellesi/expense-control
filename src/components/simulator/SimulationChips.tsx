@@ -32,8 +32,8 @@ export function SimulationChips({
           className={cn(
             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
             selectedId === sim.id
-              ? "border-primary bg-primary-soft"
-              : "border-border bg-card hover:border-foreground/30",
+              ? "border-foreground bg-muted"
+              : "border-border hover:border-foreground/30",
             !sim.isActive && "opacity-50",
           )}
         >
@@ -78,7 +78,7 @@ export function SimulationChips({
       {/* New simulation chip */}
       <button
         onClick={onNew}
-        className="flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-primary/30 hover:text-primary transition-colors"
+        className="flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
         <Plus className="h-3.5 w-3.5" />
         Nova simulação

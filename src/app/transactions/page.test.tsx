@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const query = vi.hoisted(() => ({ current: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => query.current }));
@@ -7,9 +7,12 @@ vi.mock("@/lib/hooks", () => ({ useScrollLock: () => {}, useMediaQuery: () => fa
 
 import TransactionsPage from "./page";
 
-function mockFetch() {
-  const fetchMock = vi.fn((_url: string) =>
-    Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+function mockFetch(transactions: unknown[] = []) {
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(url.startsWith("/api/transactions?") ? transactions : []),
+    })
   );
   global.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
@@ -53,5 +56,37 @@ describe("/transactions: filtro sem categoria", () => {
     await waitFor(() => expect(transactionCalls(fetchMock).length).toBeGreaterThan(0));
     expect(transactionCalls(fetchMock).at(-1)).not.toContain("categoryId");
     expect(await screen.findByText("Nenhuma transação encontrada")).toBeInTheDocument();
+  });
+});
+
+describe("/transactions: lista", () => {
+  const base = {
+    date: "2026-03-10T12:00:00",
+    origin: "Conta de teste",
+    category: null,
+    categoryId: null,
+    tags: null,
+    isInstallment: false,
+    isFixed: false,
+  };
+
+  it("mostra gasto sem sinal, entrada com mais e ações em um menu", async () => {
+    query.current = new URLSearchParams("month=3&year=2026");
+    mockFetch([
+      { ...base, id: "1", description: "Padaria", amount: -12.5, type: "EXPENSE" },
+      { ...base, id: "2", description: "Salário", amount: 100, type: "INCOME", tags: "inválido" },
+    ]);
+    render(<TransactionsPage />);
+
+    const expense = (await screen.findByText("Padaria")).closest("li")!;
+    expect(expense).toHaveTextContent(/12,50$/);
+    expect(expense).not.toHaveTextContent(/[-−]\s?12,50/);
+    expect(expense).toHaveTextContent("Sem categoria, Conta de teste");
+    expect(screen.getByText("Salário").closest("li")).toHaveTextContent(/\+\s?100,00/);
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Ações de Padaria" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Tornar recorrente" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
   });
 });

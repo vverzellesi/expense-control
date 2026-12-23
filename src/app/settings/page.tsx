@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle, SectionDescription } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -594,7 +595,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
@@ -608,58 +609,30 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="page-title">Configurações</h1>
-        <p className="text-muted-foreground">Gerencie orçamentos e regras de categorização</p>
+        <p className="text-[13px] leading-[18px] text-muted-foreground">Gerencie orçamentos e regras de categorização</p>
       </div>
 
       <Tabs defaultValue="budgets">
-        <TabsList className="w-full flex-wrap h-auto gap-1 sm:w-auto sm:flex-nowrap overflow-x-auto">
-          <TabsTrigger value="budgets" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Target className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Orçamentos</span>
-            <span className="sm:hidden">Orçam.</span>
-          </TabsTrigger>
-          <TabsTrigger value="rules" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Tag className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Regras de Categorização</span>
-            <span className="sm:hidden">Regras</span>
-          </TabsTrigger>
-          <TabsTrigger value="goals" className="min-h-[44px] flex-1 sm:flex-initial">
-            <PiggyBank className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Meta de Economia</span>
-            <span className="sm:hidden">Metas</span>
-          </TabsTrigger>
-          <TabsTrigger value="origins" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Wallet className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Origens</span>
-            <span className="sm:hidden">Origens</span>
-          </TabsTrigger>
-          <TabsTrigger value="tags" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Layers className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Tags</span>
-            <span className="sm:hidden">Tags</span>
-          </TabsTrigger>
-          <TabsTrigger value="telegram" className="min-h-[44px] flex-1 sm:flex-initial">
-            <MessageCircle className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Telegram</span>
-            <span className="sm:hidden">Telegram</span>
-          </TabsTrigger>
-          <TabsTrigger value="familia" className="min-h-[44px] flex-1 sm:flex-initial">
-            <Users className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">Espaço Família</span>
-            <span className="sm:hidden">Família</span>
-          </TabsTrigger>
+        <TabsList className="-mx-3 w-auto">
+          <TabsTrigger value="budgets">Orçamentos</TabsTrigger>
+          <TabsTrigger value="rules">Regras de categorização</TabsTrigger>
+          <TabsTrigger value="goals">Meta de economia</TabsTrigger>
+          <TabsTrigger value="origins">Origens</TabsTrigger>
+          <TabsTrigger value="tags">Tags</TabsTrigger>
+          <TabsTrigger value="telegram">Telegram</TabsTrigger>
+          <TabsTrigger value="familia">Espaço família</TabsTrigger>
         </TabsList>
 
         <TabsContent value="budgets" className="space-y-6">
           {/* Add Budget Form */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Novo Orçamento</CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Novo orçamento</SectionTitle>
+              <SectionDescription>
                 Defina um limite mensal para uma categoria
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <form onSubmit={handleSaveBudget} className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1">
                   <Label>Categoria</Label>
@@ -674,10 +647,7 @@ export default function SettingsPage() {
                       {categoriesWithoutBudget.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
                           <div className="flex items-center gap-2">
-                            <div
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: c.color }}
-                            />
+                            <CategoryIcon name={c.name} />
                             {c.name}
                           </div>
                         </SelectItem>
@@ -700,21 +670,21 @@ export default function SettingsPage() {
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           {/* Budgets List */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Orçamentos Configurados</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Orçamentos configurados</SectionTitle>
+            </SectionHeader>
+            <SectionContent>
               {budgets.length === 0 ? (
                 <div className="text-center text-muted-foreground">
                   Nenhum orçamento configurado
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div>
                   {budgets.map((budget) => {
                     const spent = spending[budget.categoryId] || 0;
                     const percentage = Math.min(
@@ -726,18 +696,13 @@ export default function SettingsPage() {
                     return (
                       <div
                         key={budget.id}
-                        className={`rounded-md bg-muted/50 p-4 ${
+                        className={`border-t py-3 ${
                           !budget.isActive ? "opacity-50" : ""
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className="h-4 w-4 rounded-full flex-shrink-0"
-                              style={{
-                                backgroundColor: budget.category.color,
-                              }}
-                            />
+                            <CategoryIcon name={budget.category.name} />
                             <span className="font-medium truncate">
                               {budget.category.name}
                             </span>
@@ -746,7 +711,7 @@ export default function SettingsPage() {
                             <div className="text-right">
                               <span
                                 className={
-                                  isOver ? "text-destructive" : "text-muted-foreground"
+                                  isOver ? "text-warning" : "text-muted-foreground"
                                 }
                               >
                                 {formatCurrency(spent)}
@@ -772,16 +737,11 @@ export default function SettingsPage() {
                         </div>
                         {budget.isActive && (
                           <div className="mt-3">
-                            <Progress
-                              value={percentage}
-                              className={`h-2 ${
-                                isOver ? "[&>div]:bg-destructive" : ""
-                              }`}
-                            />
+                            <Progress value={percentage} />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
                               <span>{percentage.toFixed(0)}% utilizado</span>
                               {isOver && (
-                                <span className="text-destructive">
+                                <span className="text-warning">
                                   Excedido em {formatCurrency(spent - budget.amount)}
                                 </span>
                               )}
@@ -793,21 +753,21 @@ export default function SettingsPage() {
                   })}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="rules" className="space-y-6">
           {/* Add Rule Form */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Nova Regra</CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Nova regra</SectionTitle>
+              <SectionDescription>
                 Crie regras para categorizar transações automaticamente durante a
                 importação
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <form onSubmit={handleSaveRule} className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1">
                   <Label>Palavra-chave</Label>
@@ -831,10 +791,7 @@ export default function SettingsPage() {
                       {categories.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
                           <div className="flex items-center gap-2">
-                            <div
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: c.color }}
-                            />
+                            <CategoryIcon name={c.name} />
                             {c.name}
                           </div>
                         </SelectItem>
@@ -849,25 +806,25 @@ export default function SettingsPage() {
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           {/* Rules List */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Regras de Categorização ({rules.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Regras de categorização ({rules.length})</SectionTitle>
+            </SectionHeader>
+            <SectionContent>
               {rules.length === 0 ? (
                 <div className="text-center text-muted-foreground">
                   Nenhuma regra configurada
                 </div>
               ) : (
-                <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-x-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {rules.map((rule) => (
                     <div
                       key={rule.id}
-                      className="flex items-center justify-between rounded-md bg-muted/50 p-3"
+                      className="flex items-center justify-between border-t py-3"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <code className="rounded bg-muted px-2 py-1 text-sm truncate">
@@ -875,12 +832,7 @@ export default function SettingsPage() {
                         </code>
                         <span className="text-muted-foreground flex-shrink-0">-&gt;</span>
                         <div className="flex items-center gap-1 min-w-0">
-                          <div
-                            className="h-3 w-3 rounded-full flex-shrink-0"
-                            style={{
-                              backgroundColor: rule.category.color,
-                            }}
-                          />
+                          <CategoryIcon name={rule.category.name} />
                           <span className="text-sm truncate">{rule.category.name}</span>
                         </div>
                       </div>
@@ -896,22 +848,19 @@ export default function SettingsPage() {
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="goals" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PiggyBank className="h-5 w-5" />
-                Meta de Economia Mensal
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Meta de economia mensal</SectionTitle>
+              <SectionDescription>
                 Defina quanto você deseja economizar por mês. O progresso será exibido no dashboard.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <form onSubmit={handleSaveSavingsGoal} className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1">
                   <Label>Meta Mensal (R$)</Label>
@@ -930,35 +879,32 @@ export default function SettingsPage() {
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           {savingsGoal && parseFloat(savingsGoal) > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Meta Atual</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="metric-value text-positive">
+            <Section>
+              <SectionHeader>
+                <SectionTitle>Meta atual</SectionTitle>
+              </SectionHeader>
+              <SectionContent>
+                <div className="text-xl font-semibold">
                   {formatCurrency(parseFloat(savingsGoal))}
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">por mês</p>
-              </CardContent>
-            </Card>
+              </SectionContent>
+            </Section>
           )}
 
           {/* Savings History Section (Feature 15) */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <History className="h-5 w-5" />
-                Histórico de Metas
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Histórico de metas</SectionTitle>
+              <SectionDescription>
                 Acompanhe seu progresso em relação à meta de economia ao longo dos meses
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               {savingsHistory.length === 0 ? (
                 <div className="text-center text-muted-foreground py-8">
                   <History className="mx-auto h-12 w-12 text-muted-foreground mb-2" />
@@ -979,14 +925,10 @@ export default function SettingsPage() {
                     return (
                       <div
                         key={record.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between rounded-md bg-muted/50 p-4 gap-3"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between border-t py-3 gap-3"
                       >
                         <div className="flex items-center gap-3">
-                          {record.isAchieved ? (
-                            <CheckCircle className="h-6 w-6 text-positive flex-shrink-0" />
-                          ) : (
-                            <XCircle className="h-6 w-6 text-destructive flex-shrink-0" />
-                          )}
+                          
                           <div>
                             <div className="font-medium">
                               {monthName} {record.year}
@@ -996,15 +938,11 @@ export default function SettingsPage() {
                             </div>
                           </div>
                         </div>
-                        <div className="text-right sm:text-right text-left ml-9 sm:ml-0">
-                          <div className={`text-lg font-semibold ${
-                            record.actual >= 0 ? "text-positive" : "text-destructive"
-                          }`}>
+                        <div className="text-left sm:text-right">
+                          <div className={`text-lg font-semibold `}>
                             {formatCurrency(record.actual)}
                           </div>
-                          <div className={`text-sm ${
-                            record.isAchieved ? "text-positive" : "text-destructive"
-                          }`}>
+                          <div className={`text-sm `}>
                             {record.percentage >= 0 ? record.percentage.toFixed(0) : 0}% da meta
                           </div>
                         </div>
@@ -1013,20 +951,20 @@ export default function SettingsPage() {
                   })}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="origins" className="space-y-6">
           {/* Add Origin Form */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Adicionar Origem</CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Adicionar origem</SectionTitle>
+              <SectionDescription>
                 Adicione cartões, bancos ou métodos de pagamento
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <form onSubmit={handleAddOrigin} className="space-y-4">
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="flex-1">
@@ -1132,25 +1070,25 @@ export default function SettingsPage() {
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           {/* Origins List */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Suas Origens</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Suas origens</SectionTitle>
+            </SectionHeader>
+            <SectionContent>
               {origins.length === 0 ? (
                 <div className="text-center text-muted-foreground">
                   Nenhuma origem cadastrada
                 </div>
               ) : (
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-x-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {origins.map((origin) => (
                     <div
                       key={origin.id}
-                      className="flex items-center justify-between rounded-md bg-muted/50 p-4"
+                      className="flex items-center justify-between border-t py-3"
                     >
                       {editingOrigin?.id === origin.id ? (
                         <div className="flex flex-col gap-3 flex-1">
@@ -1235,7 +1173,7 @@ export default function SettingsPage() {
                             <div className="min-w-0">
                               <span className="font-medium truncate block">{origin.name}</span>
                               {origin.type === "CREDIT_CARD" && (
-                                <span className="text-xs text-primary">Cartão de Crédito</span>
+                                <span className="text-xs text-muted-foreground">Cartão de Crédito</span>
                               )}
                             </div>
                           </div>
@@ -1273,20 +1211,20 @@ export default function SettingsPage() {
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="tags" className="space-y-6">
           {/* Add Tag Form */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Nova Tag</CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Nova tag</SectionTitle>
+              <SectionDescription>
                 Tags são sub-labels dentro de categorias. Use keywords para identificar transações automaticamente.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent>
               <form onSubmit={handleSaveTag} className="flex flex-col gap-4">
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="flex-1">
@@ -1322,10 +1260,7 @@ export default function SettingsPage() {
                         {categories.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
                             <div className="flex items-center gap-2">
-                              <div
-                                className="h-3 w-3 rounded-full"
-                                style={{ backgroundColor: c.color }}
-                              />
+                              <CategoryIcon name={c.name} />
                               {c.name}
                             </div>
                           </SelectItem>
@@ -1341,15 +1276,15 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           {/* Tags List grouped by category */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Tags por Categoria ({categoryTags.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Tags por categoria ({categoryTags.length})</SectionTitle>
+            </SectionHeader>
+            <SectionContent>
               {categoryTags.length === 0 ? (
                 <div className="text-center text-muted-foreground">
                   Nenhuma tag configurada
@@ -1362,19 +1297,16 @@ export default function SettingsPage() {
                     .map(category => (
                       <div key={category.id}>
                         <div className="flex items-center gap-2 mb-2">
-                          <div
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: category.color }}
-                          />
+                          <CategoryIcon name={category.name} />
                           <h4 className="font-medium text-sm">{category.name}</h4>
                         </div>
-                        <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ml-5">
+                        <div className="grid gap-x-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ml-5">
                           {categoryTags
                             .filter(t => t.categoryId === category.id)
                             .map(tag => (
                               <div
                                 key={tag.id}
-                                className="flex items-center justify-between rounded-md bg-muted/50 p-3"
+                                className="flex items-center justify-between border-t py-3"
                               >
                                 <div className="min-w-0 flex-1">
                                   <div className="font-medium text-sm">{tag.name}</div>
@@ -1397,25 +1329,22 @@ export default function SettingsPage() {
                     ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="telegram" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MessageCircle className="h-5 w-5" />
-                Integração Telegram
-              </CardTitle>
-              <CardDescription>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Integração Telegram</SectionTitle>
+              <SectionDescription>
                 Vincule sua conta para registrar despesas e consultar gastos pelo Telegram.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+              </SectionDescription>
+            </SectionHeader>
+            <SectionContent className="space-y-4">
               {telegramStatus?.linked ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-primary">
+                  <div className="flex items-center gap-2">
                     <CheckCircle className="h-5 w-5" />
                     <span className="font-medium">Conta vinculada</span>
                   </div>
@@ -1448,7 +1377,7 @@ export default function SettingsPage() {
                         href={telegramLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary hover:text-primary underline break-all"
+                        className="underline break-all"
                       >
                         {telegramLink}
                       </a>
@@ -1460,15 +1389,15 @@ export default function SettingsPage() {
                     <Button
                       onClick={handleLinkTelegram}
                       disabled={telegramLoading}
-                      className="bg-primary hover:bg-primary/90"
+                      
                     >
                       {telegramLoading ? "Gerando link..." : "Vincular Telegram"}
                     </Button>
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
         </TabsContent>
 
         <TabsContent value="familia" className="space-y-6">

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon, EmptyState, List, Money } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,11 +35,86 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { TransactionForm } from "@/components/TransactionForm";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Filter, Search, X, Tag, Repeat, DollarSign } from "lucide-react";
+import { cn, formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
+import { MoreHorizontal, Plus, Pencil, Trash2, Filter, Search, X, Tag, Repeat, DollarSign } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useToast } from "@/components/ui/use-toast";
 import { FilterDrawer, UNCATEGORIZED_FILTER } from "@/components/FilterDrawer";
 import type { Transaction, Category, Origin } from "@/types";
+
+function parseTags(tags: string | null | undefined): string[] {
+  if (!tags) return [];
+  try {
+    const parsed = JSON.parse(tags);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function transactionDetails(transaction: Transaction): string {
+  const total = transaction.totalInstallments || transaction.installment?.totalInstallments;
+  return [
+    formatDate(transaction.date),
+    [transaction.category?.name ?? "Sem categoria", transaction.categoryTag?.name]
+      .filter(Boolean)
+      .join(" · "),
+    transaction.origin,
+    transaction.isInstallment && `parcela ${transaction.currentInstallment} de ${total}`,
+    transaction.recurringExpenseId ? "recorrente" : transaction.isFixed && "fixa",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+interface TransactionActionsProps {
+  description: string;
+  onEdit: () => void;
+  onMakeRecurring?: () => void;
+  onDelete: () => void;
+}
+
+function TransactionActions({ description, onEdit, onMakeRecurring, onDelete }: TransactionActionsProps) {
+  const itemClass =
+    "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm outline-none data-[highlighted]:bg-muted md:min-h-9";
+  const iconClass = "h-4 w-4 text-muted-foreground";
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Ações de ${description}`}
+          className="-mr-3 h-11 w-9 text-muted-foreground md:h-8"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          className="z-50 min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground shadow-float"
+        >
+          <DropdownMenu.Item onSelect={onEdit} className={itemClass}>
+            <Pencil className={iconClass} aria-hidden="true" />
+            Editar
+          </DropdownMenu.Item>
+          {onMakeRecurring && (
+            <DropdownMenu.Item onSelect={onMakeRecurring} className={itemClass}>
+              <Repeat className={iconClass} aria-hidden="true" />
+              Tornar recorrente
+            </DropdownMenu.Item>
+          )}
+          <DropdownMenu.Item onSelect={onDelete} className={`${itemClass} text-destructive`}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Excluir
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 function TransactionsContent() {
   const searchParams = useSearchParams();
@@ -365,10 +441,10 @@ function TransactionsContent() {
   const balance = totalIncome - totalExpense;
 
   const typeButtons = [
-    { value: "all", label: "Todos", activeClass: "bg-primary text-primary-foreground" },
-    { value: "EXPENSE", label: "Despesa", activeClass: "bg-foreground text-background" },
-    { value: "INCOME", label: "Receita", activeClass: "bg-positive text-positive-foreground" },
-    { value: "TRANSFER", label: "Transferência", activeClass: "bg-info text-info-foreground" },
+    { value: "all", label: "Todos", activeClass: "bg-foreground/[0.06] text-foreground" },
+    { value: "EXPENSE", label: "Despesa", activeClass: "bg-foreground/[0.06] text-foreground" },
+    { value: "INCOME", label: "Receita", activeClass: "bg-foreground/[0.06] text-foreground" },
+    { value: "TRANSFER", label: "Transferência", activeClass: "bg-foreground/[0.06] text-foreground" },
   ];
 
   return (
@@ -407,23 +483,23 @@ function TransactionsContent() {
               <Filter className="mr-2 h-4 w-4" />
               Filtros
               {activeFilterCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                <span className="ml-1.5 text-muted-foreground">
                   {activeFilterCount}
                 </span>
               )}
             </Button>
             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
               <DialogTrigger asChild>
-                <Button>
+                <Button variant="outline">
                   <Plus className="mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Nova Transação</span>
+                  <span className="hidden sm:inline">Nova transação</span>
                   <span className="sm:hidden">Nova</span>
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-md">
                 <DialogHeader>
                   <DialogTitle>
-                    {editingTransaction ? "Editar Transação" : "Nova Transação"}
+                    {editingTransaction ? "Editar transação" : "Nova transação"}
                   </DialogTitle>
                 </DialogHeader>
                 <TransactionForm
@@ -443,7 +519,7 @@ function TransactionsContent() {
       </div>
 
       {/* Desktop Filters - Always visible */}
-      <div className="hidden rounded-lg bg-card p-4 shadow-sm md:block">
+      <div className="hidden md:block">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           {/* Date Range */}
           <div className="flex flex-col gap-1">
@@ -458,7 +534,7 @@ function TransactionsContent() {
           {/* Type - Button Group */}
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Tipo</span>
-            <div className="inline-flex h-10 overflow-hidden rounded-md border border-input bg-card">
+            <div className="inline-flex h-10 overflow-hidden rounded-md border">
               {typeButtons.map((btn) => (
                 <button
                   key={btn.value}
@@ -480,24 +556,21 @@ function TransactionsContent() {
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Categoria</span>
             <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className={`w-[180px] bg-card ${filterCategory !== "all" ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
+              <SelectTrigger className={`w-[180px] border-border ${filterCategory !== "all" ? "border-foreground" : ""}`}>
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as categorias</SelectItem>
                 <SelectItem value={UNCATEGORIZED_FILTER}>
                   <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 flex-shrink-0 rounded-full border border-dashed border-muted-foreground" />
+                    <CategoryIcon />
                     Sem categoria
                   </div>
                 </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     <div className="flex items-center gap-2">
-                      <div
-                        className="h-3 w-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: c.color }}
-                      />
+                      <CategoryIcon name={c.name} />
                       {c.name}
                     </div>
                   </SelectItem>
@@ -510,7 +583,7 @@ function TransactionsContent() {
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Origem</span>
             <Select value={filterOrigin} onValueChange={setFilterOrigin}>
-              <SelectTrigger className={`w-[160px] bg-card ${filterOrigin !== "all" ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
+              <SelectTrigger className={`w-[160px] border-border ${filterOrigin !== "all" ? "border-foreground" : ""}`}>
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent>
@@ -535,7 +608,7 @@ function TransactionsContent() {
                 onChange={(e) => setMinAmountInput(e.target.value)}
                 onBlur={() => handleAmountBlur("min")}
                 onKeyDown={(e) => handleAmountKeyDown(e, "min")}
-                className={`w-24 h-10 bg-card ${filterMinAmount ? "border-primary/30 ring-1 ring-primary/20" : ""}`}
+                className={`w-24 border-border ${filterMinAmount ? "border-foreground" : ""}`}
                 min="0"
                 step="0.01"
               />
@@ -547,7 +620,7 @@ function TransactionsContent() {
                 onChange={(e) => setMaxAmountInput(e.target.value)}
                 onBlur={() => handleAmountBlur("max")}
                 onKeyDown={(e) => handleAmountKeyDown(e, "max")}
-                className={`w-24 h-10 bg-card ${filterMaxAmount ? "border-primary/30 ring-1 ring-primary/20" : ""}`}
+                className={`w-24 border-border ${filterMaxAmount ? "border-foreground" : ""}`}
                 min="0"
                 step="0.01"
               />
@@ -579,7 +652,7 @@ function TransactionsContent() {
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">Tag</span>
               <Select value={filterTag || "__all__"} onValueChange={(v) => setFilterTag(v === "__all__" ? "" : v)}>
-                <SelectTrigger className={`w-[140px] bg-card ${filterTag ? "border-primary/30 ring-1 ring-primary/20" : ""}`}>
+                <SelectTrigger className={`w-[140px] border-border ${filterTag ? "border-foreground" : ""}`}>
                   <SelectValue placeholder="Todas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -712,191 +785,103 @@ function TransactionsContent() {
       )}
 
       {/* Transactions List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+      <Section>
+        <SectionHeader>
+          <SectionTitle className="flex items-center gap-2">
             {transactions.length} {transactions.length !== 1 ? "transações" : "transação"}
-          </CardTitle>
+          </SectionTitle>
           {!loading && transactions.length > 0 && (
             <div className="flex flex-wrap gap-4 text-sm">
               <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Receitas:</span>
-                <span className="font-semibold text-positive">+{formatCurrency(totalIncome)}</span>
+                <span className="text-muted-foreground">Entradas:</span>
+                <span className="font-medium">+{formatCurrency(totalIncome)}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Despesas:</span>
-                <span className="font-semibold text-foreground">-{formatCurrency(totalExpense)}</span>
+                <span className="text-muted-foreground">Saídas:</span>
+                <span className="font-medium">{formatCurrency(totalExpense)}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Saldo:</span>
-                <span className={`font-semibold ${balance >= 0 ? "text-positive" : "text-destructive"}`}>
+                <span className="text-muted-foreground">Diferença:</span>
+                <span className="font-medium">
                   {formatCurrency(balance)}
                 </span>
               </div>
             </div>
           )}
-        </CardHeader>
-        <CardContent>
+        </SectionHeader>
+        <SectionContent>
           {loading ? (
             <div className="text-center text-muted-foreground">Carregando...</div>
           ) : transactions.length === 0 ? (
-            <div className="text-center text-muted-foreground">
-              Nenhuma transação encontrada
-            </div>
+            <EmptyState title="Nenhuma transação encontrada" description="Mude o período ou limpe os filtros." />
           ) : (
             <div className="space-y-6">
               {groupedTransactions.map((group) => (
                 <div key={group.label}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                  <div className="mb-2 flex items-center justify-between text-[13px]">
+                    <h3 className="font-medium">
                       {group.label}
                     </h3>
                     <span className="text-xs text-muted-foreground">
-                      ({group.transactions.length})
+                      {group.transactions.length}
                     </span>
                   </div>
-                  <div className="divide-y">
+                  <List>
                     {group.transactions.map((transaction) => (
-                      <div
-                        key={transaction.id}
-                        className="-mx-2 px-2 py-3 transition-colors hover:bg-muted/60"
-                      >
-                        <div className="flex items-start gap-3">
-                          {/* Category dot */}
-                          <div
-                            className="mt-1.5 h-3 w-3 flex-shrink-0 rounded-full bg-border"
-                            style={transaction.category ? { backgroundColor: transaction.category.color } : undefined}
-                          />
-
-                          {/* Main content - grows to fill space */}
-                          <div className="min-w-0 flex-1">
-                            {/* Top row: description + amount */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                <div className="font-medium truncate">{transaction.description}</div>
-                              </div>
-                              <div
-                                className={`flex-shrink-0 font-semibold ${
-                                  transaction.type === "INCOME"
-                                    ? "text-positive"
-                                    : transaction.type === "TRANSFER"
-                                    ? "text-muted-foreground"
-                                    : "text-foreground"
-                                }`}
+                      <li key={transaction.id} className="flex min-h-14 items-center gap-3 border-t py-2 md:min-h-[52px]">
+                        <CategoryIcon name={transaction.category?.name} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-medium leading-5 md:text-sm">
+                            {transaction.description}
+                          </p>
+                          <div className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
+                            <span>{transactionDetails(transaction)}</span>
+                            {parseTags(transaction.tags).slice(0, 2).map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => setFilterTag(tag)}
+                                className="rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
-                                {transaction.type === "INCOME" ? "+" : ""}
-                                {formatCurrency(transaction.amount)}
-                              </div>
-                            </div>
-
-                            {/* Middle row: metadata */}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                              <span>{formatDate(transaction.date)}</span>
-                              <span className="hidden sm:inline">-</span>
-                              <span className="hidden sm:inline">{transaction.origin}</span>
-                              {transaction.category && (
-                                <>
-                                  <span className="hidden sm:inline">-</span>
-                                  <span className="hidden sm:inline">
-                                    {transaction.category.name}
-                                    {transaction.categoryTag && (
-                                      <span className="text-muted-foreground"> · {transaction.categoryTag.name}</span>
-                                    )}
-                                  </span>
-                                </>
-                              )}
-                              {/* Mobile: show origin and category as badges */}
-                              <span className="sm:hidden text-xs bg-muted px-1.5 py-0.5 rounded">{transaction.origin}</span>
-                              {transaction.category && (
-                                <span className="sm:hidden text-xs bg-muted px-1.5 py-0.5 rounded">
-                                  {transaction.category.name}
-                                  {transaction.categoryTag && ` · ${transaction.categoryTag.name}`}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Bottom row: badges + actions */}
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap gap-1">
-                                {transaction.isInstallment && (
-                                  <Badge variant="outline" className="text-xs">
-                                    {transaction.currentInstallment}/
-                                    {transaction.totalInstallments || transaction.installment?.totalInstallments}
-                                  </Badge>
-                                )}
-                                {transaction.recurringExpenseId && (
-                                  <Badge variant="outline" className="text-xs bg-muted text-muted-foreground border-border">
-                                    <Repeat className="mr-1 h-3 w-3" />
-                                    Recorrente
-                                  </Badge>
-                                )}
-                                {transaction.isFixed && !transaction.recurringExpenseId && (
-                                  <Badge variant="secondary" className="text-xs">Fixa</Badge>
-                                )}
-                                {transaction.tags && (() => {
-                                  try {
-                                    const tags = JSON.parse(transaction.tags);
-                                    return tags.slice(0, 2).map((tag: string) => (
-                                      <Badge
-                                        key={tag}
-                                        variant="outline"
-                                        className="cursor-pointer border-transparent bg-muted text-muted-foreground hover:text-foreground text-xs"
-                                        onClick={() => setFilterTag(tag)}
-                                      >
-                                        <Tag className="mr-1 h-3 w-3" />
-                                        {tag}
-                                      </Badge>
-                                    ));
-                                  } catch {
-                                    return null;
-                                  }
-                                })()}
-                              </div>
-
-                              <div className="flex flex-shrink-0 gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => {
-                                    setEditingTransaction(transaction);
-                                    setIsFormOpen(true);
-                                  }}
-                                >
-                                  <Pencil className="h-4 w-4 text-muted-foreground" />
-                                </Button>
-                                {!transaction.recurringExpenseId && !transaction.isInstallment && !transaction.installmentId && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => setMakingRecurring(transaction)}
-                                    title="Tornar recorrente"
-                                  >
-                                    <Repeat className="h-4 w-4 text-muted-foreground" />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => setDeletingId(transaction.id)}
-                                >
-                                  <Trash2 className="h-4 w-4 text-muted-foreground" />
-                                </Button>
-                              </div>
-                            </div>
+                                #{tag}
+                              </button>
+                            ))}
                           </div>
                         </div>
-                      </div>
+                        <Money
+                          value={Math.abs(transaction.amount)}
+                          currency={false}
+                          sign={transaction.type === "INCOME" ? "always" : "never"}
+                          className={cn(
+                            "text-[15px] font-medium md:text-sm",
+                            transaction.type === "INCOME" && "text-positive",
+                            transaction.type === "TRANSFER" && "text-muted-foreground"
+                          )}
+                        />
+                        <TransactionActions
+                          description={transaction.description}
+                          onEdit={() => {
+                            setEditingTransaction(transaction);
+                            setIsFormOpen(true);
+                          }}
+                          onMakeRecurring={
+                            transaction.recurringExpenseId ||
+                            transaction.isInstallment ||
+                            transaction.installmentId
+                              ? undefined
+                              : () => setMakingRecurring(transaction)
+                          }
+                          onDelete={() => setDeletingId(transaction.id)}
+                        />
+                      </li>
                     ))}
-                  </div>
+                  </List>
                 </div>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>
@@ -977,7 +962,7 @@ function TransactionsContent() {
 
 export default function TransactionsPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center"><div className="text-muted-foreground">Carregando...</div></div>}>
+    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><div className="text-muted-foreground">Carregando...</div></div>}>
       <TransactionsContent />
     </Suspense>
   );

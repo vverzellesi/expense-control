@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle, SectionDescription } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -143,7 +144,7 @@ export default function TrashPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="page-title">Lixeira</h1>
-          <p className="text-muted-foreground">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             Transações excluídas podem ser restauradas ou removidas permanentemente
           </p>
         </div>
@@ -152,7 +153,7 @@ export default function TrashPage() {
             variant="outline"
             onClick={handleCleanOld}
             disabled={cleaningOld}
-            className="text-destructive border-destructive/30 hover:bg-destructive-soft"
+            className=""
           >
             <Trash2 className="mr-2 h-4 w-4" />
             Limpar itens antigos ({oldTransactions.length})
@@ -160,17 +161,16 @@ export default function TrashPage() {
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Trash2 className="h-5 w-5 text-muted-foreground" />
+      <Section>
+        <SectionHeader>
+          <SectionTitle>
             {transactions.length} {transactions.length !== 1 ? "transações" : "transação"} na lixeira
-          </CardTitle>
-          <CardDescription>
+          </SectionTitle>
+          <SectionDescription>
             Itens são mantidos por 30 dias antes de serem excluídos automaticamente
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </SectionDescription>
+        </SectionHeader>
+        <SectionContent>
           {loading ? (
             <div className="text-center text-muted-foreground py-8">Carregando...</div>
           ) : transactions.length === 0 ? (
@@ -180,7 +180,7 @@ export default function TrashPage() {
           ) : (
             <>
               {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden">
                 {transactions.map((transaction) => {
                   const daysAgo = getDaysAgo(transaction.deletedAt);
                   const isOld = daysAgo >= 30;
@@ -195,9 +195,7 @@ export default function TrashPage() {
                   return (
                     <div
                       key={transaction.id}
-                      className={`rounded-md p-4 opacity-75 ${
-                        isOld ? "bg-destructive-soft" : "bg-muted/50"
-                      }`}
+                      className="border-t py-3"
                     >
                       <div
                         className="cursor-pointer"
@@ -206,10 +204,7 @@ export default function TrashPage() {
                         {/* Row 1: Category dot + Description */}
                         <div className="flex items-start gap-2 mb-2">
                           {transaction.category && (
-                            <div
-                              className="h-3 w-3 rounded-full mt-1 flex-shrink-0 opacity-50"
-                              style={{ backgroundColor: transaction.category.color }}
-                            />
+                            <CategoryIcon name={transaction.category.name} />
                           )}
                           <p className="font-medium text-muted-foreground truncate flex-1">
                             {transaction.description}
@@ -235,30 +230,18 @@ export default function TrashPage() {
                         {/* Row 3: Badges */}
                         <div className="flex flex-wrap items-center gap-2">
                           {transaction.origin && (
-                            <Badge variant="outline" className="text-xs bg-muted/50">
+                            <Badge variant="outline" className="text-xs">
                               {transaction.origin}
                             </Badge>
                           )}
                           {transaction.category && (
-                            <Badge
-                              variant="outline"
-                              className="text-xs"
-                              style={{
-                                backgroundColor: transaction.category.color
-                                  ? `${transaction.category.color}15`
-                                  : undefined,
-                                borderColor: transaction.category.color || undefined,
-                                color: transaction.category.color || undefined,
-                              }}
-                            >
-                              {transaction.category.name}
-                            </Badge>
+                            <span className="text-xs text-muted-foreground">{transaction.category.name}</span>
                           )}
                           <span className="text-xs text-muted-foreground">
                             Excluído há {daysAgo} dia{daysAgo !== 1 ? "s" : ""}
                           </span>
                           {isOld && (
-                            <span className="text-xs text-destructive font-medium flex items-center">
+                            <span className="text-xs text-warning font-medium flex items-center">
                               <AlertTriangle className="h-3 w-3 mr-1" />
                               Será removido
                             </span>
@@ -289,7 +272,7 @@ export default function TrashPage() {
                               e.stopPropagation();
                               setDeletingId(transaction.id);
                             }}
-                            className="text-destructive hover:text-destructive hover:bg-destructive-soft"
+                            className="text-destructive hover:text-destructive hover:bg-muted"
                           >
                             <Trash2 className="h-4 w-4 mr-1" />
                             Excluir
@@ -310,16 +293,11 @@ export default function TrashPage() {
                   return (
                     <div
                       key={transaction.id}
-                      className={`flex items-center justify-between rounded-md p-4 ${
-                        isOld ? "bg-destructive-soft" : "bg-muted/50 hover:bg-muted"
-                      }`}
+                      className="flex items-center justify-between border-t py-3"
                     >
                       <div className="flex items-center gap-4">
                         {transaction.category && (
-                          <div
-                            className="h-4 w-4 rounded-full opacity-50"
-                            style={{ backgroundColor: transaction.category.color }}
-                          />
+                          <CategoryIcon name={transaction.category.name} />
                         )}
                         <div>
                           <div className="font-medium text-muted-foreground">
@@ -339,7 +317,7 @@ export default function TrashPage() {
                           <div className="text-xs text-muted-foreground mt-1">
                             Excluído há {daysAgo} dia{daysAgo !== 1 ? "s" : ""}
                             {isOld && (
-                              <span className="ml-2 text-destructive font-medium">
+                              <span className="ml-2 text-warning font-medium">
                                 <AlertTriangle className="inline h-3 w-3 mr-1" />
                                 Será removido em breve
                               </span>
@@ -376,7 +354,7 @@ export default function TrashPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setDeletingId(transaction.id)}
-                            className="text-destructive hover:text-destructive hover:bg-destructive-soft"
+                            className="text-destructive hover:text-destructive hover:bg-muted"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -388,8 +366,8 @@ export default function TrashPage() {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Permanent Delete Confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>

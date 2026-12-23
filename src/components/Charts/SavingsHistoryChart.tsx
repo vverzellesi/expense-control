@@ -43,11 +43,11 @@ export function SavingsHistoryChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
-      <ComposedChart
+      <ComposedChart maxBarSize={40}
         data={chartData}
         margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -79,11 +79,11 @@ export function SavingsHistoryChart({ data }: Props) {
           wrapperStyle={isMobile ? { fontSize: "12px" } : undefined}
           formatter={(value) => (value === "actual" ? "Economizado" : "Meta")}
         />
-        <Bar dataKey="actual" name="actual" fill="hsl(var(--chart-income))" radius={[4, 4, 0, 0]}>
+        <Bar dataKey="actual" name="actual" fill="hsl(var(--chart-current))" radius={[2, 2, 0, 0]}>
           {chartData.map((entry, index) => (
             <Cell
               key={`cell-${index}`}
-              fill={entry.isAchieved ? "hsl(var(--chart-income))" : "hsl(var(--chart-warning))"}
+              fill={entry.isAchieved ? "hsl(var(--chart-current))" : "hsl(var(--chart-compare))"}
             />
           ))}
         </Bar>

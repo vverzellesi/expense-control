@@ -15,16 +15,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-// Mock recharts to avoid rendering issues in test
-vi.mock('recharts', () => ({
-  BarChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Bar: () => <div />,
-  XAxis: () => <div />,
-  YAxis: () => <div />,
-  Tooltip: () => <div />,
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}))
-
 const mockFetch = vi.fn()
 global.fetch = mockFetch
 
@@ -100,15 +90,15 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     const { container } = render(<CartoesPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Comparativo de Taxas')).toBeInTheDocument()
+      expect(screen.getByText('Comparativo de taxas')).toBeInTheDocument()
     })
 
     // Mobile card view should exist (md:hidden)
-    const mobileRatesView = container.querySelector('.md\\:hidden.space-y-3')
+    const mobileRatesView = container.querySelector('.md\\:hidden')
     expect(mobileRatesView).not.toBeNull()
 
     // Should show card names in the mobile view
-    const mobileCards = mobileRatesView!.querySelectorAll('.rounded-md.p-4')
+    const mobileCards = mobileRatesView!.querySelectorAll('.border-t.py-3')
     expect(mobileCards.length).toBe(2)
 
     // Should show rate labels in mobile cards
@@ -125,7 +115,7 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     const { container } = render(<CartoesPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Comparativo de Taxas')).toBeInTheDocument()
+      expect(screen.getByText('Comparativo de taxas')).toBeInTheDocument()
     })
 
     // Desktop table container should have hidden md:block
@@ -141,10 +131,10 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     const { container } = render(<CartoesPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Comparativo de Taxas')).toBeInTheDocument()
+      expect(screen.getByText('Comparativo de taxas')).toBeInTheDocument()
     })
 
-    const mobileRatesView = container.querySelector('.md\\:hidden.space-y-3')
+    const mobileRatesView = container.querySelector('.md\\:hidden')
     expect(mobileRatesView).not.toBeNull()
 
     // Check specific rate values are displayed
@@ -163,10 +153,10 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     const { container } = render(<CartoesPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Comparativo de Taxas')).toBeInTheDocument()
+      expect(screen.getByText('Comparativo de taxas')).toBeInTheDocument()
     })
 
-    const mobileRatesView = container.querySelector('.md\\:hidden.space-y-3')
+    const mobileRatesView = container.querySelector('.md\\:hidden')
     expect(mobileRatesView).not.toBeNull()
 
     // C6 Bank has the lowest parcelamento rate (6.5% vs 8.2%), so it should show "Parcelar"
@@ -220,10 +210,10 @@ describe('CartoesPage - Rates Mobile Card View', () => {
     const { container } = render(<CartoesPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Comparativo de Taxas')).toBeInTheDocument()
+      expect(screen.getByText('Comparativo de taxas')).toBeInTheDocument()
     })
 
-    const mobileRatesView = container.querySelector('.md\\:hidden.space-y-3')
+    const mobileRatesView = container.querySelector('.md\\:hidden')
     expect(mobileRatesView).not.toBeNull()
 
     // Should show em dashes for null rates

@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { SavingsHistoryChart } from "@/components/Charts/SavingsHistoryChart";
 import { formatCurrency } from "@/lib/utils";
 import { MONTH_LABELS } from "@/lib/constants";
-import {
-  CheckCircle,
-  XCircle,
-  TrendingUp,
-  TrendingDown,
-  Target,
-  Flame,
-} from "lucide-react";
+import { Check, Minus } from "lucide-react";
 
 interface SavingsEntry {
   id: string;
@@ -87,98 +81,52 @@ export function SavingsTab() {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Sequência</CardTitle>
-            <Flame className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {streak} {streak === 1 ? "mês" : "meses"}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              meses consecutivos atingindo a meta
-            </p>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Sequência" hint={<>meses consecutivos atingindo a meta</>}>
+          {streak} {streak === 1 ? "mês" : "meses"}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Melhor Mês</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value text-positive">
-              {formatCurrency(bestMonth.actual)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {MONTH_LABELS[bestMonth.month - 1]}/{bestMonth.year}
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Melhor mês" hint={<>{MONTH_LABELS[bestMonth.month - 1]}/{bestMonth.year}</>}>
+          {formatCurrency(bestMonth.actual)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Pior Mês</CardTitle>
-            <TrendingDown className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency(worstMonth.actual)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {MONTH_LABELS[worstMonth.month - 1]}/{worstMonth.year}
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Pior mês" hint={<>{MONTH_LABELS[worstMonth.month - 1]}/{worstMonth.year}</>}>
+          {formatCurrency(worstMonth.actual)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Média Mensal
-            </CardTitle>
-            <Target className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency(averageActual)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              economia média por mês
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Média mensal" hint={<>economia média por mês</>}>
+          {formatCurrency(averageActual)}
+        </Stat>
+      </StatGroup>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Histórico de Economia</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Histórico de economia</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <SavingsHistoryChart data={data} />
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalhamento Mensal</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Detalhamento mensal</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {/* Mobile Card View */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden">
             {data.map((entry) => (
-              <div key={entry.id} className="rounded-md bg-muted/50 p-3 space-y-2">
+              <div key={entry.id} className="border-t py-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-medium text-sm">
                     {MONTH_LABELS[entry.month - 1]}/{entry.year}
                   </div>
                   {entry.isAchieved ? (
-                    <CheckCircle className="h-5 w-5 text-positive" />
+                    <Check className="h-4 w-4 text-foreground" aria-label="Meta atingida" />
                   ) : (
-                    <XCircle className="h-5 w-5 text-destructive" />
+                    <Minus className="h-4 w-4 text-muted-foreground" aria-label="Abaixo da meta" />
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -188,9 +136,7 @@ export function SavingsTab() {
                   </span>
                   <span className="text-muted-foreground">Economizado:</span>
                   <span
-                    className={`text-right font-semibold ${
-                      entry.isAchieved ? "text-positive" : "text-destructive"
-                    }`}
+                    className={`text-right font-semibold `}
                   >
                     {formatCurrency(entry.actual)}
                   </span>
@@ -207,19 +153,19 @@ export function SavingsTab() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-3 font-medium text-muted-foreground">
+                  <th className="pb-2 text-xs font-normal text-muted-foreground">
                     Mês
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Meta
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Economizado
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     %
                   </th>
-                  <th className="pb-3 text-center font-medium text-muted-foreground">
+                  <th className="pb-2 text-center text-xs font-normal text-muted-foreground">
                     Atingido
                   </th>
                 </tr>
@@ -234,9 +180,7 @@ export function SavingsTab() {
                       {formatCurrency(entry.goal)}
                     </td>
                     <td
-                      className={`py-3 text-right font-semibold ${
-                        entry.isAchieved ? "text-positive" : "text-destructive"
-                      }`}
+                      className={`py-3 text-right font-semibold `}
                     >
                       {formatCurrency(entry.actual)}
                     </td>
@@ -245,9 +189,9 @@ export function SavingsTab() {
                     </td>
                     <td className="py-3 text-center">
                       {entry.isAchieved ? (
-                        <CheckCircle className="mx-auto h-5 w-5 text-positive" />
+                        <Check className="mx-auto h-4 w-4 text-foreground" aria-label="Meta atingida" />
                       ) : (
-                        <XCircle className="mx-auto h-5 w-5 text-destructive" />
+                        <Minus className="mx-auto h-4 w-4 text-muted-foreground" aria-label="Abaixo da meta" />
                       )}
                     </td>
                   </tr>
@@ -255,8 +199,8 @@ export function SavingsTab() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

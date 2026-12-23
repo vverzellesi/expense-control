@@ -30,11 +30,11 @@ export function AnnualComparisonChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 280 : 320}>
-      <BarChart
+      <BarChart maxBarSize={40}
         data={data}
         margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -66,26 +66,26 @@ export function AnnualComparisonChart({ data }: Props) {
         <Bar
           dataKey="income"
           name="Receitas (atual)"
-          fill="hsl(var(--chart-income))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current))"
+          radius={[2, 2, 0, 0]}
         />
         <Bar
           dataKey="prevIncome"
           name="Receitas (anterior)"
-          fill="hsl(var(--chart-income) / 0.4)"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current) / 0.4)"
+          radius={[2, 2, 0, 0]}
         />
         <Bar
           dataKey="expense"
           name="Despesas (atual)"
-          fill="hsl(var(--chart-expense))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-compare))"
+          radius={[2, 2, 0, 0]}
         />
         <Bar
           dataKey="prevExpense"
           name="Despesas (anterior)"
-          fill="hsl(var(--chart-expense) / 0.4)"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-compare) / 0.4)"
+          radius={[2, 2, 0, 0]}
         />
       </BarChart>
     </ResponsiveContainer>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { SimulationForm } from "@/components/simulator/SimulationForm";
 import { SimulationChips } from "@/components/simulator/SimulationChips";
@@ -202,8 +202,8 @@ export default function SimuladorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Simulador de Compras</h1>
-        <p className="text-muted-foreground">Veja como uma compra afeta seu fluxo financeiro</p>
+        <h1 className="page-title">Simulador de compras</h1>
+        <p className="text-[13px] leading-[18px] text-muted-foreground">Veja como uma compra afeta seu fluxo financeiro</p>
       </div>
 
       <SimulationForm
@@ -247,11 +247,11 @@ export default function SimuladorPage() {
         averageIncome={simulationData?.averageIncome ?? 0}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Impacto no Fluxo Mensal</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Impacto no fluxo mensal</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {simulationData && (
             <ImpactChart
               baseline={simulationData.months}
@@ -259,8 +259,8 @@ export default function SimuladorPage() {
               simulatedMonths={simulationResult?.months ?? null}
             />
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Scenarios comparison */}
       {scenarios.length > 0 && (

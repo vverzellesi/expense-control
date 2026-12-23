@@ -1,20 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
-import { Plus, TrendingUp, TrendingDown, AlertCircle, AlertTriangle, PiggyBank, Target, Zap, Calculator, ChevronDown, ChevronUp, Bell, CreditCard, Activity } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CategoryPieChart } from "@/components/Charts/CategoryPieChart";
-import { MonthlyBarChart } from "@/components/Charts/MonthlyBarChart";
-import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
+import { Plus } from "lucide-react";
+import {
+  CategoryIcon,
+  ComparisonBar,
+  ComparisonList,
+  EmptyState,
+  List,
+  ListRow,
+  Money,
+  MonthlyBars,
+  monthName as nameOfMonth,
+  shiftMonth,
+} from "@/components/common";
+import { FinancialHealthSection, IncomeSplit } from "@/components/FinancialHealthSection";
 import { InvestmentDashboardCard } from "@/components/InvestmentDashboardCard";
+import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
+import { Button } from "@/components/ui/button";
+import { Section, SectionDescription, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
-import { FinancialHealthSection } from "@/components/FinancialHealthSection";
+import { formatCurrency } from "@/lib/utils";
 import type { Transaction, Category, UnusualTransaction, WeeklySummary, WeeklyBreakdown } from "@/types";
 import type { ProjectionResult } from "@/lib/projection";
 import type { DebtAlert } from "@/lib/debt-detector";
@@ -111,85 +119,27 @@ interface DuplicateGroup {
   }>;
 }
 
-function getProjectionColor(percentage: number): { text: string; bar: string } {
-  if (percentage < 70) return { text: "text-positive", bar: "[&>div]:bg-primary" };
-  if (percentage <= 90) return { text: "text-warning", bar: "[&>div]:bg-warning" };
-  return { text: "text-destructive", bar: "[&>div]:bg-destructive" };
-}
-
-function ProjectionCard({ projection }: { projection: ProjectionResult }) {
-  const [expanded, setExpanded] = useState(false);
-  const colors = getProjectionColor(projection.projectedPercentage);
-
+function ProjectionSection({ projection }: { projection: ProjectionResult }) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2">
-          <Calculator className="h-5 w-5 text-muted-foreground" />
-          Projeção do Mês
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-muted-foreground">Projeção vs Receita</span>
-              <span className={`text-sm font-semibold ${colors.text}`}>
-                {projection.projectedPercentage.toFixed(0)}%
-              </span>
-            </div>
-            <Progress
-              value={Math.min(projection.projectedPercentage, 100)}
-              className={`h-3 ${colors.bar}`}
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <div className="text-xs text-muted-foreground">Atual</div>
-              <div className="text-sm font-semibold">{formatCurrency(projection.currentExpenses)}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Pendente</div>
-              <div className="text-sm font-semibold">{formatCurrency(projection.pendingTotal)}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Projeção</div>
-              <div className={`text-sm font-semibold ${colors.text}`}>{formatCurrency(projection.projectedTotal)}</div>
-            </div>
-          </div>
-
-          {projection.pendingItems.length > 0 && (
-            <div>
-              <button
-                onClick={() => setExpanded(!expanded)}
-                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                {projection.pendingItems.length} item(ns) pendente(s)
-              </button>
-              {expanded && (
-                <div className="mt-2 space-y-2">
-                  {projection.pendingItems.map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between rounded-md bg-muted/60 p-2">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="text-xs">
-                          {item.type === "recurring" ? "Fixo" : "Parcela"}
-                        </Badge>
-                        <span className="text-sm">{item.description}</span>
-                      </div>
-                      <span className="text-sm font-medium">
-                        {formatCurrency(item.amount)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <Section>
+      <SectionHeader>
+        <SectionTitle>Ainda previsto para o mês</SectionTitle>
+        <SectionDescription>
+          Com os itens abaixo, o gasto chega a {formatCurrency(projection.projectedTotal)}, ou{" "}
+          {projection.projectedPercentage.toFixed(0)}% da renda.
+        </SectionDescription>
+      </SectionHeader>
+      <List>
+        {projection.pendingItems.map((item, index) => (
+          <ListRow
+            key={index}
+            title={item.description}
+            description={item.type === "recurring" ? "Fixa" : "Parcela"}
+            value={<Money value={item.amount} currency={false} />}
+          />
+        ))}
+      </List>
+    </Section>
   );
 }
 
@@ -210,24 +160,6 @@ export default function Dashboard() {
   const currentDate = new Date();
   const currentMonth = currentDate.getMonth() + 1;
   const currentYear = currentDate.getFullYear();
-
-  function navigateTo(path: string) {
-    router.push(path);
-  }
-
-  function clickable(handler: () => void) {
-    return {
-      role: "button" as const,
-      tabIndex: 0,
-      onClick: handler,
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handler();
-        }
-      },
-    };
-  }
 
   useEffect(() => {
     async function fetchData() {
@@ -303,680 +235,338 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
-  const monthName = currentDate.toLocaleDateString("pt-BR", { month: "long" });
+  const currentPeriod = { month: currentMonth, year: currentYear };
+  const monthName = nameOfMonth(currentPeriod);
+  const previousMonthName = nameOfMonth(shiftMonth(currentPeriod, -1));
+  const monthQuery = `month=${currentMonth}&year=${currentYear}`;
+  const categoryLink = (categoryId: string) => `/transactions?categoryId=${categoryId}&${monthQuery}`;
+
+  const categories = data?.categoryBreakdown ?? [];
+  const monthlyData = data?.monthlyData ?? [];
+  // A API devolve os meses em ordem, terminando no atual.
+  const monthlySpending = monthlyData.map((item, index) => ({
+    ...shiftMonth(currentPeriod, index - monthlyData.length + 1),
+    value: item.expense,
+  }));
+  const budgets = [...(data?.allBudgets ?? [])].sort((a, b) => b.percentage - a.percentage);
+  const hasInstallmentAlerts =
+    installmentAlerts && installmentAlerts.ending.length + installmentAlerts.starting.length > 0;
 
   return (
-    <div className="space-y-[var(--space-section)]">
-      {/* Header */}
+    <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="page-title">Dashboard</h1>
-          <p className="text-muted-foreground capitalize">{monthName} {currentYear}</p>
-        </div>
-        <Button asChild variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9">
+        <h1 className="page-title">
+          Visão do mês{" "}
+          <span className="whitespace-nowrap font-normal text-muted-foreground">
+            {monthName} de {currentYear}
+          </span>
+        </h1>
+        <Button asChild variant="outline" size="sm" className="min-h-11 shrink-0 md:min-h-8">
           <Link href="/transactions?new=true">
-            <Plus className="mr-2 h-4 w-4" />
-            Nova Transação
+            <Plus className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Adicionar
           </Link>
         </Button>
       </div>
 
-      {/* 1. Financial Health Section */}
       <FinancialHealthSection
         income={data?.summary.income || 0}
         expense={data?.summary.expense || 0}
-        fixedExpensesTotal={data?.fixedExpensesTotal || 0}
-        installmentsTotal={data?.installmentsTotal || 0}
-        onNavigate={(filter) => router.push(`/transactions?${filter}&month=${currentMonth}&year=${currentYear}`)}
+        onNavigate={(filter) => router.push(`/transactions?${filter}&${monthQuery}`)}
       />
 
-      {/* 2. Charts - Visual overview */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Despesas por Categoria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.categoryBreakdown && data.categoryBreakdown.length > 0 ? (
-              <CategoryPieChart
-                data={data.categoryBreakdown}
-                onCategoryClick={(categoryId) => router.push(`/transactions?categoryId=${categoryId}&month=${currentMonth}&year=${currentYear}`)}
-              />
+      <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Para onde foi</SectionTitle>
+          </SectionHeader>
+          {categories.length > 0 ? (
+            <ComparisonList
+              items={categories.map((category) => ({
+                id: category.categoryId,
+                name: category.categoryName,
+                value: category.total,
+                previous: category.previousTotal,
+                icon: <CategoryIcon name={category.categoryName} />,
+                href: categoryLink(category.categoryId),
+              }))}
+              previousLabel={`${previousMonthName} inteiro`}
+              differenceLabel={`Contra ${previousMonthName.slice(0, 3)}.`}
+            />
+          ) : (
+            <EmptyState title="Nenhuma despesa neste mês" />
+          )}
+        </Section>
+
+        <div className="min-w-0 space-y-8">
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Gasto nos últimos {monthlySpending.length || 6} meses</SectionTitle>
+            </SectionHeader>
+            {monthlySpending.length > 0 ? (
+              <MonthlyBars months={monthlySpending} selected={currentPeriod} />
             ) : (
-              <div className="flex h-64 items-center justify-center text-muted-foreground">
-                Nenhuma despesa neste mês
-              </div>
+              <EmptyState title="Sem dados para exibir" />
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Últimos 6 Meses</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.monthlyData && data.monthlyData.length > 0 ? (
-              <MonthlyBarChart data={data.monthlyData} />
-            ) : (
-              <div className="flex h-64 items-center justify-center text-muted-foreground">
-                Sem dados para exibir
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Projection Card */}
-      {projection && projection.income > 0 && (
-        <ProjectionCard projection={projection} />
-      )}
-
-      {/* 3. Alerts Section - High priority items need immediate attention */}
-      {data?.budgetAlerts && data.budgetAlerts.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-warning" />
-              Alertas de Orçamento
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {data.budgetAlerts.map((alert) => (
-                <div
-                  key={alert.categoryId}
-                  className="rounded-md bg-muted/60 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  {...clickable(() => navigateTo(`/transactions?categoryId=${alert.categoryId}&month=${currentMonth}&year=${currentYear}`))}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: alert.categoryColor }}
-                      />
-                      <span className="font-medium">{alert.categoryName}</span>
-                    </div>
-                    <span className={`text-sm font-semibold ${
-                      alert.isOver ? "text-destructive" : "text-warning"
-                    }`}>
-                      {alert.percentage.toFixed(0)}%
-                    </span>
-                  </div>
-                  <div className="mt-2">
-                    <Progress
-                      value={Math.min(alert.percentage, 100)}
-                      className={`h-2 ${
-                        alert.isOver ? "[&>div]:bg-destructive" : "[&>div]:bg-warning"
-                      }`}
-                    />
-                  </div>
-                  <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-                    <span>{formatCurrency(alert.spent)} gastos</span>
-                    <span>Limite: {formatCurrency(alert.budgetAmount)}</span>
-                  </div>
-                  {alert.isOver && (
-                    <div className="mt-1 text-xs text-destructive">
-                      Excedido em {formatCurrency(alert.spent - alert.budgetAmount)}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {unusualTransactions.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5 text-warning" />
-              Gastos Incomuns
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Transações que excedem 2x a média mensal da categoria
-            </p>
-            <div className="space-y-2">
-              {unusualTransactions.slice(0, 3).map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between rounded-md bg-muted/60 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  {...clickable(() => { if (t.categoryId) navigateTo(`/transactions?categoryId=${t.categoryId}&month=${currentMonth}&year=${currentYear}`); })}
-                >
-                  <div className="flex items-center gap-2">
-                    {t.categoryColor && (
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: t.categoryColor }}
-                      />
-                    )}
-                    <div>
-                      <span className="font-medium">{t.description}</span>
-                      <div className="text-xs text-muted-foreground">
-                        Média: {formatCurrency(t.categoryAverage)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-semibold">
-                      {formatCurrency(t.amount)}
-                    </div>
-                    <Badge variant="warning" className="text-xs">
-                      +{t.exceedsBy.toFixed(0)}%
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Installment Alerts Card */}
-      {installmentAlerts && (installmentAlerts.ending?.length > 0 || installmentAlerts.starting?.length > 0) && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <Bell className="h-5 w-5 text-info" />
-              Alertas de Parcelas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4 mb-4 text-sm">
-              {installmentAlerts.ending.length > 0 && (
-                <div className="flex-1 rounded-md bg-muted/60 p-3 text-center">
-                  <div className="text-positive font-semibold">
-                    {formatCurrency(installmentAlerts.ending.reduce((s, a) => s + a.monthlyAmount, 0))}/mês
-                  </div>
-                  <div className="text-xs text-muted-foreground">{installmentAlerts.ending.length} parcela(s) terminando — libera</div>
-                </div>
-              )}
-              {installmentAlerts.starting.length > 0 && (
-                <div className="flex-1 rounded-md bg-muted/60 p-3 text-center">
-                  <div className="font-semibold">
-                    {formatCurrency(installmentAlerts.starting.reduce((s, a) => s + a.monthlyAmount, 0))}/mês
-                  </div>
-                  <div className="text-xs text-muted-foreground">{installmentAlerts.starting.length} parcela(s) nova(s) — compromete</div>
-                </div>
-              )}
-            </div>
-            <div className="space-y-3">
-              {installmentAlerts.ending.map((alert, idx) => (
-                <div
-                  key={`ending-${idx}`}
-                  className="rounded-md bg-muted/60 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="positive" className="text-xs">Termina</Badge>
-                      <span className="text-sm font-medium">{alert.description}</span>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      {alert.currentInstallment}/{alert.totalInstallments}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Libera {formatCurrency(alert.monthlyAmount)}/mês
-                    {alert.categoryName && <span className="text-muted-foreground"> ({alert.categoryName})</span>}
-                  </p>
-                </div>
-              ))}
-              {installmentAlerts.starting.map((alert, idx) => (
-                <div
-                  key={`starting-${idx}`}
-                  className="rounded-md bg-muted/60 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="info" className="text-xs">Nova</Badge>
-                      <span className="text-sm font-medium">{alert.description}</span>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      1/{alert.totalInstallments}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Compromete {formatCurrency(alert.monthlyAmount)}/mês até{" "}
-                    {new Date(alert.endDate).toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}
-                    {alert.categoryName && <span className="text-muted-foreground"> ({alert.categoryName})</span>}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Debt Alert Card */}
-      {debtAlerts.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className={`h-5 w-5 ${debtAlerts.some(a => a.severity === "critical") ? "text-destructive" : "text-warning"}`} />
-              Alerta de Endividamento
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {debtAlerts.map((alert, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-md bg-muted/60 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{alert.origin}</span>
-                      <Badge
-                        variant={alert.severity === "critical" ? "destructive" : "warning"}
-                      >
-                        {alert.severity === "critical" ? "Crítico" : "Atenção"}
-                      </Badge>
-                    </div>
-                    <span className="text-sm text-muted-foreground">
-                      {alert.consecutiveMonths} meses seguidos
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Valor acumulado: {formatCurrency(alert.totalCarried)}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {alert.recommendation}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Duplicate Charges Card */}
-      {duplicates.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-warning" />
-              Possíveis Cobranças Duplicadas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {duplicates.map((group, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-md bg-muted/60 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">{group.merchant}</span>
-                    <Badge variant="secondary" className="text-xs">
-                      {group.count}x
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Cobrado {group.count}x por {formatCurrency(group.amount)}
-                  </p>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {group.transactions.map((t, i) => (
-                      <span key={t.id}>
-                        {i > 0 && " | "}
-                        {new Date(t.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 5. Category Variation - Relates to pie chart */}
-      {data?.categoryBreakdown && data.categoryBreakdown.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-              Variação por Categoria
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {data.categoryBreakdown.map((category) => (
-                <div
-                  key={category.categoryId}
-                  className="flex items-center justify-between rounded-md bg-muted/50 p-3 cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  {...clickable(() => navigateTo(`/transactions?categoryId=${category.categoryId}&month=${currentMonth}&year=${currentYear}`))}
-                >
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: category.categoryColor }}
-                    />
-                    <div>
-                      <span className="text-sm font-medium">{category.categoryName}</span>
-                      <div className="text-xs text-muted-foreground">
-                        {formatCurrency(category.total)}
-                      </div>
-                    </div>
-                  </div>
-                  {category.changePercentage !== null ? (
-                    <Badge
-                      variant={category.changePercentage <= 0 ? "positive" : "warning"}
-                    >
-                      {category.changePercentage <= 0 ? (
-                        <TrendingDown className="mr-1 h-3 w-3" />
-                      ) : (
-                        <TrendingUp className="mr-1 h-3 w-3" />
-                      )}
-                      {category.changePercentage >= 0 ? "+" : ""}
-                      {category.changePercentage.toFixed(0)}%
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-xs">
-                      Novo
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 10. Card Score - Per-card health */}
-      {cardScores.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-muted-foreground" />
-              Saúde dos Cartões
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {cardScores.map((card) => {
-                const color =
-                  card.level === "healthy"
-                    ? "bg-primary"
-                    : card.level === "warning"
-                    ? "bg-warning"
-                    : "bg-destructive";
-                return (
-                  <div
-                    key={card.origin}
-                    className="flex items-center justify-between rounded-md bg-muted/50 p-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`h-3 w-3 rounded-full ${color}`} />
-                      <div>
-                        <span className="text-sm font-medium">{card.origin}</span>
-                        <p className="text-xs text-muted-foreground">{card.recommendation}</p>
-                      </div>
-                    </div>
-                    <span className="text-lg font-bold">{card.score}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 11. Financial Score - Overall health */}
-      {financialScore && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5 text-muted-foreground" />
-              Saúde Financeira
-              <span className={`ml-2 metric-value ${
-                financialScore.level === "healthy"
-                  ? "text-primary"
-                  : financialScore.level === "warning"
-                  ? "text-warning"
-                  : "text-destructive"
-              }`}>
-                {financialScore.score}
-              </span>
-              <span className={`h-3 w-3 rounded-full ${
-                financialScore.level === "healthy"
-                  ? "bg-primary"
-                  : financialScore.level === "warning"
-                  ? "bg-warning"
-                  : "bg-destructive"
-              }`} />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {Object.entries(financialScore.factors).map(([key, factor]) => (
-                <div key={key} className="rounded-md bg-muted/60 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">{factor.description}</span>
-                    <span className={`text-sm font-semibold ${
-                      factor.score >= 70
-                        ? "text-primary"
-                        : factor.score >= 40
-                        ? "text-warning"
-                        : "text-destructive"
-                    }`}>
-                      {factor.score}
-                    </span>
-                  </div>
-                  <Progress
-                    value={factor.score}
-                    className={`mt-2 h-2 ${
-                      factor.score >= 70
-                        ? "[&>div]:bg-primary"
-                        : factor.score >= 40
-                        ? "[&>div]:bg-warning"
-                        : "[&>div]:bg-destructive"
-                    }`}
-                  />
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 7. Budget Progress Cards - Detailed budget tracking */}
-      {data?.allBudgets && data.allBudgets.length > 0 && (
-        <div>
-          <h2 className="section-title mb-3">Metas por Categoria</h2>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {data.allBudgets.map((budget) => (
-              <Card
-                key={budget.categoryId}
-                className="cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                {...clickable(() => navigateTo(`/transactions?categoryId=${budget.categoryId}&month=${currentMonth}&year=${currentYear}`))}
-              >
-                <CardContent className="!p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: budget.categoryColor }}
-                    />
-                    <span className="text-sm font-medium truncate">{budget.categoryName}</span>
-                  </div>
-                  <Progress
-                    value={Math.min(budget.percentage, 100)}
-                    className={`h-2 ${
-                      budget.isOver
-                        ? "[&>div]:bg-destructive"
-                        : budget.percentage >= 80
-                        ? "[&>div]:bg-warning"
-                        : "[&>div]:bg-primary"
-                    }`}
-                  />
-                  <div className="mt-2 flex justify-between text-xs">
-                    <span className={budget.isOver ? "text-destructive font-medium" : "text-muted-foreground"}>
-                      {formatCurrency(budget.spent)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatCurrency(budget.budgetAmount)}
-                    </span>
-                  </div>
-                  <div className={`text-xs mt-1 ${
-                    budget.isOver
-                      ? "text-destructive"
-                      : budget.percentage >= 80
-                      ? "text-warning"
-                      : "text-muted-foreground"
-                  }`}>
-                    {budget.percentage.toFixed(0)}% utilizado
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          </Section>
+          <IncomeSplit
+            income={data?.summary.income || 0}
+            expense={data?.summary.expense || 0}
+            fixedExpensesTotal={data?.fixedExpensesTotal || 0}
+            installmentsTotal={data?.installmentsTotal || 0}
+          />
         </div>
-      )}
-
-      {/* 8. Fixed Expenses & Upcoming Installments - Recurring items */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Despesas Fixas</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.fixedExpenses && data.fixedExpenses.length > 0 ? (
-              <div className="space-y-3">
-                {data.fixedExpenses.slice(0, 5).map((expense) => (
-                  <div
-                    key={expense.id}
-                    className="flex items-center justify-between cursor-pointer hover:bg-muted rounded-lg p-1 -m-1 transition-all"
-                    {...clickable(() => navigateTo(`/transactions?isFixed=true&month=${currentMonth}&year=${currentYear}`))}
-                  >
-                    <div className="flex items-center gap-2">
-                      {expense.category && (
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: expense.category.color }}
-                        />
-                      )}
-                      <span className="text-sm">{expense.description}</span>
-                    </div>
-                    <span className="text-sm font-medium">
-                      {formatCurrency(Math.abs(expense.amount))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                Nenhuma despesa fixa cadastrada
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
-              Parcelas Futuras
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.upcomingInstallments && data.upcomingInstallments.length > 0 ? (
-              <div className="space-y-3">
-                {data.upcomingInstallments.slice(0, 5).map((installment) => (
-                  <div
-                    key={installment.id}
-                    className="flex items-center justify-between cursor-pointer hover:bg-muted rounded-lg p-1 -m-1 transition-all"
-                    {...clickable(() => navigateTo(`/transactions?isInstallment=true&month=${currentMonth}&year=${currentYear}`))}
-                  >
-                    <div>
-                      <span className="text-sm">{installment.description}</span>
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {new Date(installment.date).toLocaleDateString("pt-BR", {
-                          month: "short",
-                        })}
-                      </span>
-                    </div>
-                    <span className="text-sm font-medium">
-                      {formatCurrency(Math.abs(installment.amount))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                Nenhuma parcela futura
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
-      {/* 9. Savings Goal */}
-      {data?.savingsGoal && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <PiggyBank className="h-5 w-5 text-muted-foreground" />
-              Meta de Economia
-              {data.savingsGoal.isAchieved && (
-                <span className="ml-2 rounded-full bg-positive-soft px-2 py-0.5 text-xs font-medium text-positive">
-                  Atingida!
-                </span>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-end gap-4">
-              <div className="flex-1">
-                <div className={`metric-value ${
-                  data.savingsGoal.current >= 0 ? "text-positive" : "text-destructive"
-                }`}>
-                  {formatCurrency(data.savingsGoal.current)}
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  de {formatCurrency(data.savingsGoal.goal)} meta
-                </div>
-                <div className="mt-3">
-                  <Progress
-                    value={Math.max(0, Math.min(data.savingsGoal.percentage || 0, 100))}
-                    className={`h-3 ${
-                      data.savingsGoal.isAchieved
-                        ? "[&>div]:bg-positive"
-                        : "[&>div]:bg-primary"
-                    }`}
-                  />
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {data.savingsGoal.percentage !== null
-                    ? `${Math.max(0, data.savingsGoal.percentage).toFixed(0)}% da meta`
-                    : "0% da meta"}
-                </div>
-              </div>
-              <Link href="/settings">
-                <Button variant="outline" size="sm">
-                  <Target className="mr-2 h-4 w-4" />
-                  Editar Meta
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
+      {projection && projection.income > 0 && projection.pendingItems.length > 0 && (
+        <ProjectionSection projection={projection} />
       )}
 
-      {/* 10. Investments Card */}
-      {permissions.canViewInvestments && <InvestmentDashboardCard />}
+      {budgets.length > 0 && (
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Orçamentos</SectionTitle>
+          </SectionHeader>
+          <List className="md:grid md:grid-cols-2 md:gap-x-14">
+            {budgets.map((budget) => (
+              <ListRow
+                key={budget.categoryId}
+                href={categoryLink(budget.categoryId)}
+                leading={<CategoryIcon name={budget.categoryName} />}
+                title={budget.categoryName}
+                description={
+                  budget.isOver ? (
+                    <span className="text-warning">
+                      Passou {formatCurrency(budget.spent - budget.budgetAmount)} do limite
+                    </span>
+                  ) : (
+                    `${budget.percentage.toFixed(0)}% do limite`
+                  )
+                }
+                value={<Money value={budget.spent} currency={false} />}
+                valueDescription={`de ${formatCurrency(budget.budgetAmount)}`}
+              />
+            ))}
+          </List>
+        </Section>
+      )}
 
-      {/* Onboarding Modal */}
-      <OnboardingModal
-        open={showOnboarding}
-        onComplete={handleOnboardingComplete}
-      />
+      <div className="grid gap-x-14 gap-y-8 md:grid-cols-2">
+        {unusualTransactions.length > 0 && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Gastos incomuns</SectionTitle>
+              <SectionDescription>Mais que o dobro da média da categoria</SectionDescription>
+            </SectionHeader>
+            <List>
+              {unusualTransactions.slice(0, 3).map((transaction) => (
+                <ListRow
+                  key={transaction.id}
+                  href={transaction.categoryId ? categoryLink(transaction.categoryId) : undefined}
+                  title={transaction.description}
+                  description={`Média de ${formatCurrency(transaction.categoryAverage)}`}
+                  value={<Money value={transaction.amount} currency={false} />}
+                  valueDescription={`+${transaction.exceedsBy.toFixed(0)}%`}
+                />
+              ))}
+            </List>
+          </Section>
+        )}
+
+        {duplicates.length > 0 && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Possíveis cobranças duplicadas</SectionTitle>
+            </SectionHeader>
+            <List>
+              {duplicates.map((group, index) => (
+                <ListRow
+                  key={index}
+                  title={group.merchant}
+                  description={group.transactions.map((item) => shortDate(item.date)).join(", ")}
+                  value={<Money value={group.amount} currency={false} />}
+                  valueDescription={`${group.count} vezes`}
+                />
+              ))}
+            </List>
+          </Section>
+        )}
+
+        {hasInstallmentAlerts && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Parcelas que mudam</SectionTitle>
+            </SectionHeader>
+            <List>
+              {installmentAlerts.ending.map((alert, index) => (
+                <ListRow
+                  key={`ending-${index}`}
+                  title={alert.description}
+                  description={`Termina, ${alert.currentInstallment} de ${alert.totalInstallments}`}
+                  value={<Money value={alert.monthlyAmount} currency={false} />}
+                  valueDescription="por mês"
+                />
+              ))}
+              {installmentAlerts.starting.map((alert, index) => (
+                <ListRow
+                  key={`starting-${index}`}
+                  title={alert.description}
+                  description={`Nova, até ${new Date(alert.endDate).toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}`}
+                  value={<Money value={alert.monthlyAmount} currency={false} />}
+                  valueDescription="por mês"
+                />
+              ))}
+            </List>
+          </Section>
+        )}
+
+        {debtAlerts.length > 0 && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Endividamento no cartão</SectionTitle>
+            </SectionHeader>
+            <List>
+              {debtAlerts.map((alert, index) => (
+                <li key={index} className="space-y-1 border-t py-3">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="truncate font-medium">{alert.origin}</span>
+                    <Money value={alert.totalCarried} currency={false} className="font-medium" />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-medium text-warning">
+                      {alert.severity === "critical" ? "Crítico" : "Atenção"}
+                    </span>
+                    , {alert.consecutiveMonths} meses seguidos. {alert.recommendation}
+                  </p>
+                </li>
+              ))}
+            </List>
+          </Section>
+        )}
+
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Despesas fixas</SectionTitle>
+          </SectionHeader>
+          {data?.fixedExpenses && data.fixedExpenses.length > 0 ? (
+            <List>
+              {data.fixedExpenses.slice(0, 5).map((expense) => (
+                <ListRow
+                  key={expense.id}
+                  href={`/transactions?isFixed=true&${monthQuery}`}
+                  leading={<CategoryIcon name={expense.category?.name} />}
+                  title={expense.description}
+                  value={<Money value={expense.amount} sign="never" currency={false} />}
+                />
+              ))}
+            </List>
+          ) : (
+            <EmptyState title="Nenhuma despesa fixa cadastrada" />
+          )}
+        </Section>
+
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Próximas parcelas</SectionTitle>
+          </SectionHeader>
+          {data?.upcomingInstallments && data.upcomingInstallments.length > 0 ? (
+            <List>
+              {data.upcomingInstallments.slice(0, 5).map((installment) => (
+                <ListRow
+                  key={installment.id}
+                  href={`/transactions?isInstallment=true&${monthQuery}`}
+                  leading={shortDate(installment.date)}
+                  title={installment.description}
+                  value={<Money value={installment.amount} sign="never" currency={false} />}
+                />
+              ))}
+            </List>
+          ) : (
+            <EmptyState title="Nenhuma parcela futura" />
+          )}
+        </Section>
+
+        {cardScores.length > 0 && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Saúde dos cartões</SectionTitle>
+              <SectionDescription>Nota de 0 a 100</SectionDescription>
+            </SectionHeader>
+            <List>
+              {cardScores.map((card) => (
+                <li key={card.origin} className="flex items-start justify-between gap-4 border-t py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{card.origin}</p>
+                    <p className="text-xs text-muted-foreground">{card.recommendation}</p>
+                  </div>
+                  <span className="font-medium">{card.score}</span>
+                </li>
+              ))}
+            </List>
+          </Section>
+        )}
+
+        {financialScore && (
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Saúde financeira: {financialScore.score} de 100</SectionTitle>
+            </SectionHeader>
+            <List>
+              {Object.entries(financialScore.factors).map(([key, factor]) => (
+                <li key={key} className="space-y-2 border-t py-3">
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">{factor.description}</span>
+                    <span className="font-medium">{factor.score}</span>
+                  </div>
+                  <ComparisonBar value={factor.score} max={100} />
+                </li>
+              ))}
+            </List>
+          </Section>
+        )}
+
+        {data?.savingsGoal && (
+          <Section>
+            <SectionHeader className="flex-row items-center justify-between">
+              <SectionTitle>Meta de economia</SectionTitle>
+              <Link href="/settings" className="text-[13px] font-medium text-muted-foreground hover:text-foreground">
+                Editar meta
+              </Link>
+            </SectionHeader>
+            <div className="space-y-2 border-t py-3">
+              <div className="flex items-baseline justify-between gap-4">
+                <Money value={data.savingsGoal.current} className="text-xl font-semibold" />
+                <span className="text-[13px] text-muted-foreground">
+                  de {formatCurrency(data.savingsGoal.goal)}
+                </span>
+              </div>
+              <ComparisonBar value={data.savingsGoal.percentage ?? 0} max={100} />
+              <p className="text-xs text-muted-foreground">
+                {data.savingsGoal.isAchieved
+                  ? "Meta atingida"
+                  : `${Math.max(0, data.savingsGoal.percentage ?? 0).toFixed(0)}% da meta`}
+              </p>
+            </div>
+          </Section>
+        )}
+
+        {permissions.canViewInvestments && <InvestmentDashboardCard />}
+      </div>
+
+      <OnboardingModal open={showOnboarding} onComplete={handleOnboardingComplete} />
     </div>
   );
+}
+
+function shortDate(date: string | Date): string {
+  return new Date(date)
+    .toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
+    .replace(" de ", " ")
+    .replace(".", "");
 }

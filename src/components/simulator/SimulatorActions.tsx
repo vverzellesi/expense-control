@@ -21,7 +21,7 @@ export function SimulatorActions({
   if (!hasSimulation) return null;
 
   return (
-    <div className="sticky bottom-0 border-t bg-card p-4 flex gap-3 justify-end">
+    <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 flex flex-wrap justify-end gap-3 border-t bg-background py-3 md:bottom-0">
       <Button variant="ghost" onClick={onDiscard} className="text-muted-foreground">
         <Trash2 className="h-4 w-4 mr-2" />
         Descartar
@@ -32,7 +32,7 @@ export function SimulatorActions({
           Salvar simulação
         </Button>
       )}
-      <Button onClick={onRegister} className="bg-primary hover:bg-primary/90">
+      <Button onClick={onRegister}>
         <ShoppingCart className="h-4 w-4 mr-2" />
         Registrar compra
       </Button>

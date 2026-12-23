@@ -130,7 +130,7 @@ export function InvestmentWithdrawModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Registrar Resgate</DialogTitle>
+          <DialogTitle>Registrar resgate</DialogTitle>
           <DialogDescription>
             Registre um resgate do investimento{" "}
             <span className="font-medium">{investmentName}</span>

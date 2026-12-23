@@ -26,11 +26,11 @@ export function InstallmentTimelineChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 240 : 280}>
-      <BarChart
+      <BarChart maxBarSize={40}
         data={data}
         margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
-        <CartesianGrid strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -56,8 +56,8 @@ export function InstallmentTimelineChart({ data }: Props) {
         <Bar
           dataKey="total"
           name="Parcelas"
-          fill="hsl(var(--chart-installment))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current))"
+          radius={[2, 2, 0, 0]}
         />
       </BarChart>
     </ResponsiveContainer>

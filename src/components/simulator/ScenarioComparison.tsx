@@ -16,28 +16,28 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
 
   return (
     <div>
-      <h3 className="text-lg font-semibold text-foreground mb-3">Comparação de cenários</h3>
+      <h3 className="section-title mb-3">Comparação de cenários</h3>
       <div className="grid gap-4 md:grid-cols-3">
         {scenarios.map((scenario) => (
           <Card
             key={scenario.id}
             className={cn(
-              "cursor-pointer transition-all hover:shadow-md",
-              scenario.isOriginal && "border-primary border-2",
+              "cursor-pointer transition-colors hover:border-foreground/30",
+              scenario.isOriginal && "border-foreground",
             )}
             onClick={() => onSelectScenario(scenario.totalInstallments)}
           >
-            <CardContent className="pt-6">
+            <CardContent className="pt-5">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="font-semibold text-foreground">{scenario.name}</h4>
                 <div className="flex gap-1">
                   {scenario.hasRisk && (
-                    <Badge variant="destructive" className="text-xs">
+                    <Badge variant="warning" className="text-xs">
                       Risco
                     </Badge>
                   )}
                   {scenario.isRecommended && (
-                    <Badge className="bg-primary-soft text-primary text-xs">
+                    <Badge className="text-xs">
                       Recomendado
                     </Badge>
                   )}
@@ -56,7 +56,7 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
                     <span className="text-muted-foreground">Mês mais apertado:</span>
                     <span className={cn(
                       "font-medium",
-                      scenario.tightestMonth.freeBalance < 0 ? "text-destructive" : "text-foreground"
+                      scenario.tightestMonth.freeBalance < 0 ? "text-warning" : "text-foreground"
                     )}>
                       {scenario.tightestMonth.label}
                     </span>
@@ -67,7 +67,7 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
                     <span className="text-muted-foreground">Saldo no pior mês:</span>
                     <span className={cn(
                       "font-medium",
-                      scenario.tightestMonth.freeBalance < 0 ? "text-destructive" : "text-foreground"
+                      scenario.tightestMonth.freeBalance < 0 ? "text-warning" : "text-foreground"
                     )}>
                       {formatCurrency(scenario.tightestMonth.freeBalance)}
                     </span>
@@ -77,7 +77,6 @@ export function ScenarioComparison({ scenarios, onSelectScenario }: ScenarioComp
                   <span className="text-muted-foreground">Comprometimento:</span>
                   <span className={cn(
                     "font-medium",
-                    scenario.avgCommitment > 100 ? "text-destructive" :
                     scenario.avgCommitment > 80 ? "text-warning" : "text-foreground"
                   )}>
                     {scenario.avgCommitment.toFixed(0)}%

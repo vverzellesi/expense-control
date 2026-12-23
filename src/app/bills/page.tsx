@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon, ComparisonList } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,17 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  CreditCard,
-  Calendar,
-  TrendingUp,
-  TrendingDown,
-  ChevronDown,
-  ChevronUp,
-  Settings2,
-  Receipt,
-  Banknote,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, Settings2, Banknote } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { BillPaymentModal } from "@/components/BillPaymentModal";
 
@@ -185,7 +177,7 @@ export default function BillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="page-title">Faturas</h1>
-          <p className="text-muted-foreground text-sm sm:text-base">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             Visualize seus gastos por ciclo de fatura do cartão
           </p>
         </div>
@@ -201,8 +193,8 @@ export default function BillsPage() {
       </div>
 
       {showSettings && (
-        <Card>
-          <CardContent className="pt-4">
+        <Section>
+          <SectionContent className="pt-4">
             <div className="flex items-end gap-4">
               <div className="space-y-2">
                 <Label htmlFor="closingDay">Dia do fechamento</Label>
@@ -244,103 +236,60 @@ export default function BillsPage() {
                 Período: dia {closingDay + 1} do mês anterior até dia {closingDay} do mês atual
               </p>
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Fatura Atual</CardTitle>
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency(currentBill?.total || 0)}
-            </div>
-            {currentBill && currentBill.changePercentage !== null && (
-              <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                {currentBill.changePercentage > 0 ? (
-                  <TrendingUp className="h-3 w-3 text-warning" />
-                ) : (
-                  <TrendingDown className="h-3 w-3 text-positive" />
-                )}
-                <span
-                  className={
-                    currentBill.changePercentage > 0
-                      ? "text-warning"
-                      : "text-positive"
-                  }
-                >
-                  {currentBill.changePercentage > 0 ? "+" : ""}
-                  {currentBill.changePercentage.toFixed(1)}%
-                </span>
-                vs fatura anterior
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Fatura atual" hint={<>{currentBill && currentBill.changePercentage !== null && (
+              <>
+                {currentBill.changePercentage > 0 ? "+" : ""}
+                {currentBill.changePercentage.toFixed(1)}% contra a anterior
+              </>
+            )}</>}>
+          {formatCurrency(currentBill?.total || 0)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Média 6 meses</CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">{formatCurrency(averageBill)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Total: {formatCurrency(totalLast6Months)}
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Média 6 meses" hint={<>Total: {formatCurrency(totalLast6Months)}</>}>
+          {formatCurrency(averageBill)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Transações</CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {currentBill?.transactionCount || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              na fatura atual
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Transações" hint={<>na fatura atual</>}>
+          {currentBill?.transactionCount || 0}
+        </Stat>
+      </StatGroup>
 
       {/* Bills List */}
       {loading ? (
-        <Card>
-          <CardContent className="py-8 text-center text-muted-foreground">
+        <Section>
+          <SectionContent className="py-8 text-center text-muted-foreground">
             Carregando faturas...
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       ) : bills.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-muted-foreground">
+        <Section>
+          <SectionContent className="py-8 text-center text-muted-foreground">
             Nenhuma fatura encontrada
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       ) : (
-        <div className="space-y-4">
+        <div>
           {bills.map((bill, index) => (
-            <Card key={bill.label} className={index === 0 ? "border-primary" : ""}>
-              <CardHeader
-                className="cursor-pointer"
+            <Section key={bill.label} className="py-4">
+              <SectionHeader
+                className="mb-0 cursor-pointer"
                 onClick={() => toggleBill(index)}
               >
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 flex-wrap">
-                      <CardTitle>{bill.label}</CardTitle>
+                      <SectionTitle>{bill.label}</SectionTitle>
                       {index === 0 && (
-                        <Badge className="bg-primary">Atual</Badge>
+                        <Badge>Atual</Badge>
                       )}
                       {bill.carryover && (
-                        <Badge variant="outline" className="bg-warning-soft text-warning border-warning/30">
+                        <Badge variant="warning">
                           Pagamento Parcial
                         </Badge>
                       )}
@@ -359,16 +308,12 @@ export default function BillsPage() {
                         Pagar Fatura
                       </Button>
                       <div className="text-right">
-                        <div className="text-xl font-bold text-foreground">
+                        <div className="text-[15px] font-semibold">
                           {formatCurrency(bill.total)}
                         </div>
                         {bill.changePercentage !== null && (
                           <span
-                            className={`text-xs ${
-                              bill.changePercentage > 0
-                                ? "text-warning"
-                                : "text-positive"
-                            }`}
+                            className="text-xs text-muted-foreground"
                           >
                             {bill.changePercentage > 0 ? "+" : ""}
                             {bill.changePercentage.toFixed(1)}%
@@ -385,10 +330,10 @@ export default function BillsPage() {
 
                   {/* Carryover badge info */}
                   {bill.carryover && (
-                    <div className="text-sm text-muted-foreground border-l-2 border-warning/30 pl-3 ml-1">
+                    <div className="text-sm text-muted-foreground ">
                       <div>Saldo anterior ({bill.carryover.fromBill}): <span className="font-medium">{formatCurrency(bill.carryover.amount)}</span></div>
                       {bill.carryover.interest > 0 && (
-                        <div>Juros: <span className="font-medium text-destructive">{formatCurrency(bill.carryover.interest)}</span></div>
+                        <div>Juros: <span className="font-medium">{formatCurrency(bill.carryover.interest)}</span></div>
                       )}
                     </div>
                   )}
@@ -404,42 +349,23 @@ export default function BillsPage() {
                     Pagar Fatura
                   </Button>
                 </div>
-              </CardHeader>
+              </SectionHeader>
 
               {expandedBill === index && (
-                <CardContent className="border-t pt-4">
+                <SectionContent className="pt-6">
                   {/* Category Breakdown */}
                   <div className="mb-6">
                     <h4 className="text-sm font-medium text-foreground mb-3">
-                      Por Categoria
+                      Por categoria
                     </h4>
-                    <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-                      {bill.categories.map((cat) => (
-                        <div
-                          key={cat.id}
-                          className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
-                        >
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: cat.color }}
-                            />
-                            <span className="text-sm">{cat.name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              ({cat.count})
-                            </span>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-sm font-medium">
-                              {formatCurrency(cat.total)}
-                            </span>
-                            <span className="text-xs text-muted-foreground ml-1">
-                              ({cat.percentage.toFixed(0)}%)
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <ComparisonList
+                      items={bill.categories.map((category) => ({
+                        id: category.id,
+                        name: category.name,
+                        value: category.total,
+                        icon: <CategoryIcon name={category.name} />,
+                      }))}
+                    />
                   </div>
 
                   {/* Transactions Table - Desktop */}
@@ -453,14 +379,11 @@ export default function BillsPage() {
                       {bill.transactions.map((t) => (
                         <div
                           key={t.id}
-                          className="rounded-md bg-muted/50 p-4"
+                          className="border-t py-3"
                         >
                           {/* Row 1: Category dot + Description */}
                           <div className="flex items-start gap-2 mb-2">
-                            <div
-                              className="h-3 w-3 rounded-full mt-1 flex-shrink-0"
-                              style={{ backgroundColor: t.categoryColor }}
-                            />
+                            <CategoryIcon name={t.categoryName} />
                             <p className="font-medium text-foreground truncate flex-1">
                               {t.description}
                             </p>
@@ -478,23 +401,11 @@ export default function BillsPage() {
 
                           {/* Row 3: Badges */}
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge
-                              variant="outline"
-                              className="text-xs"
-                              style={{
-                                backgroundColor: t.categoryColor
-                                  ? `${t.categoryColor}15`
-                                  : undefined,
-                                borderColor: t.categoryColor || undefined,
-                                color: t.categoryColor || undefined,
-                              }}
-                            >
-                              {t.categoryName}
-                            </Badge>
+                            <span className="text-xs text-muted-foreground">{t.categoryName}</span>
                             {t.isInstallment && t.currentInstallment && (
                               <Badge
                                 variant="outline"
-                                className="text-xs bg-muted text-muted-foreground border-border"
+                                className="text-xs "
                               >
                                 Parcela {t.currentInstallment}
                               </Badge>
@@ -505,7 +416,7 @@ export default function BillsPage() {
                     </div>
 
                     {/* Desktop Table View */}
-                    <div className="hidden md:block max-h-[400px] overflow-auto rounded-md border">
+                    <div className="hidden md:block max-h-[400px] overflow-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -527,7 +438,7 @@ export default function BillsPage() {
                                   {t.isInstallment && t.currentInstallment && (
                                     <Badge
                                       variant="outline"
-                                      className="text-xs bg-muted text-muted-foreground"
+                                      className="text-xs"
                                     >
                                       Parcela {t.currentInstallment}
                                     </Badge>
@@ -536,10 +447,7 @@ export default function BillsPage() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-2">
-                                  <div
-                                    className="h-2 w-2 rounded-full"
-                                    style={{ backgroundColor: t.categoryColor }}
-                                  />
+                                  <CategoryIcon name={t.categoryName} />
                                   <span className="text-sm">{t.categoryName}</span>
                                 </div>
                               </TableCell>
@@ -552,9 +460,9 @@ export default function BillsPage() {
                       </Table>
                     </div>
                   </div>
-                </CardContent>
+                </SectionContent>
               )}
-            </Card>
+            </Section>
           ))}
         </div>
       )}

@@ -29,8 +29,8 @@ export function MonthlyBarChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 240 : 280}>
-      <BarChart data={data} margin={isMobile ? { left: 0, right: 5 } : undefined}>
-        <CartesianGrid strokeDasharray="3 3" />
+      <BarChart maxBarSize={40} data={data} margin={isMobile ? { left: 0, right: 5 } : undefined}>
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="month"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -62,14 +62,14 @@ export function MonthlyBarChart({ data }: Props) {
         <Bar
           dataKey="income"
           name="Receitas"
-          fill="hsl(var(--chart-income))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current))"
+          radius={[2, 2, 0, 0]}
         />
         <Bar
           dataKey="expense"
           name="Despesas"
-          fill="hsl(var(--chart-expense))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-compare))"
+          radius={[2, 2, 0, 0]}
         />
       </BarChart>
     </ResponsiveContainer>

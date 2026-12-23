@@ -39,8 +39,8 @@ export function ProjectionChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
-      <BarChart data={chartData} margin={isMobile ? { left: 0, right: 5, top: 15 } : { top: 15 }}>
-        <CartesianGrid strokeDasharray="3 3" />
+      <BarChart maxBarSize={40} data={chartData} margin={isMobile ? { left: 0, right: 5, top: 15 } : { top: 15 }}>
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -79,8 +79,8 @@ export function ProjectionChart({ data }: Props) {
         <Bar
           dataKey="income"
           name="income"
-          fill="hsl(var(--chart-income))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-current))"
+          radius={[2, 2, 0, 0]}
         >
           {!isMobile && (
             <LabelList
@@ -88,15 +88,15 @@ export function ProjectionChart({ data }: Props) {
               position="top"
               formatter={formatCompact}
               fontSize={10}
-              fill="hsl(var(--positive))"
+              fill="hsl(var(--muted-foreground))"
             />
           )}
         </Bar>
         <Bar
           dataKey="expense"
           name="expense"
-          fill="hsl(var(--chart-expense))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--chart-compare))"
+          radius={[2, 2, 0, 0]}
         >
           {!isMobile && (
             <LabelList
@@ -111,8 +111,8 @@ export function ProjectionChart({ data }: Props) {
         <Bar
           dataKey="balance"
           name="balance"
-          fill="hsl(var(--chart-balance))"
-          radius={[4, 4, 0, 0]}
+          fill="hsl(var(--foreground) / 0.7)"
+          radius={[2, 2, 0, 0]}
         >
           {!isMobile && (
             <LabelList
@@ -120,7 +120,7 @@ export function ProjectionChart({ data }: Props) {
               position="top"
               formatter={formatCompact}
               fontSize={10}
-              fill="hsl(var(--info))"
+              fill="hsl(var(--foreground))"
             />
           )}
         </Bar>

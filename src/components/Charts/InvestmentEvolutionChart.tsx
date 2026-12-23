@@ -43,15 +43,15 @@ export function InvestmentEvolutionChart({ data }: Props) {
       >
         <defs>
           <linearGradient id="investEvoColorValue" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="hsl(var(--chart-income))" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="hsl(var(--chart-income))" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-current))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-current))" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="investEvoColorInvested" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="hsl(var(--chart-balance))" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="hsl(var(--chart-balance))" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-compare))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-compare))" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -89,7 +89,7 @@ export function InvestmentEvolutionChart({ data }: Props) {
           type="monotone"
           dataKey="totalInvested"
           name="totalInvested"
-          stroke="hsl(var(--chart-balance))"
+          stroke="hsl(var(--chart-compare))"
           strokeWidth={2}
           fill="url(#investEvoColorInvested)"
         />
@@ -97,7 +97,7 @@ export function InvestmentEvolutionChart({ data }: Props) {
           type="monotone"
           dataKey="totalValue"
           name="totalValue"
-          stroke="hsl(var(--chart-income))"
+          stroke="hsl(var(--chart-current))"
           strokeWidth={2}
           fill="url(#investEvoColorValue)"
         />

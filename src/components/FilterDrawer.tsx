@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CategoryIcon } from "@/components/common";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -101,7 +102,7 @@ export function FilterDrawer({
 
       {/* Drawer */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl shadow-lg md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t bg-popover rounded-t-lg shadow-float md:hidden"
         style={{ height: "70vh" }}
       >
         {/* Drag handle */}
@@ -167,17 +168,14 @@ export function FilterDrawer({
                 <SelectItem value="all">Todas</SelectItem>
                 <SelectItem value={UNCATEGORIZED_FILTER}>
                   <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 flex-shrink-0 rounded-full border border-dashed border-muted-foreground" />
+                    <CategoryIcon />
                     Sem categoria
                   </div>
                 </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     <div className="flex items-center gap-2">
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: c.color }}
-                      />
+                      <CategoryIcon name={c.name} />
                       {c.name}
                     </div>
                   </SelectItem>
@@ -192,9 +190,9 @@ export function FilterDrawer({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
+                className={`rounded-md border p-2.5 text-center text-sm transition-colors ${
                   localFilters.type === "all"
-                    ? "border-primary bg-primary-soft text-primary"
+                    ? "border-foreground bg-muted text-foreground"
                     : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "all" })}
@@ -203,7 +201,7 @@ export function FilterDrawer({
               </button>
               <button
                 type="button"
-                className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
+                className={`rounded-md border p-2.5 text-center text-sm transition-colors ${
                   localFilters.type === "EXPENSE"
                     ? "border-foreground bg-muted text-foreground"
                     : "border-border hover:border-foreground/30"
@@ -214,9 +212,9 @@ export function FilterDrawer({
               </button>
               <button
                 type="button"
-                className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
+                className={`rounded-md border p-2.5 text-center text-sm transition-colors ${
                   localFilters.type === "INCOME"
-                    ? "border-positive bg-positive-soft text-positive"
+                    ? "border-foreground bg-muted text-foreground"
                     : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "INCOME" })}
@@ -225,9 +223,9 @@ export function FilterDrawer({
               </button>
               <button
                 type="button"
-                className={`rounded-lg border-2 p-3 text-center text-sm transition-colors ${
+                className={`rounded-md border p-2.5 text-center text-sm transition-colors ${
                   localFilters.type === "TRANSFER"
-                    ? "border-info bg-info-soft text-info"
+                    ? "border-foreground bg-muted text-foreground"
                     : "border-border hover:border-foreground/30"
                 }`}
                 onClick={() => setLocalFilters({ ...localFilters, type: "TRANSFER" })}
@@ -347,9 +345,9 @@ export function FilterDrawer({
         </div>
 
         {/* Footer */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t bg-card">
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t bg-popover">
           <Button
-            className="w-full bg-primary hover:bg-primary/90"
+            className="w-full "
             onClick={handleApply}
           >
             Aplicar Filtros

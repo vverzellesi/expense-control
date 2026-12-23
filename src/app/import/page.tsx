@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,30 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import {
-  Upload,
-  FileText,
-  Check,
-  Image,
-  FileSpreadsheet,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  ArrowLeftRight,
-  Pencil,
-  RefreshCw,
-  Repeat,
-  AlertTriangle,
-  Info,
-  CreditCard,
-  Receipt,
-  Ban,
-  Link2,
-  Trash2,
-  ChevronDown,
-  ChevronUp,
-  Tag,
-  Lock,
-} from "lucide-react";
+import { Upload, FileText, Check, Image, FileSpreadsheet, ArrowUpCircle, ArrowDownCircle, ArrowLeftRight, Pencil, RefreshCw, Repeat, AlertTriangle, Info, CreditCard, Receipt, Link2, Trash2, ChevronDown, ChevronUp, Tag, Lock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { deduplicateTransactions } from "@/lib/dedup";
@@ -1304,11 +1282,11 @@ export default function ImportPage() {
     if (confidence === undefined) return null;
 
     if (confidence >= 90) {
-      return <Badge className="bg-positive-soft text-positive">Alta</Badge>;
+      return <Badge variant="positive">Alta</Badge>;
     } else if (confidence >= 70) {
-      return <Badge className="bg-warning-soft text-warning">Média</Badge>;
+      return <Badge variant="warning">Média</Badge>;
     } else {
-      return <Badge className="bg-destructive-soft text-destructive">Baixa</Badge>;
+      return <Badge variant="destructive">Baixa</Badge>;
     }
   }
 
@@ -1421,21 +1399,18 @@ export default function ImportPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Importar Transações</h1>
-        <p className="text-muted-foreground">
+        <h1 className="page-title">Importar transações</h1>
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
           Importe transações de arquivos CSV, PDF ou imagens de extratos
         </p>
       </div>
 
       {step === "upload" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Upload className="h-5 w-5" />
-              Upload de Arquivo
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Section>
+          <SectionHeader>
+            <SectionTitle>Upload de arquivo</SectionTitle>
+          </SectionHeader>
+          <SectionContent>
             <div className="mb-4 flex justify-end">
               <AiQuotaBadge />
             </div>
@@ -1496,7 +1471,7 @@ export default function ImportPage() {
                     </span>
                     <span className="text-muted-foreground">{ocrProgress}%</span>
                   </div>
-                  <Progress value={ocrProgress} className="h-2" />
+                  <Progress value={ocrProgress} />
                   <p className="text-xs text-muted-foreground">
                     O processamento de imagens pode levar alguns segundos
                   </p>
@@ -1504,7 +1479,7 @@ export default function ImportPage() {
               )}
 
               {needsPassword && (
-                <div className="rounded-lg border border-warning/30 bg-warning-soft p-4 space-y-3">
+                <div className="rounded-md bg-warning-soft p-4 space-y-3">
                   <div className="flex items-center gap-2 text-warning">
                     <Lock className="h-4 w-4" />
                     <span className="font-medium text-sm">PDF protegido por senha</span>
@@ -1565,16 +1540,16 @@ export default function ImportPage() {
                 </div>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
 
       {step === "preview" && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <span>Preview das Transações</span>
+          <Section>
+            <SectionHeader>
+              <SectionTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <span>Prévia das transações</span>
                 {parseSource && (
                   <ParseSourceBadge source={parseSource} fallbackReason={fallbackReason} />
                 )}
@@ -1616,9 +1591,9 @@ export default function ImportPage() {
                     </Badge>
                   )}
                 </div>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+              </SectionTitle>
+            </SectionHeader>
+            <SectionContent>
               <div className="mb-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-sm text-muted-foreground">
@@ -1637,7 +1612,7 @@ export default function ImportPage() {
                       </span>
                     )}
                     {relatedInstallmentCount > 0 && (
-                      <span className="flex items-center gap-1 text-info">
+                      <span className="flex items-center gap-1 text-muted-foreground">
                         <Link2 className="h-4 w-4" />
                         {relatedInstallmentCount} parcela(s) relacionada(s)
                       </span>
@@ -1649,20 +1624,20 @@ export default function ImportPage() {
                       </span>
                     )}
                     {recurringMatchCount > 0 && (
-                      <span className="flex items-center gap-1 text-info">
+                      <span className="flex items-center gap-1 text-muted-foreground">
                         <Link2 className="h-4 w-4" />
                         {recurringMatchCount} a vincular com recorrente
                       </span>
                     )}
                     {incomeCount > 0 && (
                       <span className="flex items-center gap-1">
-                        <ArrowDownCircle className="h-4 w-4 text-positive" />
+                        <ArrowDownCircle className="h-4 w-4 text-muted-foreground" />
                         {incomeCount} entrada{incomeCount !== 1 ? 's' : ''} ({formatCurrency(totalIncomeAmount)})
                       </span>
                     )}
                     {expenseCount > 0 && (
                       <span className="flex items-center gap-1">
-                        <ArrowUpCircle className="h-4 w-4 text-destructive" />
+                        <ArrowUpCircle className="h-4 w-4 text-muted-foreground" />
                         {expenseCount} despesa{expenseCount !== 1 ? 's' : ''} ({formatCurrency(totalExpenseAmount)})
                       </span>
                     )}
@@ -1692,9 +1667,9 @@ export default function ImportPage() {
                 </div>
 
                 {transactions.some(t => t.isInstallment) && (
-                  <div className="flex items-center gap-3 p-3 bg-info-soft rounded-lg border border-info/30">
-                    <Label htmlFor="invoiceMonth" className="text-sm font-medium text-info whitespace-nowrap">
-                      Mês da Fatura:
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-md">
+                    <Label htmlFor="invoiceMonth" className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                      Mês da fatura:
                     </Label>
                     <Input
                       id="invoiceMonth"
@@ -1704,14 +1679,14 @@ export default function ImportPage() {
                       className="w-40 h-8"
                       placeholder="Selecione"
                     />
-                    <span className="text-xs text-info">
+                    <span className="text-xs text-muted-foreground">
                       As datas das parcelas serão ajustadas para este mês
                     </span>
                   </div>
                 )}
 
                 {specialCount > 0 && (
-                  <div className="p-3 bg-warning-soft rounded-lg border border-warning/30">
+                  <div className="p-3 bg-warning-soft rounded-md">
                     <div className="flex items-start gap-2">
                       <Info className="h-5 w-5 text-warning mt-0.5 flex-shrink-0" />
                       <div className="space-y-1">
@@ -1759,7 +1734,7 @@ export default function ImportPage() {
                   return (
                     <div
                       key={index}
-                      className={`rounded-lg border bg-card p-4 ${
+                      className={`rounded-lg border bg-background p-4 ${
                         t.selected ? "" : "opacity-50"
                       }`}
                     >
@@ -1782,10 +1757,7 @@ export default function ImportPage() {
                           {/* Row 1: Category dot + Description */}
                           <div className="flex items-start gap-2 mb-2">
                             {category && (
-                              <div
-                                className="h-3 w-3 rounded-full mt-1 flex-shrink-0"
-                                style={{ backgroundColor: category.color }}
-                              />
+                              <CategoryIcon name={category.name} />
                             )}
                             <p className="font-medium text-foreground truncate flex-1">
                               {t.description}
@@ -1817,7 +1789,7 @@ export default function ImportPage() {
                           {/* Row 3: Badges */}
                           <div className="flex flex-wrap items-center gap-1">
                             {t.isDuplicate && (
-                              <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                              <Badge variant="warning" className="text-xs">
                                 <AlertTriangle className="h-3 w-3 mr-1" />
                                 Duplicata
                               </Badge>
@@ -1831,19 +1803,19 @@ export default function ImportPage() {
                               </Badge>
                             )}
                             {t.isRecurring && (
-                              <Badge variant="outline" className="text-xs bg-info-soft text-info border-info/30">
+                              <Badge variant="outline" className="text-xs">
                                 <RefreshCw className="h-3 w-3 mr-1" />
                                 {t.recurringName || "Recorrente"}
                               </Badge>
                             )}
                             {t.recurringAlreadyGenerated && (
-                              <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                              <Badge variant="warning" className="text-xs">
                                 <AlertTriangle className="h-3 w-3 mr-1" />
                                 Já gerada
                               </Badge>
                             )}
                             {t.recurringMatchId && !t.recurringAlreadyGenerated && (
-                              <Badge variant="outline" className="text-xs bg-info-soft text-info border-info/30">
+                              <Badge variant="outline" className="text-xs">
                                 <Link2 className="h-3 w-3 mr-1" />
                                 Vincular
                               </Badge>
@@ -1855,19 +1827,19 @@ export default function ImportPage() {
                               </Badge>
                             )}
                             {t.specialType === "BILL_PAYMENT" && (
-                              <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                              <Badge variant="warning" className="text-xs">
                                 <CreditCard className="h-3 w-3 mr-1" />
                                 Pag. Fatura
                               </Badge>
                             )}
                             {t.specialType === "FINANCING" && (
-                              <Badge variant="outline" className="text-xs bg-destructive-soft text-destructive border-destructive/30">
+                              <Badge variant="destructive" className="text-xs">
                                 <Receipt className="h-3 w-3 mr-1" />
                                 Parcelamento
                               </Badge>
                             )}
                             {t.specialType === "REFUND" && (
-                              <Badge variant="outline" className="text-xs bg-positive-soft text-positive border-positive/30">
+                              <Badge variant="outline" className="text-xs">
                                 <ArrowDownCircle className="h-3 w-3 mr-1" />
                                 Estorno
                               </Badge>
@@ -1909,10 +1881,7 @@ export default function ImportPage() {
                                 {categories.map((c) => (
                                   <SelectItem key={c.id} value={c.id}>
                                     <div className="flex items-center gap-2">
-                                      <div
-                                        className="h-3 w-3 rounded-full"
-                                        style={{ backgroundColor: c.color }}
-                                      />
+                                      <CategoryIcon name={c.name} />
                                       {c.name}
                                     </div>
                                   </SelectItem>
@@ -2031,7 +2000,7 @@ export default function ImportPage() {
               </div>
 
               {/* Desktop Table View */}
-              <div className="hidden md:block max-h-[500px] overflow-auto rounded-md border">
+              <div className="hidden md:block max-h-[500px] overflow-auto ">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -2081,7 +2050,7 @@ export default function ImportPage() {
                         {fileType === "ocr" && (
                           <TableCell>
                             {t.type === "INCOME" ? (
-                              <Badge className="bg-positive-soft text-positive">
+                              <Badge variant="positive">
                                 <ArrowDownCircle className="mr-1 h-3 w-3" />
                                 Entrada
                               </Badge>
@@ -2091,7 +2060,7 @@ export default function ImportPage() {
                                 Transfer
                               </Badge>
                             ) : (
-                              <Badge className="bg-destructive-soft text-destructive">
+                              <Badge variant="destructive">
                                 <ArrowUpCircle className="mr-1 h-3 w-3" />
                                 Saida
                               </Badge>
@@ -2129,7 +2098,7 @@ export default function ImportPage() {
                             <div className="flex items-center gap-2">
                               <span className="flex-1">{t.description}</span>
                               {t.isDuplicate && (
-                                <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                                <Badge variant="warning" className="text-xs">
                                   <AlertTriangle className="h-3 w-3 mr-1" />
                                   Possivel duplicata
                                 </Badge>
@@ -2151,7 +2120,7 @@ export default function ImportPage() {
                               {t.isRelatedInstallment && t.relatedInstallmentInfo && (
                                 <Badge
                                   variant="outline"
-                                  className="text-xs bg-info-soft text-info border-info/30"
+                                  className="text-xs"
                                   title={`Continuação de: ${t.relatedInstallmentInfo.relatedDescription}`}
                                 >
                                   <Link2 className="h-3 w-3 mr-1" />
@@ -2159,37 +2128,37 @@ export default function ImportPage() {
                                 </Badge>
                               )}
                               {t.isRecurring && (
-                                <Badge variant="outline" className="text-xs bg-info-soft text-info border-info/30">
+                                <Badge variant="outline" className="text-xs">
                                   <RefreshCw className="h-3 w-3 mr-1" />
                                   Recorrente: {t.recurringName || "Recorrente"}
                                 </Badge>
                               )}
                               {t.recurringAlreadyGenerated && (
-                                <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                                <Badge variant="warning" className="text-xs">
                                   <AlertTriangle className="h-3 w-3 mr-1" />
                                   Recorrente já gerada
                                 </Badge>
                               )}
                               {t.recurringMatchId && !t.recurringAlreadyGenerated && (
-                                <Badge variant="outline" className="text-xs bg-info-soft text-info border-info/30">
+                                <Badge variant="outline" className="text-xs">
                                   <Link2 className="h-3 w-3 mr-1" />
                                   Vincular a recorrente
                                 </Badge>
                               )}
                               {t.specialType === "BILL_PAYMENT" && (
-                                <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30" title={t.specialTypeWarning}>
+                                <Badge variant="warning" className="text-xs" title={t.specialTypeWarning}>
                                   <CreditCard className="h-3 w-3 mr-1" />
                                   Pagamento Fatura
                                 </Badge>
                               )}
                               {t.specialType === "FINANCING" && (
-                                <Badge variant="outline" className="text-xs bg-destructive-soft text-destructive border-destructive/30" title={t.specialTypeWarning}>
+                                <Badge variant="destructive" className="text-xs" title={t.specialTypeWarning}>
                                   <Receipt className="h-3 w-3 mr-1" />
                                   Parcelamento Fatura
                                 </Badge>
                               )}
                               {t.specialType === "REFUND" && (
-                                <Badge variant="outline" className="text-xs bg-positive-soft text-positive border-positive/30" title={t.specialTypeWarning}>
+                                <Badge variant="outline" className="text-xs" title={t.specialTypeWarning}>
                                   <ArrowDownCircle className="h-3 w-3 mr-1" />
                                   Estorno
                                 </Badge>
@@ -2252,10 +2221,7 @@ export default function ImportPage() {
                               {categories.map((c) => (
                                 <SelectItem key={c.id} value={c.id}>
                                   <div className="flex items-center gap-2">
-                                    <div
-                                      className="h-3 w-3 rounded-full"
-                                      style={{ backgroundColor: c.color }}
-                                    />
+                                    <CategoryIcon name={c.name} />
                                     {c.name}
                                   </div>
                                 </SelectItem>
@@ -2323,8 +2289,8 @@ export default function ImportPage() {
                   </TableBody>
                 </Table>
               </div>
-            </CardContent>
-          </Card>
+            </SectionContent>
+          </Section>
 
           <div className="flex flex-col sm:flex-row gap-4">
             <Button variant="outline" onClick={resetForm} className="w-full sm:w-auto">
@@ -2340,8 +2306,8 @@ export default function ImportPage() {
       )}
 
       {step === "done" && (
-        <Card>
-          <CardContent className="pt-6">
+        <Section>
+          <SectionContent className="pt-6">
             <div className="flex flex-col items-center justify-center py-12">
               <div className="rounded-full bg-positive-soft p-4">
                 <Check className="h-8 w-8 text-positive" />
@@ -2395,8 +2361,8 @@ export default function ImportPage() {
                 )}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </SectionContent>
+        </Section>
       )}
     </div>
   );

@@ -49,12 +49,12 @@ export function RecurringGrowthChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={chartHeight}>
-      <BarChart
+      <BarChart maxBarSize={40}
         data={chartData}
         layout="vertical"
         margin={isMobile ? { left: 10, right: 20 } : { left: 20, right: 30 }}
       >
-        <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+        <CartesianGrid horizontal={false} />
         <XAxis
           type="number"
           tick={{ fontSize: isMobile ? 10 : 12 }}
@@ -73,11 +73,11 @@ export function RecurringGrowthChart({ data }: Props) {
         <Tooltip
           formatter={(value: number) => [`${value.toFixed(1)}%`, "Variação"]}
         />
-        <Bar dataKey="changePercent" name="changePercent" radius={[0, 4, 4, 0]}>
+        <Bar dataKey="changePercent" name="changePercent" radius={[0, 2, 2, 0]}>
           {chartData.map((entry, index) => (
             <Cell
               key={`cell-${index}`}
-              fill={entry.changePercent > 0 ? "hsl(var(--chart-warning))" : "hsl(var(--chart-income))"}
+              fill={entry.changePercent > 0 ? "hsl(var(--warning))" : "hsl(var(--chart-compare))"}
             />
           ))}
         </Bar>

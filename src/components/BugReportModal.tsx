@@ -185,7 +185,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Reportar Bug</DialogTitle>
+          <DialogTitle>Reportar bug</DialogTitle>
           <DialogDescription>
             Descreva o problema encontrado. Sua mensagem será enviada para análise.
           </DialogDescription>
@@ -226,7 +226,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
               onClick={() => fileInputRef.current?.click()}
               className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 sm:p-4 transition-colors ${
                 isDragOver
-                  ? "border-primary bg-primary-soft"
+                  ? "border-foreground bg-muted"
                   : "border-border hover:border-foreground/30"
               } ${loading ? "pointer-events-none opacity-50" : ""}`}
             >

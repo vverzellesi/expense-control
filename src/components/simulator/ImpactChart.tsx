@@ -30,7 +30,7 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
   if (!data) return null;
 
   return (
-    <div className="rounded-lg border bg-card p-3 shadow-md">
+    <div className="rounded-md border bg-popover p-3 shadow-float">
       <p className="font-medium text-foreground mb-2">{label}</p>
       <div className="space-y-1 text-sm">
         {data.averageIncome != null && (
@@ -51,15 +51,15 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
         )}
         {data.simulationExpenses > 0 && (
           <div className="flex justify-between gap-4">
-            <span className="text-primary font-medium">Esta simulação:</span>
-            <span className="text-primary font-medium">
+            <span className="text-foreground font-medium">Esta simulação:</span>
+            <span className="text-foreground font-medium">
               {formatCurrency(data.simulationExpenses)}
             </span>
           </div>
         )}
         <div className="border-t pt-1 flex justify-between gap-4">
           <span className="text-foreground font-medium">Saldo livre:</span>
-          <span className={data.freeBalance < 0 ? "text-destructive font-bold" : "font-medium"}>
+          <span className={data.freeBalance < 0 ? "font-semibold" : "font-medium"}>
             {formatCurrency(data.freeBalance ?? (data.averageIncome - data.currentExpenses))}
           </span>
         </div>
@@ -96,10 +96,10 @@ export function ImpactChart({ baseline, averageIncome, simulatedMonths }: Impact
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 280 : 380}>
-      <BarChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="label" tick={{ fontSize: isMobile ? 10 : 12 }} />
-        <YAxis tickFormatter={formatCompact} tick={{ fontSize: 12 }} />
+      <BarChart maxBarSize={40} data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis axisLine={false} tickLine={false} dataKey="label" tick={{ fontSize: isMobile ? 10 : 12 }} />
+        <YAxis axisLine={false} tickLine={false} tickCount={3} tickFormatter={formatCompact} tick={{ fontSize: 12 }} />
         <Tooltip content={<CustomTooltip />} />
 
         {/* Red zones for over-budget months */}
@@ -117,7 +117,7 @@ export function ImpactChart({ baseline, averageIncome, simulatedMonths }: Impact
           dataKey="currentExpenses"
           name="Despesas atuais"
           stackId="expenses"
-          fill="hsl(var(--chart-expense) / 0.6)"
+          fill="hsl(var(--chart-compare))"
           radius={simulatedMonths ? [0, 0, 0, 0] : [4, 4, 0, 0]}
         />
         {simulatedMonths && (
@@ -125,8 +125,8 @@ export function ImpactChart({ baseline, averageIncome, simulatedMonths }: Impact
             dataKey="simulationExpenses"
             name="Simulação"
             stackId="expenses"
-            fill="hsl(var(--chart-income))"
-            radius={[4, 4, 0, 0]}
+            fill="hsl(var(--chart-current))"
+            radius={[2, 2, 0, 0]}
           />
         )}
 

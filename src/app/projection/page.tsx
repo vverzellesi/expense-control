@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import { SegmentedControl } from "@/components/common";
 import { ProjectionChart } from "@/components/Charts/ProjectionChart";
 import { formatCurrency } from "@/lib/utils";
-import {
-  CreditCard,
-  RefreshCw,
-  TrendingUp,
-  ChevronDown,
-  ChevronRight,
-  AlertTriangle,
-} from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ProjectionResponse, MonthProjection } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +65,7 @@ export default function ProjectionPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
@@ -90,103 +84,43 @@ export default function ProjectionPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Projeção Financeira</h1>
-          <p className="text-muted-foreground">Visualize seus compromissos futuros</p>
+          <h1 className="page-title">Projeção financeira</h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Visualize seus compromissos futuros</p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant={months === 6 ? "default" : "outline"}
-            size="sm"
-            onClick={() => setMonths(6)}
-          >
-            6 meses
-          </Button>
-          <Button
-            variant={months === 12 ? "default" : "outline"}
-            size="sm"
-            onClick={() => setMonths(12)}
-          >
-            12 meses
-          </Button>
+          <SegmentedControl
+            label="Período da projeção"
+            options={[
+              { value: "6", label: "6 meses" },
+              { value: "12", label: "12 meses" },
+            ]}
+            value={String(months)}
+            onChange={(value) => setMonths(value === "12" ? 12 : 6)}
+          />
         </div>
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Parcelas
-            </CardTitle>
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency((data?.totals.totalInstallments || 0) / months)}
-              <span className="text-sm font-normal text-muted-foreground">/mês (média)</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Total: {formatCurrency(data?.totals.totalInstallments || 0)} ({totalInstallmentsCount} parcela{totalInstallmentsCount !== 1 ? "s" : ""})
-            </p>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Parcelas por mês, em média" hint={<>Total: {formatCurrency(data?.totals.totalInstallments || 0)} ({totalInstallmentsCount} parcela{totalInstallmentsCount !== 1 ? "s" : ""})</>}>
+          {formatCurrency((data?.totals.totalInstallments || 0) / months)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Despesas Recorrentes
-            </CardTitle>
-            <RefreshCw className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency((data?.totals.totalRecurringExpenses || 0) / months)}
-              <span className="text-sm font-normal text-muted-foreground">/mês (média)</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Total: {formatCurrency(data?.totals.totalRecurringExpenses || 0)} ({recurringCount} item{recurringCount !== 1 ? "s" : ""})
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Recorrentes por mês, em média" hint={<>Total: {formatCurrency(data?.totals.totalRecurringExpenses || 0)} ({recurringCount} item{recurringCount !== 1 ? "s" : ""})</>}>
+          {formatCurrency((data?.totals.totalRecurringExpenses || 0) / months)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Saldo Projetado
-            </CardTitle>
-            {data?.totals.netProjectedBalance !== undefined &&
-            data.totals.netProjectedBalance < 0 ? (
-              <AlertTriangle className="h-4 w-4 text-destructive" />
-            ) : (
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            )}
-          </CardHeader>
-          <CardContent>
-            <div
-              className={cn(
-                "metric-value",
-                data?.totals.netProjectedBalance !== undefined &&
-                  data.totals.netProjectedBalance >= 0
-                  ? "text-positive"
-                  : "text-destructive"
-              )}
-            >
-              {formatCurrency((data?.totals.netProjectedBalance || 0) / months)}
-              <span className="text-sm font-normal text-muted-foreground">/mês (média)</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Total em {months} meses: {formatCurrency(data?.totals.netProjectedBalance || 0)}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Saldo por mês, em média" hint={<>Total em {months} meses: {formatCurrency(data?.totals.netProjectedBalance || 0)}</>}>
+          {formatCurrency((data?.totals.netProjectedBalance || 0) / months)}
+        </Stat>
+      </StatGroup>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Receitas vs Despesas por Mês</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Receitas vs despesas por mês</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data?.months && data.months.length > 0 ? (
             <ProjectionChart data={data.months} />
           ) : (
@@ -194,15 +128,15 @@ export default function ProjectionPage() {
               Sem dados para exibir
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Monthly Details */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalhes por Mês</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Detalhes por mês</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data?.months.map((m) => {
             const monthKey = `${m.year}-${m.month}`;
             const isExpanded = expandedMonths.has(monthKey);
@@ -211,11 +145,11 @@ export default function ProjectionPage() {
             return (
               <div
                 key={monthKey}
-                className="rounded-md border"
+                className="border-t"
               >
                 <button
                   onClick={() => toggleMonth(monthKey)}
-                  className="flex w-full items-center justify-between p-4 text-left"
+                  className="flex w-full items-center justify-between py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <div className="flex items-center gap-2">
                     {isExpanded ? (
@@ -225,19 +159,11 @@ export default function ProjectionPage() {
                     )}
                     <span className="font-medium">{monthName}</span>
                     {m.isCurrentMonth && (
-                      <span className="rounded bg-info-soft px-2 py-0.5 text-xs font-medium text-info">
-                        Atual
-                      </span>
-                    )}
-                    {m.isNegative && (
-                      <AlertTriangle className="h-4 w-4 text-destructive" />
+                      <span className="text-xs text-muted-foreground">Atual</span>
                     )}
                   </div>
                   <span
-                    className={cn(
-                      "font-semibold",
-                      m.projectedBalance >= 0 ? "text-foreground" : "text-destructive"
-                    )}
+                    className="font-semibold"
                   >
                     {m.projectedBalance >= 0 ? "+" : ""}
                     {formatCurrency(m.projectedBalance)}
@@ -245,7 +171,7 @@ export default function ProjectionPage() {
                 </button>
 
                 {isExpanded && (
-                  <div className="border-t px-4 pb-4 pt-2">
+                  <div className="pb-4 pl-6 pt-1">
                     {/* Current Month: Actual Expenses */}
                     {m.isCurrentMonth && (m.actualExpenses > 0 || m.actualIncome > 0) && (
                       <div className="mb-4">
@@ -272,10 +198,7 @@ export default function ProjectionPage() {
                         </div>
                         <div className="mt-2 flex justify-between border-t pt-2 text-sm">
                           <span className="font-medium">Saldo Real</span>
-                          <span className={cn(
-                            "font-semibold",
-                            m.actualIncome - m.actualExpenses >= 0 ? "text-positive" : "text-destructive"
-                          )}>
+                          <span className="font-semibold">
                             {m.actualIncome - m.actualExpenses >= 0 ? "+" : ""}
                             {formatCurrency(m.actualIncome - m.actualExpenses)}
                           </span>
@@ -348,7 +271,7 @@ export default function ProjectionPage() {
                             <span className="font-medium">
                               {m.isCurrentMonth ? "Receitas Pendentes" : "Receitas Recorrentes"}
                             </span>
-                            <span className="font-semibold text-positive">
+                            <span className="font-semibold">
                               +{formatCurrency(m.recurringIncome)}
                             </span>
                           </div>
@@ -381,8 +304,8 @@ export default function ProjectionPage() {
               </div>
             );
           })}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

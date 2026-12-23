@@ -30,21 +30,21 @@ export function NetWorthChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
-      <ComposedChart
+      <ComposedChart maxBarSize={40}
         data={data}
         margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
         <defs>
           <linearGradient id="netWorthColorCash" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="hsl(var(--chart-balance))" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="hsl(var(--chart-balance))" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-compare))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-compare))" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="netWorthColorInvestment" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="hsl(var(--chart-income))" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="hsl(var(--chart-income))" stopOpacity={0} />
+            <stop offset="5%" stopColor="hsl(var(--chart-current))" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="hsl(var(--chart-current))" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} />
         <XAxis
           dataKey="monthLabel"
           tick={{ fontSize: isMobile ? 9 : 12 }}
@@ -92,7 +92,7 @@ export function NetWorthChart({ data }: Props) {
           dataKey="cumulativeCash"
           name="cumulativeCash"
           stackId="1"
-          stroke="hsl(var(--chart-balance))"
+          stroke="hsl(var(--chart-compare))"
           strokeWidth={2}
           fill="url(#netWorthColorCash)"
         />
@@ -101,7 +101,7 @@ export function NetWorthChart({ data }: Props) {
           dataKey="investmentValue"
           name="investmentValue"
           stackId="1"
-          stroke="hsl(var(--chart-income))"
+          stroke="hsl(var(--chart-current))"
           strokeWidth={2}
           fill="url(#netWorthColorInvestment)"
         />
@@ -109,7 +109,7 @@ export function NetWorthChart({ data }: Props) {
           type="monotone"
           dataKey="netWorth"
           name="netWorth"
-          stroke="hsl(var(--chart-variable))"
+          stroke="hsl(var(--foreground))"
           strokeWidth={2}
           dot={false}
         />

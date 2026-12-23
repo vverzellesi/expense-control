@@ -1,15 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { CategoryIcon } from "@/components/common";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { RecurringGrowthChart } from "@/components/Charts/RecurringGrowthChart";
 import { formatCurrency } from "@/lib/utils";
-import {
-  DollarSign,
-  TrendingUp,
-  TrendingDown,
-  BarChart3,
-} from "lucide-react";
 
 interface RecurringGrowthItem {
   description: string;
@@ -82,95 +78,43 @@ export function RecurringGrowthTab({ filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Custo Mensal Total
-            </CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency(summary.totalMonthly)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              soma dos recorrentes ativos
-            </p>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Custo mensal total" hint={<>soma dos recorrentes ativos</>}>
+          {formatCurrency(summary.totalMonthly)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Aumentaram</CardTitle>
-            <TrendingUp className="h-4 w-4 text-warning" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value text-warning">
-              {summary.increasedCount}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              itens com aumento de preço
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Aumentaram" hint={<>itens com aumento de preço</>}>
+          {summary.increasedCount}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Diminuíram</CardTitle>
-            <TrendingDown className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value text-positive">
-              {summary.decreasedCount}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              itens com redução de preço
-            </p>
-          </CardContent>
-        </Card>
+        <Stat label="Diminuíram" hint={<>itens com redução de preço</>}>
+          {summary.decreasedCount}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Crescimento Médio
-            </CardTitle>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`metric-value ${
-                avgIsPositive ? "text-warning" : "text-positive"
-              }`}
-            >
-              {avgIsPositive ? "+" : ""}
-              {summary.averageGrowthPercent.toFixed(1)}%
-            </div>
-            <p className="text-xs text-muted-foreground">
-              variação média de preço
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Crescimento médio" hint={<>variação média de preço</>}>
+          {avgIsPositive ? "+" : ""}
+          {summary.averageGrowthPercent.toFixed(1)}%
+        </Stat>
+      </StatGroup>
 
       {/* Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Variação de Preço por Item</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Variação de preço por item</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           <RecurringGrowthChart data={data.items} />
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalhamento de Gastos Recorrentes</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Detalhamento de gastos recorrentes</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {/* Mobile Card View */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden">
             {data.items
               .filter((item) => item.firstAmount > 0)
               .sort(
@@ -178,13 +122,10 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                   Math.abs(b.changePercent) - Math.abs(a.changePercent)
               )
               .map((item) => (
-                <div key={item.description} className="rounded-md bg-muted/50 p-3 space-y-2">
+                <div key={item.description} className="border-t py-3 space-y-2">
                   <div className="flex items-center gap-2">
                     {item.categoryColor && (
-                      <div
-                        className="h-3 w-3 flex-shrink-0 rounded-full"
-                        style={{ backgroundColor: item.categoryColor }}
-                      />
+                      <CategoryIcon name={item.categoryName} />
                     )}
                     <span className="font-medium text-sm">{item.description}</span>
                     {!item.isActive && (
@@ -205,11 +146,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                     <span className="text-muted-foreground">Variação:</span>
                     <span
                       className={`text-right font-semibold ${
-                        item.changeAmount > 0
-                          ? "text-warning"
-                          : item.changeAmount < 0
-                            ? "text-positive"
-                            : "text-muted-foreground"
+                        item.changeAmount > 0 ? "text-foreground" : "text-muted-foreground"
                       }`}
                     >
                       {item.changeAmount > 0 ? "+" : ""}
@@ -218,11 +155,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                     <span className="text-muted-foreground">Percentual:</span>
                     <span
                       className={`text-right font-semibold ${
-                        item.changePercent > 0
-                          ? "text-warning"
-                          : item.changePercent < 0
-                            ? "text-positive"
-                            : "text-muted-foreground"
+                        item.changePercent > 0 ? "text-foreground" : "text-muted-foreground"
                       }`}
                     >
                       {item.changePercent > 0 ? "+" : ""}
@@ -238,19 +171,19 @@ export function RecurringGrowthTab({ filterYear }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-3 font-medium text-muted-foreground">
+                  <th className="pb-2 text-xs font-normal text-muted-foreground">
                     Descrição
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Valor Atual
                   </th>
-                  <th className="hidden pb-3 text-right font-medium text-muted-foreground sm:table-cell">
+                  <th className="hidden pb-2 text-right text-xs font-normal text-muted-foreground sm:table-cell">
                     Valor Inicial
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     Variação
                   </th>
-                  <th className="pb-3 text-right font-medium text-muted-foreground">
+                  <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                     %
                   </th>
                 </tr>
@@ -270,10 +203,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                       <td className="py-3">
                         <div className="flex items-center gap-2">
                           {item.categoryColor && (
-                            <div
-                              className="h-3 w-3 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: item.categoryColor }}
-                            />
+                            <CategoryIcon name={item.categoryName} />
                           )}
                           <span className="font-medium">
                             {item.description}
@@ -293,11 +223,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                       </td>
                       <td
                         className={`py-3 text-right font-semibold ${
-                          item.changeAmount > 0
-                            ? "text-warning"
-                            : item.changeAmount < 0
-                              ? "text-positive"
-                              : "text-muted-foreground"
+                          item.changeAmount > 0 ? "text-foreground" : "text-muted-foreground"
                         }`}
                       >
                         {item.changeAmount > 0 ? "+" : ""}
@@ -305,11 +231,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
                       </td>
                       <td
                         className={`py-3 text-right font-semibold ${
-                          item.changePercent > 0
-                            ? "text-warning"
-                            : item.changePercent < 0
-                              ? "text-positive"
-                              : "text-muted-foreground"
+                          item.changePercent > 0 ? "text-foreground" : "text-muted-foreground"
                         }`}
                       >
                         {item.changePercent > 0 ? "+" : ""}
@@ -320,8 +242,8 @@ export function RecurringGrowthTab({ filterYear }: Props) {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

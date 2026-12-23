@@ -247,10 +247,10 @@ export function BillPaymentModal({
           {/* Payment Mode Selection */}
           <div className="space-y-3">
             <div
-              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+              className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
                 paymentMode === "full"
-                  ? "border-primary bg-primary-soft"
-                  : "border-input hover:border-primary/30"
+                  ? "border-foreground bg-muted"
+                  : "border-input hover:border-foreground/30"
               }`}
               onClick={() => setPaymentMode("full")}
             >
@@ -270,10 +270,10 @@ export function BillPaymentModal({
             </div>
 
             <div
-              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+              className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
                 paymentMode === "partial"
-                  ? "border-primary bg-primary-soft"
-                  : "border-input hover:border-primary/30"
+                  ? "border-foreground bg-muted"
+                  : "border-input hover:border-foreground/30"
               }`}
               onClick={() => setPaymentMode("partial")}
             >
@@ -295,15 +295,15 @@ export function BillPaymentModal({
 
           {/* Partial Payment Options */}
           {paymentMode === "partial" && (
-            <div className="space-y-4 p-4 rounded-lg border bg-muted/30">
+            <div className="space-y-4 p-4 rounded-md border bg-muted/30">
               <p className="font-medium text-sm">Como deseja pagar?</p>
 
               {/* Rollover Option */}
               <div
-                className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                className={`p-3 rounded-md border cursor-pointer transition-colors ${
                   partialType === "rollover"
-                    ? "border-primary bg-background"
-                    : "border-input hover:border-primary/30 bg-background"
+                    ? "border-foreground bg-background"
+                    : "border-input hover:border-foreground/30 bg-background"
                 }`}
                 onClick={() => setPartialType("rollover")}
               >
@@ -356,10 +356,10 @@ export function BillPaymentModal({
 
               {/* Finance Option */}
               <div
-                className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                className={`p-3 rounded-md border cursor-pointer transition-colors ${
                   partialType === "finance"
-                    ? "border-primary bg-background"
-                    : "border-input hover:border-primary/30 bg-background"
+                    ? "border-foreground bg-background"
+                    : "border-input hover:border-foreground/30 bg-background"
                 }`}
                 onClick={() => setPartialType("finance")}
               >

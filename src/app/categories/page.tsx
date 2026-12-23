@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -202,7 +202,7 @@ export default function CategoriesPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-muted-foreground">Carregando...</div>
       </div>
     );
@@ -213,7 +213,7 @@ export default function CategoriesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Categorias</h1>
-          <p className="text-muted-foreground">Gerencie suas categorias de gastos</p>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Gerencie suas categorias de gastos</p>
         </div>
         <Dialog
           open={isFormOpen}
@@ -223,15 +223,15 @@ export default function CategoriesPage() {
           }}
         >
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto min-h-[44px]">
+            <Button variant="outline" size="sm" className="min-h-11 md:min-h-8">
               <Plus className="mr-2 h-4 w-4" />
-              Nova Categoria
+              Nova categoria
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingCategory ? "Editar Categoria" : "Nova Categoria"}
+                {editingCategory ? "Editar categoria" : "Nova categoria"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -302,16 +302,16 @@ export default function CategoriesPage() {
         </Dialog>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{categories.length} categorias</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{categories.length} categorias</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
+          <div className="grid gap-x-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (
               <div
                 key={category.id}
-                className="flex items-center justify-between rounded-md bg-muted/50 p-4"
+                className="flex items-center justify-between border-t py-3"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -344,8 +344,8 @@ export default function CategoriesPage() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={() => setDeletingId(null)}>

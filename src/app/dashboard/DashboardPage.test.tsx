@@ -19,13 +19,6 @@ vi.mock('@/lib/hooks/useSpacePermissions', () => ({
   useSpacePermissions: vi.fn(() => mockPermissions),
 }))
 
-// Mock chart components
-vi.mock('@/components/Charts/CategoryPieChart', () => ({
-  CategoryPieChart: () => <div data-testid="pie-chart">PieChart</div>,
-}))
-vi.mock('@/components/Charts/MonthlyBarChart', () => ({
-  MonthlyBarChart: () => <div data-testid="bar-chart">BarChart</div>,
-}))
 vi.mock('@/components/onboarding/OnboardingModal', () => ({
   OnboardingModal: () => null,
 }))
@@ -35,9 +28,10 @@ vi.mock('@/components/InvestmentDashboardCard', () => ({
 vi.mock('@/components/FinancialHealthSection', () => ({
   FinancialHealthSection: (props: any) => (
     <div data-testid="financial-health">
-      FinancialHealthSection income={props.income} expense={props.expense} fixedExpensesTotal={props.fixedExpensesTotal} installmentsTotal={props.installmentsTotal}
+      FinancialHealthSection income={props.income} expense={props.expense}
     </div>
   ),
+  IncomeSplit: () => null,
 }))
 
 import { useSpacePermissions } from '@/lib/hooks/useSpacePermissions'
@@ -114,5 +108,23 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('financial-health')).toBeDefined()
     expect(screen.getByText(/income=5000/)).toBeDefined()
     expect(screen.getByText(/expense=3000/)).toBeDefined()
+  })
+
+  it('lista as categorias com barra e link para as transações', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          ...mockSummaryData,
+          categoryBreakdown: [
+            { categoryId: 'c1', categoryName: 'Moradia', categoryColor: '#8B5CF6', total: 200, percentage: 100, previousTotal: 150, changePercentage: 33 },
+          ],
+        }),
+    })
+    const { container } = render(<Dashboard />)
+    const link = await screen.findByRole('link', { name: /Moradia/ })
+    expect(link.getAttribute('href')).toContain('categoryId=c1')
+    // A cor cadastrada aparece só na tela Categorias
+    expect(container.innerHTML).not.toMatch(/8B5CF6|139, 92, 246/i)
   })
 })

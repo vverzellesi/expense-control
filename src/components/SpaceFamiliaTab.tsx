@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Section, SectionContent, SectionHeader, SectionTitle, SectionDescription } from '@/components/ui/section'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -54,9 +54,9 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const ROLE_COLORS: Record<string, string> = {
-  ADMIN: 'bg-primary-soft text-primary border-primary/30',
-  MEMBER: 'bg-info-soft text-info border-info/30',
-  LIMITED: 'bg-muted text-foreground border-border',
+  ADMIN: 'text-foreground',
+  MEMBER: '',
+  LIMITED: '',
 }
 
 export function SpaceFamiliaTab() {
@@ -284,18 +284,15 @@ export function SpaceFamiliaTab() {
   // No space yet — show create form
   if (!space) {
     return (
-      <Card>
-        <CardHeader>
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft">
-            <Users className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-center">Criar Espaço Compartilhado</CardTitle>
-          <CardDescription className="text-center">
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Criar espaço compartilhado</SectionTitle>
+          <SectionDescription>
             Crie um espaço para gerenciar finanças com seu parceiro(a) ou família.
             Suas categorias e regras serão copiadas automaticamente.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </SectionDescription>
+        </SectionHeader>
+        <SectionContent>
           <form onSubmit={handleCreate} className="space-y-4">
             <div>
               <Label htmlFor="create-space-name">Nome do espaço</Label>
@@ -310,7 +307,7 @@ export function SpaceFamiliaTab() {
             <Button
               type="submit"
               disabled={creating || !spaceName.trim()}
-              className="w-full bg-primary hover:bg-primary/90 min-h-[44px]"
+              className="min-h-[44px]"
             >
               {creating ? (
                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Criando...</>
@@ -319,8 +316,8 @@ export function SpaceFamiliaTab() {
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     )
   }
 
@@ -328,20 +325,19 @@ export function SpaceFamiliaTab() {
   return (
     <div className="space-y-6">
       {/* Members */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
+      <Section>
+        <SectionHeader>
+          <SectionTitle>
             Membros — {space.name}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
+          </SectionTitle>
+        </SectionHeader>
+        <SectionContent>
+          <div>
             {members.map((member) => (
-              <div key={member.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3">
+              <div key={member.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t py-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft">
-                    <span className="text-sm font-medium text-primary">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08]">
+                    <span className="text-sm font-medium">
                       {(member.user.name || member.user.email || '?')[0].toUpperCase()}
                     </span>
                   </div>
@@ -379,21 +375,18 @@ export function SpaceFamiliaTab() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Invites */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-primary" />
-            Convidar Membros
-          </CardTitle>
-          <CardDescription>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Convidar membros</SectionTitle>
+          <SectionDescription>
             Envie um convite por email ou gere um link para compartilhar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </SectionDescription>
+        </SectionHeader>
+        <SectionContent className="space-y-4">
           <form onSubmit={createInvite} className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
               <Input
@@ -414,23 +407,23 @@ export function SpaceFamiliaTab() {
                 <SelectItem value="LIMITED">Limitado</SelectItem>
               </SelectContent>
             </Select>
-            <Button type="submit" disabled={inviting} className="bg-primary hover:bg-primary/90 min-h-[44px]">
+            <Button type="submit" disabled={inviting} className="min-h-[44px]">
               <Plus className="mr-2 h-4 w-4" />
               {inviting ? 'Criando...' : 'Criar Convite'}
             </Button>
           </form>
 
           {createdInviteLink && (
-            <div className="rounded-lg border border-primary/30 bg-primary-soft p-4 space-y-2">
-              <p className="text-sm font-medium text-primary">Convite criado! Compartilhe o link:</p>
+            <div className="rounded-md bg-muted p-4 space-y-2">
+              <p className="text-sm font-medium">Convite criado! Compartilhe o link:</p>
               <div className="flex items-center gap-2">
-                <code className="flex-1 rounded bg-card px-3 py-2 text-sm text-foreground border border-primary/30 truncate">
+                <code className="flex-1 rounded border bg-background px-3 py-2 text-sm truncate">
                   {createdInviteLink}
                 </code>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="shrink-0 border-primary/30 text-primary hover:bg-primary-soft"
+                  className="shrink-0"
                   onClick={async () => {
                     await navigator.clipboard.writeText(createdInviteLink)
                     toast({ title: 'Link copiado!' })
@@ -442,7 +435,7 @@ export function SpaceFamiliaTab() {
               </div>
               <button
                 onClick={() => setCreatedInviteLink(null)}
-                className="text-xs text-primary hover:text-primary underline"
+                className="text-xs text-muted-foreground hover:text-foreground underline"
               >
                 Fechar
               </button>
@@ -453,7 +446,7 @@ export function SpaceFamiliaTab() {
             <div className="space-y-2">
               <h4 className="text-sm font-medium text-foreground">Convites ativos</h4>
               {invites.map((invite) => (
-                <div key={invite.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md bg-muted/50 p-3">
+                <div key={invite.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{invite.email || 'Link de convite'}</p>
                     <p className="text-xs text-muted-foreground">
@@ -469,34 +462,27 @@ export function SpaceFamiliaTab() {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Migration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {hasMigrated ? (
-              <CheckCircle2 className="h-5 w-5 text-primary" />
-            ) : (
-              <Upload className="h-5 w-5 text-primary" />
-            )}
-            Migrar dados pessoais
-          </CardTitle>
-          <CardDescription>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Migrar dados pessoais</SectionTitle>
+          <SectionDescription>
             Copie suas categorias, origens, regras e transações pessoais para o espaço
             compartilhado. Os dados originais na sua conta pessoal não são afetados.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </SectionDescription>
+        </SectionHeader>
+        <SectionContent className="space-y-4">
           {hasMigrated ? (
-            <div className="rounded-lg border border-primary/30 bg-primary-soft p-4">
-              <p className="text-sm text-primary flex items-center gap-2">
+            <div className="rounded-md bg-muted p-4">
+              <p className="text-sm flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4" />
                 Seus dados pessoais já foram migrados para este espaço.
               </p>
               {migrationResult && (
-                <p className="text-xs text-primary mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {migrationResult.copiedCount} transações, {migrationResult.newCategories} categorias,{' '}
                   {migrationResult.newOrigins} origens e {migrationResult.newRules} regras copiadas.
                 </p>
@@ -504,8 +490,8 @@ export function SpaceFamiliaTab() {
             </div>
           ) : (
             <>
-              <div className="rounded-lg border border-warning/30 bg-warning-soft p-4">
-                <p className="text-sm text-warning">
+              <div className="rounded-md bg-muted p-4">
+                <p className="text-sm text-muted-foreground">
                   <strong>O que será copiado:</strong> todas as suas categorias, origens,
                   regras de categorização e transações que estão na sua conta pessoal.
                   Isso garante que todo o seu histórico fique disponível no espaço compartilhado.
@@ -514,7 +500,7 @@ export function SpaceFamiliaTab() {
               <Button
                 onClick={migrateData}
                 disabled={migrating}
-                className="bg-primary hover:bg-primary/90 min-h-[44px]"
+                className="min-h-[44px]"
               >
                 {migrating ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Migrando...</>
@@ -524,30 +510,27 @@ export function SpaceFamiliaTab() {
               </Button>
             </>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Delete Space */}
-      <Card className="border-destructive/30">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <Trash2 className="h-5 w-5" />
-            Excluir Espaço
-          </CardTitle>
-          <CardDescription>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Excluir espaço</SectionTitle>
+          <SectionDescription>
             Remove o espaço, todos os membros, convites, categorias e transações do espaço.
             Dados pessoais dos membros não são afetados.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </SectionDescription>
+        </SectionHeader>
+        <SectionContent>
           <Button
             variant="destructive"
             onClick={() => setShowDeleteConfirm(true)}
           >
             Excluir &quot;{space.name}&quot;
           </Button>
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Remove Member Dialog */}
       <AlertDialog open={!!memberToRemove} onOpenChange={(open) => !open && setMemberToRemove(null)}>

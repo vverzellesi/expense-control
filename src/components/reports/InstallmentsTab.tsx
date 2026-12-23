@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { InstallmentTimelineChart } from "@/components/Charts/InstallmentTimelineChart";
 import { formatCurrency } from "@/lib/utils";
-import { Layers, DollarSign, Clock } from "lucide-react";
 
 interface InstallmentData {
   id: string;
@@ -80,56 +80,26 @@ export function InstallmentsTab({ filterYear }: Props) {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Parcelas Ativas
-            </CardTitle>
-            <Layers className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value text-foreground">
-              {data.summary.activeCount}
-            </div>
-          </CardContent>
-        </Card>
+      <StatGroup>
+        <Stat label="Parcelas ativas">
+          {data.summary.activeCount}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Comprometimento Mensal
-            </CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value">
-              {formatCurrency(data.summary.monthlyTotal)}
-            </div>
-          </CardContent>
-        </Card>
+        <Stat label="Comprometimento mensal">
+          {formatCurrency(data.summary.monthlyTotal)}
+        </Stat>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Restante
-            </CardTitle>
-            <Clock className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="metric-value text-foreground">
-              {formatCurrency(data.summary.totalRemaining)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <Stat label="Total restante">
+          {formatCurrency(data.summary.totalRemaining)}
+        </Stat>
+      </StatGroup>
 
       {/* Timeline Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Projeção de Parcelas (12 meses)</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Projeção de parcelas (12 meses)</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data.timeline.some((t) => t.total > 0) ? (
             <InstallmentTimelineChart data={data.timeline} />
           ) : (
@@ -137,19 +107,19 @@ export function InstallmentsTab({ filterYear }: Props) {
               Sem parcelas ativas
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
 
       {/* Installments Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Todas as Parcelas</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>Todas as parcelas</SectionTitle>
+        </SectionHeader>
+        <SectionContent>
           {data.installments.length > 0 ? (
             <>
               {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
+              <div className="md:hidden">
                 {data.installments.map((inst) => {
                   const progressPct =
                     inst.totalInstallments > 0
@@ -157,13 +127,13 @@ export function InstallmentsTab({ filterYear }: Props) {
                       : 0;
 
                   return (
-                    <div key={inst.id} className="rounded-md bg-muted/50 p-3 space-y-2">
+                    <div key={inst.id} className="border-t py-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-sm">{inst.description}</span>
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                             inst.isActive
-                              ? "bg-primary-soft text-primary"
+                              ? "bg-muted text-foreground"
                               : "bg-muted text-muted-foreground"
                           }`}
                         >
@@ -173,7 +143,7 @@ export function InstallmentsTab({ filterYear }: Props) {
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-primary"
+                            className="h-full rounded-sm bg-chart-current"
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
@@ -201,19 +171,19 @@ export function InstallmentsTab({ filterYear }: Props) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left">
-                      <th className="pb-2 font-medium text-muted-foreground">
+                      <th className="pb-2 text-xs font-normal text-muted-foreground">
                         Descrição
                       </th>
-                      <th className="pb-2 text-right font-medium text-muted-foreground">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Valor
                       </th>
-                      <th className="pb-2 text-right font-medium text-muted-foreground">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Progresso
                       </th>
-                      <th className="pb-2 text-right font-medium text-muted-foreground">
+                      <th className="pb-2 text-right text-xs font-normal text-muted-foreground">
                         Restante
                       </th>
-                      <th className="pb-2 text-center font-medium text-muted-foreground">
+                      <th className="pb-2 text-center text-xs font-normal text-muted-foreground">
                         Status
                       </th>
                     </tr>
@@ -240,7 +210,7 @@ export function InstallmentsTab({ filterYear }: Props) {
                             <div className="flex items-center justify-end gap-2">
                               <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
                                 <div
-                                  className="h-full rounded-full bg-primary"
+                                  className="h-full rounded-sm bg-chart-current"
                                   style={{ width: `${progressPct}%` }}
                                 />
                               </div>
@@ -256,7 +226,7 @@ export function InstallmentsTab({ filterYear }: Props) {
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                                 inst.isActive
-                                  ? "bg-primary-soft text-primary"
+                                  ? "bg-muted text-foreground"
                                   : "bg-muted text-muted-foreground"
                               }`}
                             >
@@ -275,8 +245,8 @@ export function InstallmentsTab({ filterYear }: Props) {
               Nenhuma parcela encontrada
             </div>
           )}
-        </CardContent>
-      </Card>
+        </SectionContent>
+      </Section>
     </div>
   );
 }

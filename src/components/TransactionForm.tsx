@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { CategoryIcon } from "@/components/common";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
@@ -156,7 +157,7 @@ export function TransactionForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "EXPENSE"
               ? "border-foreground bg-muted text-foreground"
               : "border-border hover:border-foreground/30"
@@ -166,9 +167,9 @@ export function TransactionForm({
           Despesa
         </div>
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "INCOME"
-              ? "border-positive bg-positive-soft text-positive"
+              ? "border-foreground bg-muted text-foreground"
               : "border-border hover:border-foreground/30"
           }`}
           onClick={() => setType("INCOME")}
@@ -176,7 +177,7 @@ export function TransactionForm({
           Receita
         </div>
         <div
-          className={`cursor-pointer rounded-lg border-2 p-3 text-center transition-colors ${
+          className={`cursor-pointer rounded-md border p-2.5 text-center transition-colors ${
             type === "TRANSFER"
               ? "border-border bg-muted text-foreground"
               : "border-border hover:border-foreground/30"
@@ -246,10 +247,7 @@ export function TransactionForm({
             {categories.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 <div className="flex items-center gap-2">
-                  <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: c.color }}
-                  />
+                  <CategoryIcon name={c.name} />
                   {c.name}
                 </div>
               </SelectItem>
