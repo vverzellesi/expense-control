@@ -28,7 +28,7 @@ const PARCEL_SELECT = {
 export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResponse> {
   const endOfToday = endOfBusinessToday();
 
-  const [groups, standalone, recurrings] = await Promise.all([
+  const [groups, standalone, recurrings, cards] = await Promise.all([
     prisma.installment.findMany({
       where: visibleInstallments(ctx),
       select: {
@@ -64,6 +64,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
       },
       orderBy: { description: "asc" },
     }),
+    prisma.origin.findMany({ where: { ...ctx.ownerFilter, type: "CREDIT_CARD" }, select: { name: true } }),
   ]);
 
   const purchases: CommitmentPurchase[] = [
@@ -89,6 +90,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
     endOfToday,
     purchases,
     recurrings,
+    cards: cards.map(({ name }) => name),
     ledger,
     ledgerEnd,
     canViewIncome: canViewIncomes(ctx),

@@ -289,6 +289,55 @@ describe("GET /api/commitments", () => {
     expect(data.excluded).toEqual([expect.objectContaining({ type: "recurring", id: "fatura" })]);
   });
 
+  describe("recorrente cadastrada como fatura", () => {
+    const addCard = (name: string, type = "CREDIT_CARD") => db.origin.push({ name, type, userId: "user-1", spaceId: null });
+
+    it("de cartão com compras gravadas sai do total e é informada", async () => {
+      addCard("Cartão Exemplo");
+      add({ amount: -50 });
+      addRecurring("fatura", "Fatura Exemplo", 900, { origin: "Conta Exemplo" });
+      addRecurring("aluguel", "Aluguel", 1000);
+      const data = await load();
+      expect(data.months[0].total).toBe(1000);
+      expect(data.fixed.map((item) => item.id)).toEqual(["aluguel"]);
+      expect(data.excluded).toEqual([
+        expect.objectContaining({ type: "recurring", id: "fatura", monthlyAmount: 900, reason: "BILL_ALREADY_COUNTED" }),
+      ]);
+    });
+
+    it("com o pagamento já lançado no mês também não soma", async () => {
+      addCard("Cartão Exemplo");
+      add({ amount: -50 });
+      addRecurring("fatura", "Fatura Exemplo", 900, { origin: "Conta Exemplo" });
+      charge("fatura", 870, noon(2026, 12, 5), { origin: "Conta Exemplo" });
+      add({ description: "Fatura Exemplo", amount: -30, isFixed: true, origin: "Conta Exemplo" });
+      const data = await load();
+      expect(data.months[0].total).toBe(0);
+      expect(data.unlinkedCharges).toEqual([]);
+    });
+
+    it.each([
+      ["conta de consumo", "Fatura de internet", "Cartão Exemplo", "CREDIT_CARD"],
+      ["cartão que a pessoa não tem", "Fatura Outro Banco", "Cartão Exemplo", "CREDIT_CARD"],
+      ["origem que não é cartão", "Fatura Exemplo", "Conta Exemplo", "DEBIT"],
+    ])("%s continua contando", async (_name, description, origin, type) => {
+      addCard(origin, type);
+      add({ amount: -50, origin });
+      addRecurring("fatura", description, 900);
+      const data = await load();
+      expect(data.months[0].total).toBe(900);
+      expect(data.excluded).toEqual([]);
+    });
+
+    it("de cartão sem compras recentes gravadas continua contando", async () => {
+      addCard("Cartão Exemplo");
+      add({ amount: -50, date: noon(2026, 9, 10) });
+      add({ amount: 20, type: "INCOME", description: "ESTORNO Loja Exemplo" });
+      addRecurring("fatura", "Fatura Exemplo", 900, { origin: "Conta Exemplo" });
+      expect((await load()).months[0].total).toBe(900);
+    });
+  });
+
   it("bate com o relatório de parcelas", async () => {
     addPurchase("a", noon(2026, 6, 10), 12, 100);
     addPurchase("b", noon(2026, 12, 31), 4, 33.33, {}, 1);

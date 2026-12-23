@@ -8,6 +8,9 @@
  * O QUE FALTA é projetado: parcelas não gravadas e recorrentes ativas sem lançamento no
  * mês.
  *
+ * FATURA DE CARTÃO fica de fora quando as compras do cartão estão gravadas, porque cada uma
+ * já conta na própria data.
+ *
  * CADA LANÇAMENTO cai em uma só parte, nesta precedência: parcela > assinatura ou fixa.
  */
 import { addMonthsClamped } from "@/lib/date-utils";
@@ -15,6 +18,7 @@ import { summarizePurchase, type InstallmentPurchase, type Parcel } from "@/lib/
 import { matchRecurring } from "@/lib/recurring-matcher";
 import { findBillReferences, type SpendingLedger, type SpendingTransaction } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
+import { billedCards } from "./card-bill";
 import { classifyRecurring, isConsumptionBill } from "./classification";
 import { dayInMonth, fromCents, monthIndexOf, monthKey, monthLabel, sumAmounts, toCents } from "./months";
 import { findDuplicateSubscriptions, findPriceIncrease, type Charge } from "./price-history";
@@ -65,6 +69,8 @@ export interface CommitmentsInput {
   purchases: CommitmentPurchase[];
   /** Recorrentes ativas de despesa. */
   recurrings: CommitmentRecurring[];
+  /** Nomes das origens que são cartão de crédito. */
+  cards: string[];
   /** De historyStart(endOfToday) até ledgerEnd, no mínimo o fim do mês seguinte. */
   ledger: SpendingLedger;
   ledgerEnd: Date;
@@ -162,8 +168,15 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   installments.sort((a, b) => a.endDate.localeCompare(b.endDate) || b.monthlyAmount - a.monthlyAmount);
 
   // Recorrentes e lançamentos avulsos
+  const cardsInUse = cardsWithPurchases(input, currentMonth);
+  const isCardBill = (description: string) => {
+    const cards = billedCards(description, input.cards);
+    return cards.length > 0 && cards.every((card) => cardsInUse.has(card));
+  };
+  const billIds = new Set<string>();
   const recurrings = input.recurrings.filter((recurring) => {
-    if (!isBillPayment(asTransaction(recurring))) return true;
+    if (!isBillPayment(asTransaction(recurring)) && !isCardBill(recurring.description)) return true;
+    billIds.add(recurring.id);
     excluded.push({
       type: "recurring", id: recurring.id, description: recurring.description, monthlyAmount: Math.abs(recurring.defaultAmount),
       reason: "BILL_ALREADY_COUNTED", message: BILL_MESSAGE,
@@ -195,7 +208,8 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
       continue;
     }
     if (!isParcel && !transaction.isFixed && !transaction.recurringExpenseId) continue;
-    if (!isParcel && isBillPayment(transaction)) continue;
+    const paysBill = billIds.has(transaction.recurringExpenseId ?? "") || isBillPayment(transaction) || isCardBill(description);
+    if (!isParcel && paysBill) continue;
 
     if (!isParcel && !transaction.recurringExpenseId) {
       const match = matchRecurring(transaction, recurrings, (recurring) => hasChargeIn(recurring.id, month));
@@ -311,6 +325,22 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     income,
     excluded,
   };
+}
+
+/**
+ * Cartões com compra gravada do mês passado até hoje. Sem compras gravadas, a fatura é o
+ * único registro do gasto e continua contando.
+ */
+function cardsWithPurchases({ ledger, cards, endOfToday }: CommitmentsInput, currentMonth: number): Set<string> {
+  return new Set(
+    ledger.expenses
+      .filter(({ transaction, isRefund }) => {
+        const { date, description } = transaction;
+        if (isRefund || date > endOfToday || monthIndexOf(date) < currentMonth - 1) return false;
+        return !isBillPayment(transaction) && billedCards(description, cards).length === 0;
+      })
+      .map(({ transaction }) => transaction.origin)
+  );
 }
 
 /** Recorrente no formato que as regras de gasto avaliam. */
