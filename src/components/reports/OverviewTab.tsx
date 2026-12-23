@@ -158,17 +158,17 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
               {data.categoryBreakdown.map((item) => (
                 <div
                   key={item.categoryId}
-                  className="flex items-center justify-between"
+                  className="flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className="h-4 w-4 rounded-full"
+                      className="h-3 w-3 shrink-0 rounded-full"
                       style={{ backgroundColor: item.categoryColor }}
                     />
-                    <span className="font-medium">{item.categoryName}</span>
+                    <span className="truncate text-sm font-medium sm:text-base">{item.categoryName}</span>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="w-32">
+                  <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+                    <div className="hidden w-32 sm:block">
                       <div className="h-2 overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full"
@@ -179,10 +179,10 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
                         />
                       </div>
                     </div>
-                    <span className="min-w-[60px] text-right text-sm text-muted-foreground">
+                    <span className="text-right sm:min-w-[60px] text-sm text-muted-foreground">
                       {item.percentage.toFixed(1)}%
                     </span>
-                    <span className="min-w-[100px] text-right font-semibold">
+                    <span className="min-w-[88px] text-right text-sm font-semibold sm:min-w-[100px] sm:text-base">
                       {formatCurrency(item.total)}
                     </span>
                   </div>

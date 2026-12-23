@@ -312,7 +312,7 @@ export default function Dashboard() {
   const monthName = currentDate.toLocaleDateString("pt-BR", { month: "long" });
 
   return (
-    <div className="space-y-6 px-4 md:px-6 overflow-x-hidden">
+    <div className="space-y-[var(--space-section)]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
