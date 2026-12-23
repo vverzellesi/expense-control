@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
-import { useScrollLock } from "@/lib/hooks";
 import {
   LayoutDashboard,
   Receipt,
@@ -27,6 +27,7 @@ import {
   Calculator,
   Bug,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { SpaceSwitcher } from "@/components/SpaceSwitcher";
@@ -37,26 +38,60 @@ import { BugReportModal } from "@/components/BugReportModal";
 
 type PermissionKey = "canViewInvestments" | "canViewBudgets" | "canViewIncomes";
 
-const navigation: {
+interface NavItem {
   name: string;
   href: string;
-  icon: typeof LayoutDashboard;
+  icon: LucideIcon;
   requiredPermission?: PermissionKey;
-}[] = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Transações", href: "/transactions", icon: Receipt },
-  { name: "Cartões", href: "/cartoes", icon: Wallet },
-  { name: "Investimentos", href: "/investments", icon: TrendingUp, requiredPermission: "canViewInvestments" },
-  { name: "Faturas", href: "/bills", icon: FileText },
-  { name: "Recorrentes", href: "/recurring", icon: RefreshCw },
-  { name: "Parcelas", href: "/installments", icon: CreditCard },
-  { name: "Projeção", href: "/projection", icon: BarChart3, requiredPermission: "canViewBudgets" },
-  { name: "Simulador", href: "/simulador", icon: Calculator, requiredPermission: "canViewBudgets" },
+}
+
+const navigationGroups: { name: string; items: NavItem[] }[] = [
+  {
+    name: "Visão geral",
+    items: [
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { name: "Relatórios", href: "/reports", icon: PieChart },
+    ],
+  },
+  {
+    name: "Compromissos",
+    items: [
+      { name: "Faturas", href: "/bills", icon: FileText },
+      { name: "Cartões", href: "/cartoes", icon: Wallet },
+      { name: "Parcelas", href: "/installments", icon: CreditCard },
+      { name: "Recorrentes", href: "/recurring", icon: RefreshCw },
+    ],
+  },
+  {
+    name: "Planejamento",
+    items: [
+      { name: "Projeção", href: "/projection", icon: BarChart3, requiredPermission: "canViewBudgets" },
+      { name: "Simulador", href: "/simulador", icon: Calculator, requiredPermission: "canViewBudgets" },
+    ],
+  },
+  {
+    name: "Movimentações",
+    items: [
+      { name: "Transações", href: "/transactions", icon: Receipt },
+      { name: "Investimentos", href: "/investments", icon: TrendingUp, requiredPermission: "canViewInvestments" },
+    ],
+  },
+];
+
+const utilityItems: NavItem[] = [
   { name: "Importar", href: "/import", icon: Upload },
   { name: "Categorias", href: "/categories", icon: Tags },
-  { name: "Relatórios", href: "/reports", icon: PieChart },
   { name: "Lixeira", href: "/trash", icon: Trash2 },
+  { name: "Configurações", href: "/settings", icon: Settings },
 ];
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+const utilityClasses = cn(
+  "flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-8",
+  focusRing
+);
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -64,17 +99,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
-  const pathname = usePathname();
-  const { data: session } = useSession();
-  const permissions = useSpacePermissions();
   const [alertCount, setAlertCount] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);
-
-  const filteredNavigation = navigation.filter((item) => {
-    if (!item.requiredPermission) return true;
-    return permissions[item.requiredPermission];
-  });
 
   useEffect(() => {
     // Debounce: só refetcha se passou mais de 30s desde a última chamada.
@@ -108,167 +135,39 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     };
   }, []);
 
-  // Prevent body scroll when mobile drawer is open
-  useScrollLock(isOpen);
-
-  const handleNavClick = () => {
-    if (onClose) {
-      onClose();
-    }
+  const contentProps = {
+    alertCount,
+    onNavigate: () => onClose?.(),
+    onOpenHelp: () => {
+      setShowOnboarding(true);
+      onClose?.();
+    },
+    onOpenBugReport: () => {
+      setShowBugReport(true);
+      onClose?.();
+    },
   };
-
-  const sidebarContent = (
-    <div className="flex h-full w-64 flex-col border-r bg-card">
-      {/* Header with close button on mobile */}
-      <div className="flex h-16 items-center justify-between border-b px-6">
-        <div className="flex items-center gap-2">
-          <Image src="/logo-icon.svg" alt="MyPocket" width={28} height={28} />
-          <h1 className="page-title">MyPocket</h1>
-        </div>
-        {/* Close button - only visible in mobile drawer */}
-        {onClose && (
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-muted md:hidden"
-            aria-label="Fechar menu"
-          >
-            <X className="h-5 w-5 text-muted-foreground" />
-          </button>
-        )}
-      </div>
-      <SpaceSwitcher />
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {filteredNavigation.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            pathname.startsWith(item.href + "/");
-          const showAlertBadge = item.href === "/dashboard" && alertCount > 0;
-
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={handleNavClick}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-primary-soft text-primary border-l-2 border-primary -ml-[2px]"
-                  : "text-muted-foreground hover:bg-primary-soft hover:text-foreground"
-              )}
-            >
-              <item.icon className="h-5 w-5" />
-              <span className="flex-1">{item.name}</span>
-              {showAlertBadge && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning text-xs font-bold text-white">
-                  {alertCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="border-t px-3 py-2">
-        <PendingInvites />
-      </div>
-      <div className="border-t p-3">
-        <button
-          onClick={() => {
-            setShowBugReport(true);
-            handleNavClick();
-          }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
-          title="Reportar um bug"
-        >
-          <Bug className="h-5 w-5" />
-          Reportar Bug
-        </button>
-        <button
-          onClick={() => {
-            setShowOnboarding(true);
-            handleNavClick();
-          }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
-          title="Ver tutorial"
-        >
-          <HelpCircle className="h-5 w-5" />
-          Ajuda
-        </button>
-        <Link
-          href="/settings"
-          onClick={handleNavClick}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
-        >
-          <Settings className="h-5 w-5" />
-          Configurações
-        </Link>
-        <ThemeToggle />
-      </div>
-
-      {/* User section */}
-      {session?.user && (
-        <div className="border-t p-3">
-          <div className="flex items-center gap-3 px-3 py-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
-              {session.user.image ? (
-                <img
-                  src={session.user.image}
-                  alt={session.user.name || ""}
-                  className="h-8 w-8 rounded-full"
-                />
-              ) : (
-                <User className="h-4 w-4 text-primary" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">
-                {session.user.name || "Usuário"}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {session.user.email}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => signOut({ callbackUrl: "/auth/login" })}
-            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary-soft hover:text-foreground"
-          >
-            <LogOut className="h-5 w-5" />
-            Sair
-          </button>
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <>
-      {/* Desktop sidebar - always visible, hidden on mobile */}
-      <aside className="hidden md:block">
-        {sidebarContent}
+      {/* Desktop */}
+      <aside className="hidden w-64 shrink-0 border-r bg-card md:block">
+        <SidebarContent {...contentProps} />
       </aside>
 
-      {/* Mobile drawer */}
-      <div className="md:hidden">
-        {/* Overlay */}
-        <div
-          className={cn(
-            "fixed inset-0 z-40 bg-black/50 transition-opacity duration-300",
-            isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          )}
-          onClick={onClose}
-          aria-hidden="true"
-        />
-
-        {/* Drawer */}
-        <aside
-          className={cn(
-            "fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out",
-            isOpen ? "translate-x-0" : "-translate-x-full"
-          )}
-        >
-          {sidebarContent}
-        </aside>
-      </div>
+      {/* Celular: o Dialog cuida de foco preso, Esc e bloqueio da rolagem */}
+      <DialogPrimitive.Root open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-black/50 md:hidden" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] animate-drawer-in bg-card shadow-lg focus:outline-none md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+            <SidebarContent {...contentProps} showClose />
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Onboarding Modal - opened via Help button */}
       <OnboardingModal
@@ -276,11 +175,190 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         onComplete={() => setShowOnboarding(false)}
       />
 
-      {/* Bug Report Modal - opened via Reportar Bug button */}
+      {/* Bug Report Modal - opened via Reportar bug button */}
       <BugReportModal
         isOpen={showBugReport}
         onClose={() => setShowBugReport(false)}
       />
     </>
+  );
+}
+
+interface SidebarContentProps {
+  alertCount: number;
+  showClose?: boolean;
+  onNavigate: () => void;
+  onOpenHelp: () => void;
+  onOpenBugReport: () => void;
+}
+
+function SidebarContent({
+  alertCount,
+  showClose = false,
+  onNavigate,
+  onOpenHelp,
+  onOpenBugReport,
+}: SidebarContentProps) {
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  const permissions = useSpacePermissions();
+  const headingId = useId();
+
+  const groups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.requiredPermission || permissions[item.requiredPermission]
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(href + "/");
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 shrink-0 items-center justify-between pl-5 pr-3 md:h-16">
+        <div className="flex items-center gap-2">
+          <Image src="/logo-icon.svg" alt="" width={26} height={26} />
+          <span className="text-lg font-semibold tracking-tight">MyPocket</span>
+        </div>
+        {showClose && (
+          <DialogPrimitive.Close
+            className={cn(
+              "flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+              focusRing
+            )}
+            aria-label="Fechar menu"
+          >
+            <X className="h-5 w-5" />
+          </DialogPrimitive.Close>
+        )}
+      </div>
+
+      <SpaceSwitcher />
+
+      {/* Em telas baixas, grupos e rodapé rolam juntos */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2">
+        <nav aria-label="Principal" className="space-y-4 py-2">
+          {groups.map((group, index) => (
+            <div key={group.name}>
+              <h2
+                id={`${headingId}-${index}`}
+                className="px-2 pb-1 text-xs font-medium text-muted-foreground"
+              >
+                {group.name}
+              </h2>
+              <ul aria-labelledby={`${headingId}-${index}`} className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-11 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors md:min-h-9",
+                          focusRing,
+                          active
+                            ? "bg-primary-soft text-primary"
+                            : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                        )}
+                      >
+                        <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                        <span className="flex-1">{item.name}</span>
+                        {item.href === "/dashboard" && alertCount > 0 && (
+                          <span
+                            className="flex h-5 min-w-5 items-center justify-center rounded-full bg-warning-soft px-1.5 text-xs font-semibold text-warning"
+                            aria-label={`${alertCount} ${alertCount === 1 ? "alerta" : "alertas"}`}
+                          >
+                            {alertCount}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="mt-auto space-y-1 pt-3">
+          <PendingInvites />
+          <nav aria-label="Utilitários" className="border-t pt-2">
+            <ul className="grid grid-cols-2 gap-x-1">
+              {utilityItems.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    className={cn(
+                      utilityClasses,
+                      isActive(item.href) && "bg-primary-soft font-medium text-primary"
+                    )}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <button type="button" onClick={onOpenHelp} title="Ver tutorial" className={utilityClasses}>
+                  <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Ajuda
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={onOpenBugReport} className={utilityClasses}>
+                  <Bug className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Reportar bug
+                </button>
+              </li>
+            </ul>
+          </nav>
+          <ThemeToggle />
+        </div>
+      </div>
+
+      {/* User section */}
+      {session?.user && (
+        <div className="flex shrink-0 items-center gap-2 border-t py-2 pl-5 pr-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+            {session.user.image ? (
+              <img
+                src={session.user.image}
+                alt=""
+                className="h-8 w-8 rounded-full"
+              />
+            ) : (
+              <User className="h-4 w-4 text-primary" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">
+              {session.user.name || "Usuário"}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {session.user.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/auth/login" })}
+            className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              focusRing
+            )}
+            aria-label="Sair"
+            title="Sair"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

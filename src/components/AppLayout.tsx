@@ -27,7 +27,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <SpacePermissionsProvider>
       <div className="flex h-screen flex-col md:flex-row overflow-x-hidden">
         {/* Mobile header - only visible on mobile */}
-        <MobileHeader onMenuToggle={() => setIsMobileMenuOpen(true)} />
+        <MobileHeader
+          isMenuOpen={isMobileMenuOpen}
+          onMenuToggle={() => setIsMobileMenuOpen(true)}
+        />
 
         {/* Sidebar with mobile drawer support */}
         <Sidebar

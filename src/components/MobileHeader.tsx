@@ -2,32 +2,32 @@
 
 import Image from "next/image";
 import { useSession } from "next-auth/react";
-import { User } from "lucide-react";
+import { Menu, User } from "lucide-react";
 
 interface MobileHeaderProps {
+  isMenuOpen: boolean;
   onMenuToggle: () => void;
 }
 
-export function MobileHeader({ onMenuToggle }: MobileHeaderProps) {
+export function MobileHeader({ isMenuOpen, onMenuToggle }: MobileHeaderProps) {
   const { data: session } = useSession();
 
   return (
-    <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
-      {/* Hamburger menu button */}
+    <header className="flex h-14 items-center shrink-0 justify-between border-b bg-card px-4 md:hidden">
       <button
+        type="button"
         onClick={onMenuToggle}
-        className="flex h-10 w-10 flex-col items-center justify-center gap-1.5 rounded-lg hover:bg-muted"
+        className="-ml-2 flex h-11 w-11 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Abrir menu"
+        aria-haspopup="dialog"
+        aria-expanded={isMenuOpen}
       >
-        <div className="h-0.5 w-5 bg-foreground" />
-        <div className="h-0.5 w-5 bg-foreground" />
-        <div className="h-0.5 w-5 bg-foreground" />
+        <Menu className="h-5 w-5" aria-hidden="true" />
       </button>
 
-      {/* App name */}
       <div className="flex items-center gap-2">
-        <Image src="/logo-icon.svg" alt="MyPocket" width={24} height={24} />
-        <h1 className="page-title">MyPocket</h1>
+        <Image src="/logo-icon.svg" alt="" width={24} height={24} />
+        <span className="text-lg font-semibold tracking-tight">MyPocket</span>
       </div>
 
       {/* User avatar */}
