@@ -12,7 +12,7 @@ export function OnboardingDots({ total, current, onDotClick }: OnboardingDotsPro
   return (
     <div
       role="tablist"
-      aria-label="Navegacao do tutorial"
+      aria-label="Navegação do tutorial"
       className="flex items-center justify-center gap-2"
     >
       {Array.from({ length: total }, (_, index) => {

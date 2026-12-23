@@ -857,7 +857,7 @@ export default function SettingsPage() {
             <SectionHeader>
               <SectionTitle>Meta de economia mensal</SectionTitle>
               <SectionDescription>
-                Defina quanto você deseja economizar por mês. O progresso será exibido no dashboard.
+                Defina quanto você deseja economizar por mês. O progresso aparece na Visão do mês, em Mais sobre o mês.
               </SectionDescription>
             </SectionHeader>
             <SectionContent>
@@ -910,7 +910,7 @@ export default function SettingsPage() {
                   <History className="mx-auto h-12 w-12 text-muted-foreground mb-2" />
                   <p>Nenhum histórico disponível</p>
                   <p className="text-sm mt-1">
-                    Navegue para meses anteriores no dashboard para registrar o histórico
+                    Na Visão do mês, volte aos meses anteriores e abra Mais sobre o mês para registrar o histórico
                   </p>
                 </div>
               ) : (

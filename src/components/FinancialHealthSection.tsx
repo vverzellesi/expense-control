@@ -1,15 +1,13 @@
 "use client";
 
-import { ComparisonList, EmptyState, Money } from "@/components/common";
+import { ComparisonList, EmptyState } from "@/components/common";
 import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
-import { Stat, StatGroup } from "@/components/ui/stat";
 
-interface FinancialHealthSectionProps {
+interface IncomeSplitProps {
   income: number;
   expense: number;
   fixedExpensesTotal: number;
   installmentsTotal: number;
-  onNavigate?: (path: string) => void;
 }
 
 export function getCommitmentLevel(percentage: number): "green" | "yellow" | "red" {
@@ -39,38 +37,13 @@ export function calculateFinancialHealth(
   };
 }
 
-export function FinancialHealthSection({
-  income,
-  expense,
-  onNavigate,
-}: Pick<FinancialHealthSectionProps, "income" | "expense" | "onNavigate">) {
-  const { available, commitmentPercentage } = calculateFinancialHealth(income, expense, 0, 0);
-
-  return (
-    <StatGroup>
-      <Stat label="Renda do mês" onClick={onNavigate && (() => onNavigate("type=INCOME"))}>
-        <Money value={income} />
-      </Stat>
-      <Stat label="Total gasto" onClick={onNavigate && (() => onNavigate("type=EXPENSE"))}>
-        <Money value={expense} />
-      </Stat>
-      <Stat label="Comprometimento">
-        {income > 0 ? `${commitmentPercentage.toFixed(0)}%` : "—"}
-      </Stat>
-      <Stat label="Sobra disponível">
-        <Money value={available} />
-      </Stat>
-    </StatGroup>
-  );
-}
-
 /** Quanto da renda foi para cada parte do gasto, e o que sobrou. */
 export function IncomeSplit({
   income,
   expense,
   fixedExpensesTotal,
   installmentsTotal,
-}: Omit<FinancialHealthSectionProps, "onNavigate">) {
+}: IncomeSplitProps) {
   const health = calculateFinancialHealth(income, expense, fixedExpensesTotal, installmentsTotal);
   const parts = [
     { id: "fixed", name: "Fixas", value: health.fixedTotal },

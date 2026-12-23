@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CardHealthSection } from "@/components/CardHealthSection";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -157,6 +158,8 @@ export default function CartoesPage() {
               </Card>
             ))}
           </div>
+
+          <CardHealthSection month={month} year={year} />
 
           {/* Rates Banner or Table */}
           {(() => {
