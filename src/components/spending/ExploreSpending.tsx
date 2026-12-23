@@ -240,13 +240,23 @@ export function ExploreSpending() {
               onSelectMonth={selectMonth}
             />
           )}
+          {(merchant || categoryId) && data.scheduledItems.length > 0 && (
+            <section className="mt-6">
+              <h2 className="section-title mb-2">Lançamentos futuros</h2>
+              <SpendingItems
+                items={data.scheduledItems}
+                until={data.result.period.comparisonEndDate}
+                onOpen={openTransaction}
+              />
+            </section>
+          )}
         </div>
       )}
 
       <TransactionPanel
         transactionId={transactionId}
         version={version}
-        items={data?.items ?? []}
+        items={data ? [...data.items, ...data.scheduledItems] : []}
         monthLabel={monthName(period)}
         merchantHref={merchant ? null : (name) => viewHref({ ...view, merchant: name, transactionId: null })}
         canEdit={permissions.canEditTransactions}
@@ -488,8 +498,7 @@ function MerchantDetail({
   onCorrect: (items: SpendingItem[]) => void;
 }) {
   const { result, items, view } = data;
-  const done = items.filter(({ date }) => date <= result.period.comparisonEndDate);
-  const { count, average, last } = merchantSummary(done);
+  const { count, average, last } = merchantSummary(items);
   const categories = Array.from(
     new Map(items.map(({ purchase }) => [purchase.categoryId, purchase.categoryName])).entries()
   );

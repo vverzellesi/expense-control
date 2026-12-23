@@ -74,6 +74,12 @@ export default function CartoesPage() {
         />
       ) : (
         <>
+          <p className="text-muted-foreground">
+            Gastos do mês calendário, incluindo parcelas já lançadas para depois de hoje.{" "}
+            <Link href={`/bills?month=${month}&year=${year}`} className="font-medium text-primary hover:underline">
+              Ver faturas por vencimento
+            </Link>
+          </p>
           <StatGroup>
             <Stat label="Total de todos os cartões">
               <Money value={data.totals.totalAllCards} />
@@ -112,7 +118,7 @@ export default function CartoesPage() {
                     <div className="flex items-center justify-between gap-3">
                       <h2 className="section-title truncate">
                         <Link
-                          href={`/transactions?origin=${encodeURIComponent(card.name)}`}
+                          href={`/transactions?origin=${encodeURIComponent(card.name)}&month=${month}&year=${year}`}
                           className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
                         >
                           {card.name}

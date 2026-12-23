@@ -9,6 +9,7 @@ vi.mock("@/lib/hooks/useSpacePermissions", () => ({
 vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
 
 import { MonthlyBars } from "@/components/common";
+import { ForecastReview } from "@/components/month-overview/ForecastReview";
 import CommitmentsPage from "@/app/compromissos/page";
 import { dropText } from "./CommitmentsHero";
 import {
@@ -157,7 +158,7 @@ describe("regras do mês", () => {
     });
     const alert = (name: string) =>
       alertFor(monthItems(data, "2026-12", TODAY).find(({ description }) => description === name)!, data, TODAY);
-    expect(alert("Academia")).toEqual({ text: "Vencida", tone: "destructive" });
+    expect(alert("Academia")).toEqual({ text: "Sem lançamento", tone: "warning" });
     expect(alert("Revista")).toEqual({ text: "Subiu 20,00", tone: "warning" });
     expect(alert("Aluguel")).toBeNull();
     expect(alert("Sofá")).toBeNull();
@@ -173,6 +174,23 @@ describe("regras do mês", () => {
     expect(remainingFrom(purchase(), "2026-12")).toBe(400);
     expect(remainingFrom(purchase(), "2027-01")).toBe(200);
   });
+});
+
+it("distingue ausência de previsão, mês sem pendências e recorrência sem lançamento", () => {
+  const data = response();
+  const { container, rerender } = render(<ForecastReview commitments={data} />);
+  expect(container).toBeEmptyDOMElement();
+  data.forecast = { asOf: TODAY, minimum: 400, maximum: 400, reviews: [], cashBills: [] };
+  rerender(<ForecastReview commitments={data} />);
+  expect(container).toHaveTextContent("Sem lançamento");
+  expect(container).toHaveTextContent("Confirmado");
+  expect(container).toHaveTextContent("Previsto");
+  expect(container).not.toHaveTextContent("duplicidade");
+  rerender(<ForecastReview commitments={response({
+    subscriptions: [], fixed: [], installments: [], unlinkedCharges: [],
+    forecast: { ...data.forecast, minimum: 0, maximum: 0 },
+  })} />);
+  expect(container).toHaveTextContent("Nenhum compromisso previsto até 31/12");
 });
 
 it("MonthlyBars escreve o valor abreviado só quando pedido", () => {
@@ -226,11 +244,40 @@ describe("/compromissos", () => {
 
   it("mostra o que vence, o pago, o total e a renda", async () => {
     await open();
-    expect(text(summary())).toContain("Ainda vence até 31 de dezembroR$400,00");
-    expect(text(summary())).toContain("Já pago150,00");
+    expect(text(summary())).toContain("Previsto até 31 de dezembroR$400,00");
+    expect(text(summary())).toContain("Registrado150,00");
     expect(text(summary())).toContain("Total de dezembro550,00");
     expect(text(summary())).toContain("55% da renda média");
-    expect(screen.getByRole("region", { name: /Vencidas/ })).toHaveTextContent("Academia");
+    expect(screen.getByRole("region", { name: /Sem lançamento/ })).toHaveTextContent("Academia");
+  });
+
+  it("abre a revisão em modo de leitura e não a leva para o mês seguinte", async () => {
+    data.forecast = {
+      asOf: TODAY, minimum: 300, maximum: 400,
+      reviews: [{ recurringId: "Academia", recordedDate: "2026-12-19", recordedAmount: 104.12, amount: 100,
+        reason: "Mesma origem, descrição e valor.", method: "boleto" }],
+      cashBills: [{ card: "Azul & Cia", amount: 350, date: "2026-12-28" }],
+    };
+    data.months[0] = { ...data.months[0], fixed: 150, total: 450 };
+    await open();
+    expect(text(summary())).toContain("R$300,00");
+    expect(summary()).not.toHaveTextContent("Já pago");
+    const review = screen.getByText("Conferir previsão").closest("details")!;
+    fireEvent.click(screen.getByText("Conferir previsão"));
+    expect(review).toHaveAttribute("open");
+    expect(review).toHaveTextContent("Pode já ter sido pago");
+    expect(review).toHaveTextContent("Boleto de 19/12");
+    expect(review).toHaveTextContent("104,12");
+    expect(review).toHaveTextContent("Mesma origem, descrição e valor.");
+    expect(review).toHaveTextContent("Confirmado");
+    expect(review).toHaveTextContent("Previsto");
+    expect(review).toHaveTextContent("400,00");
+    expect(within(review).getByRole("link", { name: /Azul/ })).toHaveAttribute("href", "/bills?month=12&year=2026&origin=Azul%20%26%20Cia");
+    expect(within(review).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("region", { name: /Sem lançamento/ })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /^janeiro de 2027/ }));
+    expect(screen.queryByText("Conferir previsão")).toBeNull();
   });
 
   it("omite o percentual sem permissão para ver renda", async () => {
@@ -325,7 +372,7 @@ describe("/compromissos", () => {
 
   it("mostra o histórico da compra e cancela as futuras", async () => {
     const panel = await openPanel(/^28 dez\s*Sofá/);
-    expect(panel).toHaveTextContent("1 de 3 parcelas pagas");
+    expect(panel).toHaveTextContent("1 de 3 parcelas registradas");
     expect(panel).toHaveTextContent("Libera a partir de fevereiro");
     expect(panel).toHaveTextContent("3 de 3, prevista");
     fireEvent.click(within(panel).getByRole("button", { name: "Cancelar futuras" }));

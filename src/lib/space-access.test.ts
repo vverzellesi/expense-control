@@ -33,6 +33,8 @@ const notPrivateOfOthers = { OR: [{ isPrivate: false }, { createdByUserId: null 
 describe("space-access", () => {
   it("contexto pessoal não tem restrição além do dono", () => {
     expect(isInSpace(personal)).toBe(false);
+    const isolated = { ...personal, ownerFilter: { userId: personal.userId, spaceId: null } };
+    expect(isInSpace(isolated)).toBe(false);
     expect(visibleTransactionsOnly(personal)).toEqual({});
     expect(lockedTransactions(personal)).toBeNull();
     for (const filter of [visibleTransactions, visibleInstallments, visibleRecurring, editableInstallments]) {

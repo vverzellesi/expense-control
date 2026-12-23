@@ -15,6 +15,7 @@ import { CommitmentDetail } from "@/components/commitments/CommitmentDetail";
 import { CommitmentList, VIEWS, type CommitmentView } from "@/components/commitments/CommitmentList";
 import { CommitmentsAside } from "@/components/commitments/CommitmentsAside";
 import { CommitmentsHero } from "@/components/commitments/CommitmentsHero";
+import { ForecastReview } from "@/components/month-overview/ForecastReview";
 import { ManageMenu } from "@/components/commitments/ManageMenu";
 import {
   CHART_MONTHS,
@@ -55,7 +56,8 @@ function CommitmentsScreen() {
     try {
       const response = await fetch("/api/commitments");
       if (!response.ok) throw new Error();
-      setLoaded({ data: await response.json(), today: todayKey() });
+      const data: CommitmentsResponse = await response.json();
+      setLoaded({ data, today: data.forecast?.asOf ?? todayKey() });
     } catch {
       setHasFailed(true);
     }
@@ -136,6 +138,7 @@ function CommitmentsScreen() {
             title="Nada comprometido por enquanto"
             description="Aqui aparecem contas fixas, assinaturas e parcelas. Use Gerenciar para cadastrar ou aceitar uma sugestão a partir dos seus lançamentos."
           />
+          {!!loaded.data.forecast?.cashBills.length && <ForecastReview commitments={loaded.data} />}
           {loaded.data.excluded.length > 0 && <CalculationNotes data={loaded.data} />}
         </>
       ) : (
@@ -148,6 +151,7 @@ function CommitmentsScreen() {
               </p>
             )}
             <CommitmentsHero data={loaded.data} month={parseMonth(month)} onMonthChange={changeMonth} />
+            {month === loaded.data.currentMonth && <ForecastReview commitments={loaded.data} />}
             <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-8 border-t pt-5 md:mt-9 md:pt-7 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px]">
               <section className="min-w-0">
                 <div className="mb-2 flex items-center justify-between gap-4 md:h-9">

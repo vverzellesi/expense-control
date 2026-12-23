@@ -187,6 +187,29 @@ describe("ainda vence", () => {
     expect(total).toBe(200.2);
   });
 
+  it("separa a revisão e usa o valor de cada lançamento futuro confirmado", () => {
+    const data: CommitmentsResponse = {
+      ...commitments,
+      forecast: {
+        asOf: "2026-12-23", minimum: 140.03, maximum: 180.03, cashBills: [],
+        reviews: [{
+          recurringId: commitments.fixed[0].id, recordedDate: "2026-12-05", recordedAmount: 40,
+          amount: 40, reason: "Mesma descrição e valor.", method: "boleto",
+        }],
+      },
+      subscriptions: [{
+        ...commitments.subscriptions[0],
+        charges: [{ date: "2026-12-27", amount: 30.02 }, { date: "2026-12-30", amount: 30.01 }],
+      }],
+    };
+    const due = dueThisMonth(data, today);
+    expect(due.total).toBe(140.03);
+    expect(due.items.map(({ amount, status }) => [amount, status])).toEqual([
+      [30.02, "confirmed"], [50, "projected"], [30, "confirmed"], [30.01, "confirmed"],
+    ]);
+    expect(dueThisMonth(commitments, today).items[0].status).toBe("missing");
+  });
+
   it("avisa o prazo só até dois dias", () => {
     expect(["2026-12-20", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"].map((date) => dueNotice(date, today))).toEqual([
       "sem lançamento", "vence hoje", "vence amanhã", "vence em 2 dias", null,

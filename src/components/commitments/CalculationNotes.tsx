@@ -16,8 +16,9 @@ export function CalculationNotes({ data }: { data: CommitmentsResponse }) {
       </summary>
       <div className="max-w-prose space-y-3 pb-2 text-pretty">
         <p>
-          O total soma contas fixas, assinaturas e parcelas do mês. Uma cobrança conta como paga quando existe um
-          lançamento com data até hoje. As que ainda não chegaram usam o valor da última cobrança.
+          O total soma contas fixas, assinaturas e parcelas do mês. Registrado significa que existe um
+          lançamento com data até hoje. A data não comprova o pagamento. Para as previsões, usamos a última
+          cobrança vinculada ou o valor do cadastro. Possíveis duplicidades ficam na revisão, fora do total base.
         </p>
         {income.monthlyAverage !== null && income.periodStart && income.periodEnd && (
           <p>

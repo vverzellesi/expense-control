@@ -67,6 +67,7 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
   const groups = groupByDue(items, today);
 
   if (items.length === 0 && totals.total === 0) {
+    if (isCurrent && data.forecast?.reviews.length) return null;
     return <EmptyState className="border-t" title={`Nenhum compromisso em ${monthText}`} />;
   }
 
@@ -75,7 +76,7 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
       key={item.key}
       date={shortDate(item.date)}
       title={item.description}
-      description={describe(item)}
+      description={item.isPaid ? describe(item) : `${describe(item)} · ${item.confirmed ? "Confirmado" : "Previsto"}`}
       note={alertFor(item, data, today)}
       amount={item.amount}
       onClick={() => onSelect(item.source)}
@@ -103,18 +104,18 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
   if (!isCurrent) return <>{group(`Previsto para ${monthText}`, items, adjustment.due)}</>;
 
   const paidCount = groups.paid.length;
-  const isAllPaid = paidCount > 0 && totals.total === totals.charged;
+  const allRecorded = paidCount > 0 && totals.total === totals.charged && !data.forecast?.reviews.length;
   return (
     <>
-      {isAllPaid && <p className="border-t py-3 text-muted-foreground">Tudo o que vencia em {monthText} já foi pago.</p>}
-      {group("Vencidas, sem pagamento registrado", groups.overdue)}
+      {allRecorded && <p className="border-t py-3 text-muted-foreground">Tudo o que vencia em {monthText} já foi registrado.</p>}
+      {group("Sem lançamento", groups.overdue)}
       {group("Próximos 7 dias", groups.nextDays)}
       {group("Resto do mês", groups.later, adjustment.due)}
       {(paidCount > 0 || adjustment.paid !== 0) && (
         <details className="group/paid">
           <summary className="cursor-pointer list-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             <GroupHeader total={totals.charged} className="min-h-11 hover:text-foreground">
-              Pagas, {paidCount}
+              Registrados, {paidCount}
               <ChevronRight
                 className="h-4 w-4 transition-transform group-open/paid:rotate-90"
                 aria-hidden="true"
@@ -152,12 +153,15 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
     .sort((a, b) => (a.item?.date ?? "").localeCompare(b.item?.date ?? ""));
 
   const noteFor = (item: MonthItem | undefined, id: string, annual: number, last: string | null): Note => {
+    if (month === data.currentMonth && data.forecast?.reviews.some(({ recurringId }) => recurringId === id)) {
+      return { text: "Em revisão", tone: "warning" };
+    }
     const alert = item && alertFor(item, data, today);
     if (alert) return alert;
     if (isSubscription) return { text: `${formatAmount(annual)} por ano`, tone: "muted" };
     const increase = increaseFor(data, id);
     if (increase) return { text: `Subiu ${formatAmount(increase.monthlyDifference)}`, tone: "muted" };
-    if (item?.isPaid) return { text: "Paga", tone: "muted" };
+    if (item?.isPaid) return { text: "Registrado", tone: "muted" };
     return { text: last ? `Última em ${shortDate(last)}` : "Ainda sem cobrança", tone: "muted" };
   };
 
@@ -213,7 +217,7 @@ function InstallmentList({ data, month, items, onSelect }: CommitmentListProps) 
       title={item.description}
       description={`Parcela ${parcel.number} de ${item.totalInstallments} · até ${monthInText(item.endMonth, data.currentMonth)}`}
       note={{
-        text: remainingFrom(item, month) > 0 ? `Faltam ${formatAmount(remainingFrom(item, month))}` : "Última parcela paga",
+        text: remainingFrom(item, month) > 0 ? `Faltam ${formatAmount(remainingFrom(item, month))}` : "Última registrada",
         tone: "muted",
       }}
       progress={{ value: item.currentInstallment, max: item.totalInstallments }}

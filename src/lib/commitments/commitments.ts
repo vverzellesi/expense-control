@@ -16,10 +16,10 @@
 import { addMonthsClamped } from "@/lib/date-utils";
 import { summarizePurchase, type InstallmentPurchase, type Parcel } from "@/lib/installment-schedule";
 import { detailedBillCheck } from "@/lib/recurring-bills";
-import { matchRecurring } from "@/lib/recurring-matcher";
-import { findBillReferences, type SpendingLedger, type SpendingTransaction } from "@/lib/spending";
+import { findBillReferences, isPendingCardEntry, type SpendingLedger, type SpendingTransaction } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
 import { classifyRecurring, isConsumptionBill } from "./classification";
+import { forecastCashBills, forecastReviews } from "./forecast";
 import { dayInMonth, fromCents, monthIndexOf, monthKey, monthLabel, sumAmounts, toCents } from "./months";
 import { findDuplicateSubscriptions, findPriceIncrease, type Charge } from "./price-history";
 import type {
@@ -102,6 +102,9 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   const recorded = new Map<string, { transaction: SpendingTransaction; cents: number }>();
   for (const { transaction, amount, isRefund } of ledger.expenses) {
     if (isRefund) continue;
+    // O provisório já integra o mês. Evite nova projeção, sem usá-lo no histórico de preços.
+    if (isPendingCardEntry(transaction) &&
+        (transaction.date > endOfToday || monthIndexOf(transaction.date) !== currentMonth)) continue;
     const cents = (recorded.get(transaction.id)?.cents ?? 0) + toCents(amount);
     recorded.set(transaction.id, { transaction, cents });
   }
@@ -139,7 +142,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     const parcels = schedule.map(({ number, date, amount }) => {
       const transaction = purchase.parcels.find((parcel) => parcel.date === date);
       if (transaction) parcelIds.add(transaction.id);
-      const isCharged = date <= endOfToday;
+      const isCharged = !!transaction && date <= endOfToday;
       addToMonth("installment", date, amount, isCharged);
       const status: ChargeStatus = isCharged ? "charged" : transaction ? "recorded" : "projected";
       return { number, date: toLocalDateString(date), amount: fromCents(toCents(amount)), status, transactionId: transaction?.id ?? null };
@@ -168,7 +171,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   installments.sort((a, b) => a.endDate.localeCompare(b.endDate) || b.monthlyAmount - a.monthlyAmount);
 
   // Recorrentes e lançamentos avulsos
-  const isDetailedBill = detailedBillCheck(ledger.expenses, input.cards, endOfToday);
+  const isDetailedBill = detailedBillCheck(ledger.expenses.filter(({ transaction }) => !isPendingCardEntry(transaction)), input.cards, endOfToday);
   const billIds = new Set<string>();
   const recurrings = input.recurrings.filter((recurring) => {
     if (!isDetailedBill(recurring)) return true;
@@ -180,14 +183,16 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     return false;
   });
   const kinds = new Map(recurrings.map((recurring) => [recurring.id, classifyRecurring(recurring.description)]));
-  const chargesOf = new Map<string, Charge[]>(recurrings.map(({ id }) => [id, []]));
-  const linkTo = (id: string, date: Date, cents: number) => chargesOf.get(id)!.push({ date, amount: fromCents(cents) });
+  const chargesOf = new Map<string, (Charge & { isInstallment?: boolean; pending: boolean })[]>(recurrings.map(({ id }) => [id, []]));
   const hasChargeIn = (id: string, month: number) => chargesOf.get(id)!.some(({ date }) => monthIndexOf(date) === month);
 
   const rows = Array.from(recorded.values());
   for (const { transaction, cents } of rows) {
     if (transaction.recurringExpenseId && chargesOf.has(transaction.recurringExpenseId)) {
-      linkTo(transaction.recurringExpenseId, transaction.date, cents);
+      chargesOf.get(transaction.recurringExpenseId)!.push({
+        date: transaction.date, amount: fromCents(cents), pending: isPendingCardEntry(transaction),
+        isInstallment: !!transaction.isInstallment || !!transaction.installmentId || parcelIds.has(transaction.id),
+      });
     }
   }
   const unlinkedCharges: UnlinkedCharge[] = [];
@@ -206,19 +211,18 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     if (!isParcel && !transaction.isFixed && !transaction.recurringExpenseId) continue;
     if (!isParcel && (billIds.has(transaction.recurringExpenseId ?? "") || isDetailedBill(transaction))) continue;
 
-    if (!isParcel && !transaction.recurringExpenseId) {
-      const match = matchRecurring(transaction, recurrings, (recurring) => hasChargeIn(recurring.id, month));
-      if (match.recurring) {
-        linkTo(match.recurring.id, date, cents);
-        addToMonth(kinds.get(match.recurring.id)!.kind, date, amount, isCharged);
-        continue;
-      }
-    }
     if (!isParcel && isBillPayment(transaction)) continue;
     const kind = isParcel ? "installment" : classifyRecurring(description).kind;
     addToMonth(kind, date, amount, isCharged);
     unlinkedCharges.push({ transactionId: id, description, kind, month: monthKey(month), date: toLocalDateString(date), amount });
   }
+  const reviews = forecastReviews(
+    rows.filter(({ transaction }) => !isPendingCardEntry(transaction)),
+    recurrings.filter(({ id }) => !hasChargeIn(id, currentMonth)),
+    endOfToday,
+    (tx) => parcelIds.has(tx.id) || isDetailedBill(tx) || isBillPayment(tx),
+  );
+  const inReview = new Set(reviews.map(({ recurringId }) => recurringId));
   const lastMonth = Math.max(
     currentMonth,
     ...Array.from(parts.entries()).filter(([, part]) => part.installment > 0).map(([month]) => month)
@@ -228,12 +232,13 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   const items = recurrings.map((recurring): RecurringCommitment => {
     const classification = kinds.get(recurring.id)!;
     const charges = chargesOf.get(recurring.id)!.sort((a, b) => a.date.getTime() - b.date.getTime());
-    const past = charges.filter(({ date }) => date <= endOfToday);
+    const past = charges.filter(({ date, pending }) => !pending && date <= endOfToday);
     pastChargesOf.set(recurring.id, past);
     const last = past[past.length - 1];
     const monthlyAmount = last?.amount ?? fromCents(toCents(Math.abs(recurring.defaultAmount)));
 
     for (let month = currentMonth; month <= lastMonth; month++) {
+      if (month === currentMonth && inReview.has(recurring.id)) continue;
       if (!hasChargeIn(recurring.id, month)) {
         addToMonth(classification.kind, dayInMonth(month, recurring.dayOfMonth), monthlyAmount, false);
       }
@@ -258,6 +263,9 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
       dayOfMonth: recurring.dayOfMonth,
       monthlyAmount,
       annualAmount: fromCents(toCents(monthlyAmount) * 12),
+      charges: charges
+        .filter(({ date }) => monthIndexOf(date) >= currentMonth && monthIndexOf(date) <= lastMonth)
+        .map(({ date, amount, isInstallment }) => ({ date: toLocalDateString(date), amount, isInstallment })),
       lastChargeDate: last ? toLocalDateString(last.date) : null,
       nextChargeDate: toLocalDateString(nextCharge?.date ?? dayInMonth(projectedMonth, recurring.dayOfMonth)),
       classification,
@@ -297,8 +305,16 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   };
   const partials = Object.values(totals);
 
+  const minimum = sumAmounts([months[0].total, -months[0].charged]);
   return {
     currentMonth: monthKey(currentMonth),
+    forecast: {
+      asOf: toLocalDateString(endOfToday),
+      minimum,
+      maximum: sumAmounts([minimum, ...reviews.map(({ amount }) => amount)]),
+      reviews,
+      cashBills: forecastCashBills(input, billIds),
+    },
     months,
     installments,
     releaseCurve: buildReleaseCurve(installments, currentMonth),

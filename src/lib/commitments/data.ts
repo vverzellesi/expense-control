@@ -8,13 +8,16 @@ import {
   visibleInstallments,
   visibleRecurring,
   visibleTransactions,
-  visibleTransactionsOnly,
+  isInSpace,
 } from "@/lib/space-access";
-import { loadSpending } from "@/lib/spending-data";
+import { buildSpendingLedger } from "@/lib/spending";
+import { loadSpending, SPENDING_SELECT } from "@/lib/spending-data";
 import { buildCommitments, historyStart, type CommitmentParcel, type CommitmentPurchase } from "./commitments";
 import type { CommitmentsResponse } from "./types";
 
 const CATEGORY_SELECT = { select: { name: true, color: true } } as const;
+// Basta saber se há vínculo. Nenhum dado bancário entra na resposta do espaço.
+const LINK_CHECK = { select: { creditKind: true }, take: 1 } as const;
 const PARCEL_SELECT = {
   id: true,
   description: true,
@@ -29,34 +32,40 @@ const PARCEL_SELECT = {
 export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResponse> {
   const endOfToday = endOfBusinessToday();
 
-  const [groups, standalone, recurrings, cards] = await Promise.all([
+  const shared = isInSpace(ctx);
+  const scope = shared ? ctx : {
+    ...ctx, ownerFilter: { userId: ctx.userId, AND: [{ spaceId: null }] },
+  };
+  const visible = { ...visibleTransactions(scope), deletedAt: null, investmentTransaction: null };
+  const parcelSelect = { ...PARCEL_SELECT, pluggyLinks: shared ? LINK_CHECK : false } as const;
+  const [groups, singles, active, cards] = await Promise.all([
     prisma.installment.findMany({
-      where: visibleInstallments(ctx),
+      where: visibleInstallments(scope),
       select: {
         id: true,
         description: true,
         totalInstallments: true,
         installmentAmount: true,
-        transactions: { where: { ...visibleTransactionsOnly(ctx), deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
+        transactions: { where: { ...visible, type: "EXPENSE" }, select: parcelSelect },
+        _count: shared && { select: { transactions: { where: { deletedAt: null } } } },
       },
     }),
     prisma.transaction.findMany({
       where: {
-        ...visibleTransactions(ctx),
-        deletedAt: null,
+        ...visible,
         type: "EXPENSE",
         isInstallment: true,
         installmentId: null,
-        investmentTransaction: null,
       },
-      select: PARCEL_SELECT,
+      select: parcelSelect,
       orderBy: { date: "asc" },
     }),
     prisma.recurringExpense.findMany({
-      where: { ...visibleRecurring(ctx), isActive: true, type: "EXPENSE" },
+      where: { ...visibleRecurring(scope), isActive: true, type: "EXPENSE" },
       select: {
         id: true,
         description: true,
+        ...(shared && { transactions: { where: visible, select: { id: true, pluggyLinks: LINK_CHECK } } }),
         defaultAmount: true,
         dayOfMonth: true,
         origin: true,
@@ -65,11 +74,18 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
       },
       orderBy: { description: "asc" },
     }),
-    loadCardNames(ctx),
+    loadCardNames(scope),
   ]);
 
+  const local = (row: { id: string; pluggyLinks?: unknown[] }) => !shared || !row.pluggyLinks?.length;
+  const standalone = singles.filter(local);
+  const recurrings = active.filter(({ transactions }) => !shared || !transactions.length || transactions.some(local));
+  // Um grupo parcialmente visível não pode projetar as parcelas privadas que faltam.
+  const complete = groups.filter(({ transactions, _count }) =>
+    !shared || (transactions.length === _count.transactions && transactions.every(local))
+  );
   const purchases: CommitmentPurchase[] = [
-    ...groups.map(({ transactions, ...group }) => ({ ...group, source: "group" as const, parcels: transactions })),
+    ...complete.map(({ transactions, ...group }) => ({ ...group, source: "group" as const, parcels: transactions })),
     ...groupStandaloneParcels(standalone).map((purchase) => ({
       ...purchase,
       source: "standalone" as const,
@@ -85,7 +101,19 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
     ...purchases.map((purchase) => summarizePurchase(purchase, endOfToday)?.endDate ?? endOfToday),
   ].reduce((latest, date) => (date > latest ? date : latest));
   const [, ledgerEnd] = getMonthBoundaries(lastDate.getFullYear(), lastDate.getMonth() + 1);
-  const ledger = await loadSpending(ctx, historyStart(endOfToday), ledgerEnd);
+  const start = historyStart(endOfToday);
+  // BillPayment pertence à pessoa. No espaço, calcule o livro apenas com as
+  // transações visíveis, sem consultar pagamentos ou configurações pessoais.
+  const ledger = shared
+    ? await prisma.transaction.findMany({
+        where: {
+          ...visible, date: { gte: start, lte: ledgerEnd },
+          type: { in: canViewIncomes(ctx) ? ["EXPENSE", "INCOME"] : ["EXPENSE"] },
+        },
+        select: { ...SPENDING_SELECT, pluggyLinks: LINK_CHECK },
+        orderBy: { date: "asc" },
+      }).then((rows) => buildSpendingLedger({ transactions: rows.filter(local) }))
+    : await loadSpending(scope, start, ledgerEnd);
 
   return buildCommitments({
     endOfToday,

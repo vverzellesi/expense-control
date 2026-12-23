@@ -11,6 +11,8 @@ import {
   type BillEvidence,
   type SpendingEntry,
 } from "@/lib/spending";
+import { calendarEntries, calendarItem } from "./calendar";
+import { groupRows, type ExploreGroupRow } from "./explore";
 import { buildAlerts, type SpendingAlert } from "./alerts";
 import type { VisibleSpending } from "./access";
 import { compareTotals, comparisonWindow, type Comparison, type PeriodStatus } from "./period";
@@ -42,7 +44,7 @@ export interface CategoryDriver {
 export interface MonthOverview {
   period: { month: number; year: number; status: PeriodStatus };
   totals: {
-    /** Mês inteiro, com o que já está gravado para depois de hoje. Igual a /api/summary. */
+    /** Registrado até o corte. Em consulta de mês futuro, projeção já lançada. */
     expense: number;
     expenseToDate: number;
     expenseScheduled: number;
@@ -122,24 +124,75 @@ export function monthOverviewRange(year: number, month: number): [Date, Date] {
   return [getMonthBoundaries(year, month - HISTORY_MONTHS)[0], getMonthBoundaries(year, month)[1]];
 }
 
+export type MonthItem = ReturnType<typeof calendarItem> & {
+  kind: "income" | "expense" | "refund" | "interest";
+};
+
+export interface CalendarOverview extends MonthOverview {
+  totals: MonthOverview["totals"] & {
+    expenseConfirmed: number;
+    expensePending: number;
+    incomeScheduled: number | null;
+    incomePending: number | null;
+    incomeConfirmed: number | null;
+  };
+  details: {
+    expenses: MonthItem[];
+    incomes: MonthItem[] | null;
+    futureExpenses: MonthItem[];
+    futureIncomes: MonthItem[] | null;
+  };
+  scope: "personal" | "space" | "own";
+  asOf: string;
+  updatedAt: string | null;
+  /** O cálculo de fatura usa ciclos estimados. Não há histórico da regra de fechamento. */
+  cycleUncertain: { current: boolean; previous: boolean } | null;
+  categories: ExploreGroupRow[];
+  merchants: ExploreGroupRow[];
+  extras: {
+    fixedExpensesTotal: number;
+    installmentsTotal: number;
+    savingsGoal: number | null;
+    budgets: Array<{
+      categoryId: string;
+      categoryName: string;
+      budgetAmount: number;
+      spent: number;
+    }>;
+  };
+}
+
+function expenseItem(entry: SpendingEntry): MonthItem {
+  return {
+    ...calendarItem(entry),
+    kind: entry.isRefund ? "refund" : entry.segment === "debtCost" ? "interest" : "expense",
+  };
+}
+
 export function buildMonthOverview(
   { expenses: loaded, incomes, billEvents }: VisibleSpending,
-  budgets: Array<{ categoryId: string; amount: number }>,
-  { year, month, now = new Date() }: { year: number; month: number; now?: Date }
-): MonthOverview {
+  budgets: Array<{ categoryId: string; amount: number; category?: { name: string } }>,
+  { year, month, now = new Date(), scope = "personal", savingsGoal = null, updatedAt }: {
+    year: number; month: number; now?: Date; scope?: CalendarOverview["scope"]; savingsGoal?: number | null; updatedAt?: Date;
+  }
+): CalendarOverview {
   const period = getMonthBoundaries(year, month);
   const previousMonth = getMonthBoundaries(year, month - 1);
   const window = comparisonWindow(period, now);
   const throughDay = window.current[1].getDate();
   const previousThroughDay = window.previous[1].getDate();
 
-  const expenses = entriesBetween(loaded, ...period);
-  const current = entriesBetween(expenses, ...window.current);
+  const spending = calendarEntries(loaded, period, window);
+  const { current, recorded } = spending;
+  const receipts = incomes && calendarEntries(incomes, period, window);
   const previous = entriesBetween(loaded, ...window.previous);
+  const categories = groupRows("category", current, previous);
+  const byCategory = new Map(categories.map(row => [row.key, row.total]));
 
-  const expense = totalOf(expenses);
-  const expenseToDate = window.status === "future" ? 0 : totalOf(current);
-  const income = incomes && totalOf(entriesBetween(incomes, ...period));
+  const expense = totalOf(current);
+  const income = receipts && totalOf(receipts.current);
+  const billEvidence = billEvents && billEvidenceOf(window.status === "future" ? [] : billEvents, ...window.current);
+  const previousEvidence = billEvents && billEvidenceOf(billEvents, ...window.previous);
   const currentByDay = cumulativeByDay(current, throughDay);
   const previousByDay = cumulativeByDay(previous, previousThroughDay);
 
@@ -147,10 +200,39 @@ export function buildMonthOverview(
     period: { month, year, status: window.status },
     totals: {
       expense,
-      expenseToDate,
-      expenseScheduled: compareTotals(expense, expenseToDate).difference,
+      expenseToDate: totalOf(recorded),
+      expenseScheduled: spending.scheduled,
+      expenseConfirmed: spending.confirmed,
+      expensePending: spending.pending,
+      incomeScheduled: receipts?.scheduled ?? null,
+      incomePending: receipts?.pending ?? null,
+      incomeConfirmed: receipts?.confirmed ?? null,
       income,
       balance: income === null ? null : compareTotals(income, expense).difference,
+    },
+    scope,
+    categories,
+    merchants: groupRows("merchant", current, previous),
+    asOf: now.toISOString(),
+    updatedAt: updatedAt?.toISOString() ?? null,
+    cycleUncertain: billEvidence && previousEvidence && {
+      current: billEvidence.hasAdjustment || billEvidence.hasUndetailedBills,
+      previous: previousEvidence.hasAdjustment || previousEvidence.hasUndetailedBills,
+    },
+    details: {
+      expenses: recorded.map(expenseItem),
+      incomes: receipts && receipts.recorded.map(item => ({ ...calendarItem(item), kind: "income" })),
+      futureExpenses: spending.future.map(expenseItem),
+      futureIncomes: receipts && receipts.future.map(item => ({ ...calendarItem(item), kind: "income" })),
+    },
+    extras: {
+      fixedExpensesTotal: totalOf(recorded.filter(({ transaction: tx }) => tx.isFixed && !tx.isInstallment)),
+      installmentsTotal: totalOf(recorded.filter(({ transaction }) => transaction.isInstallment)),
+      savingsGoal: receipts && scope === "personal" ? savingsGoal : null,
+      budgets: budgets.map(({ categoryId, category, amount }) => ({
+        categoryId, categoryName: category?.name ?? "Sem categoria", budgetAmount: amount,
+        spent: byCategory.get(categoryId) ?? 0,
+      })),
     },
     comparison: {
       basis: window.status === "current" ? "sameDay" : "fullMonth",
@@ -170,11 +252,11 @@ export function buildMonthOverview(
     })),
     drivers: buildDrivers(current, previous),
     alerts: buildAlerts({
-      expenses,
+      expenses: recorded,
       history: loaded.filter(({ transaction }) => transaction.date < period[0]),
       budgets,
     }),
-    refunds: refundsOf(expenses),
-    billEvidence: billEvents && billEvidenceOf(billEvents, ...period),
+    refunds: refundsOf(recorded),
+    billEvidence,
   };
 }

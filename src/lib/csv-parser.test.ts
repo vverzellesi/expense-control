@@ -253,7 +253,7 @@ describe('parseCSV', () => {
         id: 'cat-services',
         name: 'Serviços',
         color: '#FF0000',
-        userId: 'user-1'
+        icon: null
       })
 
       const csv = `Data,Descricao,Valor

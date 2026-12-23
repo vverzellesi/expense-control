@@ -22,6 +22,7 @@ import {
   previousLabel,
   reviewHref,
   shortDay,
+  STATUS_LABELS,
   spendingHref,
   type DueItem,
   type Today,
@@ -90,14 +91,15 @@ export function MerchantList({
 
 export function DueList({ items, today }: { items: DueItem[]; today: Today }) {
   if (items.length === 0) {
-    return <EmptyState className="border-t" title="Nada mais vence neste mês" />;
+    return <EmptyState className="border-t" title="Nenhum outro compromisso previsto" />;
   }
   const hidden = items.length - VISIBLE_DUE;
   return (
     <>
       <List>
-        {items.slice(0, VISIBLE_DUE).map(({ id, title, kind, date, amount }) => {
-          const notice = dueNotice(date, today);
+        {items.slice(0, VISIBLE_DUE).map(({ id, title, kind, date, amount, status }) => {
+          const notice = status === "missing" ? null : dueNotice(date, today);
+          const label = status ? `${kind} · ${STATUS_LABELS[status]}` : kind;
           return (
             <ListRow
               key={id}
@@ -107,10 +109,10 @@ export function DueList({ items, today }: { items: DueItem[]; today: Today }) {
               description={
                 notice ? (
                   <>
-                    {kind}, <span className="font-medium text-warning">{notice}</span>
+                    {label}, <span className="font-medium text-warning">{notice}</span>
                   </>
                 ) : (
-                  kind
+                  label
                 )
               }
               value={<Money value={amount} currency={false} />}

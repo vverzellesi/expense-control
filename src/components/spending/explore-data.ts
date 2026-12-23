@@ -24,6 +24,7 @@ export interface ExploreData {
   bars: MonthTotal[];
   /** Lançamentos do período, do mais recente ao mais antigo. Vazio na lista por categoria ou conta. */
   items: SpendingItem[];
+  scheduledItems: SpendingItem[];
   /** Gasto do período sem filtros, para "Parte do total". Só no detalhe de categoria. */
   overall: number | null;
 }
@@ -56,21 +57,11 @@ async function fetchExplore(query: ExploreQuery, signal?: AbortSignal): Promise<
   return response.json();
 }
 
-export function itemsOf(result: ExploreResult): SpendingItem[] {
+export function itemsOf(result: ExploreResult, rows = result.rows): SpendingItem[] {
   if (result.level !== "transaction") return [];
-  return (result.rows as ExplorePurchaseRow[])
+  return (rows as ExplorePurchaseRow[])
     .flatMap(({ entries, ...purchase }) => entries.map((entry) => ({ ...entry, purchase })))
     .sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
-}
-
-/** A série traz o mês inteiro. No mês em andamento, a barra para em hoje, como o total. */
-function barsOf(result: ExploreResult): MonthTotal[] {
-  return result.series.map(({ month, year, total, status }, index) => ({
-    month,
-    year,
-    value:
-      status === "current" && index === result.series.length - 1 ? result.comparison.current : total,
-  }));
 }
 
 export async function loadExplore(
@@ -92,11 +83,13 @@ export async function loadExplore(
     needsItems ? fetchExplore({ period, level: "transaction", seriesMonths: 0, ...filters }, signal) : null,
     categoryId && !merchant ? fetchExplore({ period, level: "category", seriesMonths: 0 }, signal) : null,
   ]);
+  const detail = purchases ?? result;
   return {
     view,
     result,
-    bars: barsOf(series ?? result),
-    items: itemsOf(purchases ?? result),
+    bars: (series ?? result).series.map(({ month, year, total }) => ({ month, year, value: total })),
+    items: itemsOf(detail),
+    scheduledItems: itemsOf(detail, detail.scheduledRows ?? []),
     overall: overall?.comparison.current ?? null,
   };
 }
@@ -118,11 +111,6 @@ export function totalLabel({ status, comparisonEndDate }: ExploreResult["period"
   const name = monthName(monthOf(comparisonEndDate));
   if (status === "current") return `Gasto até hoje, ${dayOf(comparisonEndDate)} de ${name}`;
   return status === "future" ? `Já lançado para ${name}` : `Gasto em ${name}`;
-}
-
-/** Gasto já gravado com data depois de hoje. Fica fora do total, que para em hoje. */
-export function afterToday({ total, comparison, period }: ExploreResult): number {
-  return period.status === "current" ? Math.round((total - comparison.current) * 100) / 100 : 0;
 }
 
 /** Média dos seis meses anteriores, sem contar os vazios antes do primeiro gasto. */

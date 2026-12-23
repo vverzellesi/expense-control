@@ -100,6 +100,17 @@ describe("lista", () => {
     expect(within(summary).getAllByRole("button")).toHaveLength(12);
   });
 
+  it("mostra o provisório dentro do registrado e separa futuros também no detalhe", async () => {
+    entries[0].transaction.pluggyLinks = [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }];
+    await open("month=12&year=2026&categoryId=mercado");
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    expect(text(summary)).toContain("R$350,00");
+    expect(summary).toHaveTextContent(/Confirmado.*170,00.*Provisório.*180,00/);
+    expect(summary).toHaveTextContent(/Lançamentos3/);
+    expect(screen.getByRole("button", { name: /22 dez.*Provisório/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Lançamentos futuros" })).toBeInTheDocument();
+  });
+
   it("deixa Sem categoria por último e leva à revisão", async () => {
     await open();
     const links = screen.getAllByRole("link").filter((link) => /Mercado|Lazer|Sem categoria/.test(text(link)));

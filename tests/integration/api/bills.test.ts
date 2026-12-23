@@ -83,7 +83,19 @@ describe('GET /api/bills', () => {
     // Default mock returns
     mockPrisma.transaction.findMany.mockResolvedValue([])
     mockPrisma.billPayment.findFirst.mockResolvedValue(null)
-    mockPrisma.origin.findMany.mockResolvedValue([])
+    mockPrisma.origin.findMany.mockResolvedValue([{ name: 'Nubank' }, { name: 'Itau' }])
+  })
+
+  it('limita a leitura legada ao cartão escolhido sem presumir o vencimento', async () => {
+    const response = await GET(createRequest('http://localhost/api/bills'))
+    const data = await response.json()
+    expect(data.bills).toHaveLength(6)
+    expect(data.bills[0].dueDate).toBeNull()
+    expect(mockPrisma.origin.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: testUser.id, spaceId: null, type: 'CREDIT_CARD' },
+    }))
+    expect(mockPrisma.transaction.findMany.mock.calls[0][0].where).toMatchObject({ origin: 'Nubank', spaceId: null })
+    expect((await GET(createRequest('http://localhost/api/bills?origin=Conta'))).status).toBe(404)
   })
 
   describe('basic bill structure', () => {
@@ -129,6 +141,7 @@ describe('GET /api/bills', () => {
   })
 
   it('subtracts refunds and leaves out payment and carryover transactions', async () => {
+    mockPrisma.origin.findMany.mockResolvedValueOnce([{ name: 'Cartão Exemplo' }])
     const base = { date: new Date(), type: 'EXPENSE', origin: 'Cartão Exemplo', categoryId: null, category: null, isInstallment: false, currentInstallment: null }
     mockPrisma.transaction.findMany.mockResolvedValueOnce([
       { ...base, id: 'purchase', description: 'Loja Exemplo', amount: -300 },

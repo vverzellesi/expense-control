@@ -208,6 +208,7 @@ describe("nome dos meses nas faturas", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2027, 3, 10, 12));
     try {
+      db.origin.push({ id: "card", type: "CREDIT_CARD", name: "Cartão", userId: "ana", spaceId: null });
       db.billPayment.push({ id: "p", billMonth: 3, billYear: 2027, origin: "Cartão", paymentType: "PARTIAL", amountCarried: 10, userId: "ana" });
       const { data } = await call(bills, "");
       expect(data.bills.map((bill: Row) => bill.label)).toContain("Março 2027");

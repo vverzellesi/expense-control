@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Money, MonthlyBars, type MonthValue } from "@/components/common";
 import { cn, formatCurrency } from "@/lib/utils";
-import { afterToday, previousLabel, totalLabel, type ExploreData } from "./explore-data";
+import { previousLabel, totalLabel, type ExploreData } from "./explore-data";
 
 export interface Fact {
   label: string;
@@ -36,10 +36,16 @@ function ComparisonSentence({ result }: Pick<ExploreData, "result">) {
 /** Total, comparação, números de apoio e as doze barras. */
 export function SpendingHero({ data, size, facts, note, barsLabel, onSelectMonth }: SpendingHeroProps) {
   const { result, bars, view } = data;
-  const later = afterToday(result);
-  const allFacts = later === 0
-    ? facts
-    : [...facts, { label: "Já lançado para depois de hoje", value: <Money value={later} currency={false} /> }];
+  const allFacts = [...facts];
+  if (result.pendingCount > 0) {
+    allFacts.unshift(
+      { label: "Confirmado", value: <Money value={result.confirmed} currency={false} /> },
+      { label: "Provisório · incluído", value: <Money value={result.pending} currency={false} /> },
+    );
+  }
+  if (result.period.status === "current" && result.scheduled !== 0) {
+    allFacts.push({ label: "Já lançado para depois de hoje", value: <Money value={result.scheduled} currency={false} /> });
+  }
 
   return (
     <section
@@ -47,7 +53,7 @@ export function SpendingHero({ data, size, facts, note, barsLabel, onSelectMonth
       className="flex flex-col border-b pb-6 pt-2 md:pb-9 md:pt-9 xl:grid xl:grid-cols-[336px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-14"
     >
       <div>
-        <p className="text-muted-foreground">{totalLabel(result.period)}</p>
+        <p className="text-muted-foreground">{totalLabel(result.period)}{result.pendingCount > 0 && " · registrado"}</p>
         <p className={cn("mt-0.5 md:mt-1", size === "hero" ? "mb-1.5 md:mb-2.5" : "mb-1.5 md:mb-2")}>
           <Money value={result.comparison.current} size={size} />
         </p>

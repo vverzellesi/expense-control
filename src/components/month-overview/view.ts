@@ -133,7 +133,14 @@ export function categoryRows(rows: ExploreGroupRow[]): ExploreGroupRow[] {
   ];
 }
 
+export const STATUS_LABELS = {
+  confirmed: "Confirmado",
+  projected: "Previsto",
+  missing: "Sem lançamento",
+} as const;
+
 export interface DueItem {
+  status?: keyof typeof STATUS_LABELS;
   id: string;
   title: string;
   /** Como "Fixa" ou "Parcela 4 de 10". */
@@ -145,51 +152,46 @@ export interface DueItem {
 
 const KIND_LABELS = { fixed: "Fixa", subscription: "Assinatura", installment: "Parcela" } as const;
 
-/**
- * O que falta no mês corrente. O total é o comprometido menos o cobrado, da própria API, que
- * já exclui fatura cujas compras contam como gasto.
- */
+/** Previsão de consumo. As hipóteses ficam separadas e não reduzem o gasto registrado. */
 export function dueThisMonth(
   commitments: CommitmentsResponse,
   today: Today
 ): { total: number; items: DueItem[] } {
-  const { currentMonth, months, installments, subscriptions, fixed, unlinkedCharges } = commitments;
+  const { currentMonth, months, installments, subscriptions, fixed, unlinkedCharges, forecast } = commitments;
   const month = months.find((item) => item.month === currentMonth);
+  const asOf = forecast?.asOf ?? isoDay(today, today.day);
   const inMonth = (date: string) => date.startsWith(currentMonth);
-  // unlinkedCharges não traz o estado: o que já foi cobrado tem data até hoje.
-  const pending = unlinkedCharges.filter(({ date }) => inMonth(date) && date > isoDay(today, today.day));
-
-  const items: DueItem[] = [
-    ...installments.flatMap(({ id, description, totalInstallments, parcels }) =>
-      parcels
-        .filter(({ status, date }) => status !== "charged" && inMonth(date))
-        .map(({ number, date, amount }) => ({
-          id: `${id}:${number}`,
-          title: description,
-          kind: `Parcela ${number} de ${totalInstallments}`,
-          date,
-          amount,
-        }))
-    ),
-    ...[...subscriptions, ...fixed]
-      .filter(({ nextChargeDate }) => inMonth(nextChargeDate))
-      .map(({ id, description, classification, nextChargeDate, monthlyAmount }) => ({
-        id,
-        title: description,
-        kind: KIND_LABELS[classification.kind],
-        date: nextChargeDate,
-        amount: monthlyAmount,
-      })),
-    ...pending.map(({ transactionId, description, kind, date, amount }) => ({
-      id: transactionId,
-      title: description,
-      kind: KIND_LABELS[kind],
-      date,
-      amount,
-    })),
-  ];
+  const review = new Set(forecast?.reviews?.map(({ recurringId }) => recurringId));
+  const estimate = (date: string) => date < asOf ? "missing" as const : "projected" as const;
+  const items: DueItem[] = [];
+  for (const { id, description, totalInstallments, parcels } of installments) {
+    for (const { number, date, amount, status } of parcels) {
+      if (status === "charged" || !inMonth(date) || amount <= 0) continue;
+      items.push({
+        id: `${id}:${number}`, title: description, kind: `Parcela ${number} de ${totalInstallments}`,
+        date, amount, status: status === "recorded" ? "confirmed" : estimate(date),
+      });
+    }
+  }
+  for (const { id, description, classification, nextChargeDate, monthlyAmount, charges } of [...subscriptions, ...fixed]) {
+    if (review.has(id)) continue;
+    const kind = KIND_LABELS[classification.kind];
+    const recorded = charges?.filter(({ date }) => inMonth(date));
+    if (recorded?.length) {
+      recorded.forEach(({ date, amount, isInstallment }, index) => {
+        if (!isInstallment && date > asOf) items.push({ id: `${id}:${index}`, title: description, kind, date, amount, status: "confirmed" });
+      });
+    } else if (inMonth(nextChargeDate)) {
+      items.push({ id, title: description, kind, date: nextChargeDate, amount: monthlyAmount, status: estimate(nextChargeDate) });
+    }
+  }
+  for (const { transactionId, description, kind, date, amount } of unlinkedCharges) {
+    if (inMonth(date) && date > asOf) {
+      items.push({ id: transactionId, title: description, kind: KIND_LABELS[kind], date, amount, status: "confirmed" });
+    }
+  }
   return {
-    total: month ? (toCents(month.total) - toCents(month.charged)) / 100 : 0,
+    total: forecast?.minimum ?? (month ? (toCents(month.total) - toCents(month.charged)) / 100 : 0),
     items: items.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount),
   };
 }

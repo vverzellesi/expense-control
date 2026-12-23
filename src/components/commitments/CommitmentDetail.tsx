@@ -213,7 +213,9 @@ function RecurringDetail({
   charges.sort((a, b) => b.date.localeCompare(a.date));
 
   const month = monthName(parseMonth(data.currentMonth));
+  const review = data.forecast?.reviews.find(({ recurringId }) => recurringId === item.id);
   const isPending =
+    !review &&
     item.nextChargeDate.startsWith(data.currentMonth) &&
     !item.lastChargeDate?.startsWith(data.currentMonth) &&
     !charges.some(({ date }) => date.startsWith(data.currentMonth));
@@ -256,7 +258,7 @@ function RecurringDetail({
       title={item.description}
       description={item.classification.kind === "subscription" ? "Assinatura" : "Conta fixa"}
       footer={
-        canEdit && (
+        canEdit && !review && (
           <div className="flex flex-wrap items-center gap-2">
             {isPending && record?.autoGenerate && launchAmount === null && (
               <Button
@@ -287,9 +289,15 @@ function RecurringDetail({
         <span className="ml-2 text-muted-foreground">por mês</span>
       </p>
 
+      {review && (
+        <p className="mt-3 text-pretty">
+          <strong className="font-medium text-warning">Pode já ter sido pago.</strong>{" "}
+          Há um lançamento de <Money value={review.recordedAmount} /> em {formatDate(review.recordedDate)}. {review.reason}
+        </p>
+      )}
       {isOverdue && (
         <p className="mt-3 text-pretty">
-          <strong className="font-medium text-destructive">Vencida.</strong> O dia {item.dayOfMonth} já passou e nenhuma
+          <strong className="font-medium text-warning">Sem lançamento.</strong> O dia {item.dayOfMonth} já passou e nenhuma
           cobrança apareceu em {month}.
           {record && !record.autoGenerate && " Ela entra quando a fatura do cartão for importada."}
         </p>
@@ -386,7 +394,7 @@ function RecurringDetail({
   );
 }
 
-const PARCEL_STATUS = { charged: "paga", recorded: "a vencer", projected: "prevista" };
+const PARCEL_STATUS = { charged: "registrada", recorded: "confirmada", projected: "prevista" };
 
 function InstallmentDetail({
   item,
@@ -469,11 +477,11 @@ function InstallmentDetail({
       </p>
       <ComparisonBar value={item.currentInstallment} max={item.totalInstallments} className="mt-3" />
       <p className="mt-2 text-[13px] text-muted-foreground">
-        {item.currentInstallment} de {item.totalInstallments} parcelas pagas
+        {item.currentInstallment} de {item.totalInstallments} parcelas registradas
       </p>
       <Facts
         rows={[
-          ["Falta pagar", <Money key="remaining" value={item.remainingAmount} />],
+          ["Valor previsto", <Money key="remaining" value={item.remainingAmount} />],
           ["Última parcela", formatDate(item.endDate)],
           [
             `Libera a partir de ${monthInText(toMonthKey(shiftMonth(parseMonth(item.endMonth), 1)), data.currentMonth)}`,
@@ -484,13 +492,13 @@ function InstallmentDetail({
         ]}
       />
       <History title="A vencer" rows={history(open)} />
-      <History title="Já pagas" rows={history(paid)} />
+      <History title="Registradas" rows={history(paid)} />
 
       <Confirm
         open={confirming === "cancel"}
         onOpenChange={() => setConfirming(null)}
         title="Cancelar parcelas futuras?"
-        description={`As parcelas de ${item.description} que ainda não venceram saem do app. As já pagas continuam no histórico. Isso não cancela a compra na loja nem no cartão.`}
+        description={`As parcelas de ${item.description} que ainda não venceram saem do app. As já registradas continuam no histórico. Isso não cancela a compra na loja nem no cartão.`}
         confirmLabel="Cancelar parcelas"
         destructive
         onConfirm={() => run("cancel")}
@@ -499,7 +507,7 @@ function InstallmentDetail({
         open={confirming === "delete"}
         onOpenChange={() => setConfirming(null)}
         title="Excluir parcelamento?"
-        description={`Todas as parcelas de ${item.description} serão excluídas, inclusive as já pagas. Esta ação não pode ser desfeita.`}
+        description={`Todas as parcelas de ${item.description} serão excluídas, inclusive as já registradas. Esta ação não pode ser desfeita.`}
         confirmLabel="Excluir"
         destructive
         onConfirm={() => run("delete")}
