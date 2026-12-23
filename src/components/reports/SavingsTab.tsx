@@ -90,7 +90,7 @@ export function SavingsTab() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Sequência</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Sequência</CardTitle>
             <Flame className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -105,7 +105,7 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Melhor Mês</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Melhor Mês</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -120,7 +120,7 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Pior Mês</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Pior Mês</CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -135,7 +135,7 @@ export function SavingsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Média Mensal
             </CardTitle>
             <Target className="h-4 w-4 text-muted-foreground" />

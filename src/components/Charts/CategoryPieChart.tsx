@@ -34,9 +34,9 @@ export function CategoryPieChart({ data, onCategoryClick }: Props) {
         <Pie
           data={chartData}
           cx="50%"
-          cy={isMobile ? "36%" : "50%"}
-          innerRadius={isMobile ? 58 : 66}
-          outerRadius={isMobile ? 94 : 100}
+          cy={isMobile ? "42%" : "50%"}
+          innerRadius={isMobile ? 54 : 66}
+          outerRadius={isMobile ? 86 : 100}
           paddingAngle={2}
           dataKey="value"
           onClick={onCategoryClick ? (_data: unknown, index: number) => {

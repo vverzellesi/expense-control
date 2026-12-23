@@ -40,7 +40,7 @@ export function CategoryTrendLineChart({ categories, months }: Props) {
     <ResponsiveContainer width="100%" height={isMobile ? 280 : 320}>
       <LineChart
         data={data}
-        margin={isMobile ? { left: -10, right: 5 } : undefined}
+        margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis

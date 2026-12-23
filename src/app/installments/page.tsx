@@ -251,7 +251,7 @@ export default function InstallmentsPage() {
   }
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Parcelas</h1>
@@ -299,7 +299,7 @@ export default function InstallmentsPage() {
                     key={month}
                     className="rounded-md bg-muted/60 p-4 text-center"
                   >
-                    <div className="text-sm text-muted-foreground capitalize">{monthName}</div>
+                    <div className="text-sm text-muted-foreground first-letter:uppercase">{monthName}</div>
                     <div className="text-lg font-bold text-foreground">
                       {formatCurrency(futureSummary[month])}
                     </div>
@@ -346,8 +346,8 @@ export default function InstallmentsPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
-                        <div className="text-right">
+                      <div className="flex items-center justify-between gap-2 flex-shrink-0 sm:gap-4">
+                        <div className="whitespace-nowrap sm:text-right">
                           <div className="font-semibold">
                             {formatCurrency(inst.installmentAmount)} / parcela
                           </div>
@@ -456,8 +456,8 @@ export default function InstallmentsPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
-                        <div className="text-right">
+                      <div className="flex items-center justify-between gap-2 flex-shrink-0 sm:gap-4">
+                        <div className="whitespace-nowrap sm:text-right">
                           <div className="font-semibold">
                             {formatCurrency(Math.abs(t.amount))} / parcela
                           </div>

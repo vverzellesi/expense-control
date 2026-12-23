@@ -39,7 +39,7 @@ export function ProjectionChart({ data }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
-      <BarChart data={chartData} margin={isMobile ? { left: -10, right: 5, top: 15 } : { top: 15 }}>
+      <BarChart data={chartData} margin={isMobile ? { left: 0, right: 5, top: 15 } : { top: 15 }}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="monthLabel"

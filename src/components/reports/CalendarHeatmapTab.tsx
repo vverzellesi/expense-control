@@ -76,7 +76,7 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Maior Gasto</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Maior Gasto</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -93,7 +93,7 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Menor Gasto</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Menor Gasto</CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -110,7 +110,7 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Média Diária</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Média Diária</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -122,7 +122,7 @@ export function CalendarHeatmapTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Dias sem Gasto</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Dias sem Gasto</CardTitle>
             <Hash className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>

@@ -91,7 +91,7 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">Qtd:</span>
                   <span className="text-right font-medium">{origin.transactionCount}</span>
-                  <span className="text-muted-foreground">Media:</span>
+                  <span className="text-muted-foreground">Média:</span>
                   <span className="text-right font-medium">{formatCurrency(origin.averageExpense)}</span>
                   <span className="text-muted-foreground">%:</span>
                   <span className="text-right font-medium">{origin.percentage.toFixed(1)}%</span>
@@ -119,7 +119,7 @@ export function OriginsTab({ filterMonth, filterYear }: Props) {
                   <th className="pb-3 font-medium">Origem</th>
                   <th className="pb-3 font-medium text-right">Total</th>
                   <th className="pb-3 font-medium text-right">Qtd</th>
-                  <th className="pb-3 font-medium text-right">Media</th>
+                  <th className="pb-3 font-medium text-right">Média</th>
                   <th className="pb-3 font-medium text-right">%</th>
                 </tr>
               </thead>

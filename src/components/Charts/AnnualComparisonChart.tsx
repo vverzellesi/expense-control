@@ -32,7 +32,7 @@ export function AnnualComparisonChart({ data }: Props) {
     <ResponsiveContainer width="100%" height={isMobile ? 280 : 320}>
       <BarChart
         data={data}
-        margin={isMobile ? { left: -10, right: 5 } : undefined}
+        margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis

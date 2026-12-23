@@ -136,7 +136,7 @@ function FlexibilityView({
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Essenciais</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Essenciais</CardTitle>
             <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -153,7 +153,7 @@ function FlexibilityView({
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Negociáveis</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Negociáveis</CardTitle>
             <Scale className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -170,7 +170,7 @@ function FlexibilityView({
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Variáveis</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Variáveis</CardTitle>
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -188,7 +188,7 @@ function FlexibilityView({
         {flexBreakdown.unclassified > 0 && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="metric-label">Sem Classificação</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Sem Classificação</CardTitle>
               <HelpCircle className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -348,7 +348,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Despesas Fixas</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Despesas Fixas</CardTitle>
             <Lock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -360,7 +360,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Despesas Variáveis</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Despesas Variáveis</CardTitle>
             <Shuffle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -372,7 +372,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">% Fixas</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">% Fixas</CardTitle>
             <Percent className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -384,7 +384,7 @@ function BinaryView({ data }: { data: FixedVariableData }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Total</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>

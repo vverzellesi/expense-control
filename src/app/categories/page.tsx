@@ -209,7 +209,7 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Categorias</h1>

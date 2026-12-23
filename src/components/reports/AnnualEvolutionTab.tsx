@@ -81,7 +81,7 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total de Receitas
             </CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -98,7 +98,7 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total de Despesas
             </CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
@@ -115,7 +115,7 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Saldo Anual</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Saldo Anual</CardTitle>
             <Scale className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -134,8 +134,8 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
-              Variacao do Saldo
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Variação do Saldo
             </CardTitle>
             {balanceChange >= 0 ? (
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -210,7 +210,7 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="pb-2 font-medium text-muted-foreground">Mes</th>
+                  <th className="pb-2 font-medium text-muted-foreground">Mês</th>
                   <th className="pb-2 text-right font-medium text-muted-foreground">
                     Receita
                   </th>

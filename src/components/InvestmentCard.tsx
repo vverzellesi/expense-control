@@ -27,7 +27,7 @@ export function InvestmentCard({
     <Card className="flex flex-col">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-foreground truncate">
+          <h3 className="min-w-0 truncate font-semibold text-foreground">
             {investment.name}
           </h3>
           <InvestmentCategoryBadge

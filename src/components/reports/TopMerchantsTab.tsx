@@ -83,7 +83,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Estabelecimentos</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Estabelecimentos</CardTitle>
             <Hash className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -95,7 +95,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Total Gasto</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Gasto</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -107,7 +107,7 @@ export function TopMerchantsTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Maior Gasto</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Maior Gasto</CardTitle>
             <Store className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>

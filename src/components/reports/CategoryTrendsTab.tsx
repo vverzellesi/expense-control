@@ -76,7 +76,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Maior Crescimento
             </CardTitle>
             <TrendingUp className="h-4 w-4 text-warning" />
@@ -99,7 +99,7 @@ export function CategoryTrendsTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Maior Redução
             </CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />

@@ -82,7 +82,7 @@ export function NetWorthTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Patrimônio Líquido
             </CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
@@ -96,7 +96,7 @@ export function NetWorthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Saldo Acumulado
             </CardTitle>
             <Landmark className="h-4 w-4 text-muted-foreground" />
@@ -114,7 +114,7 @@ export function NetWorthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Investimentos
             </CardTitle>
             <PiggyBank className="h-4 w-4 text-muted-foreground" />
@@ -128,7 +128,7 @@ export function NetWorthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Variação Mensal
             </CardTitle>
             {changeIsPositive ? (

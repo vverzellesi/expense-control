@@ -39,7 +39,7 @@ export function InvestmentEvolutionChart({ data }: Props) {
     <ResponsiveContainer width="100%" height={isMobile ? 260 : 300}>
       <AreaChart
         data={chartData}
-        margin={isMobile ? { left: -10, right: 5 } : undefined}
+        margin={isMobile ? { left: 0, right: 5 } : undefined}
       >
         <defs>
           <linearGradient id="investEvoColorValue" x1="0" y1="0" x2="0" y2="1">

@@ -605,7 +605,7 @@ export default function SettingsPage() {
   );
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       <div>
         <h1 className="page-title">Configurações</h1>
         <p className="text-muted-foreground">Gerencie orçamentos e regras de categorização</p>

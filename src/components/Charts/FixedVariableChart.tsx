@@ -39,7 +39,7 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
 
   return (
     <ResponsiveContainer width="100%" height={isMobile ? 240 : 280}>
-      <AreaChart data={chartData} margin={isMobile ? { left: -10, right: 5 } : undefined}>
+      <AreaChart data={chartData} margin={isMobile ? { left: 0, right: 5 } : undefined}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="monthLabel"
@@ -92,7 +92,7 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
             <Area
               type="monotone"
               dataKey="variable"
-              name="Variaveis"
+              name="Variáveis"
               stackId="1"
               stroke="hsl(var(--chart-warning))"
               fill="hsl(var(--chart-warning))"
@@ -122,7 +122,7 @@ export function FixedVariableChart({ data, flexibilityData }: Props) {
             <Area
               type="monotone"
               dataKey="variable"
-              name="Variaveis"
+              name="Variáveis"
               stackId="1"
               stroke="hsl(var(--chart-warning))"
               fill="hsl(var(--chart-warning))"

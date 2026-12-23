@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -89,7 +89,7 @@ const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 const utilityClasses = cn(
-  "flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-8",
+  "flex min-h-9 w-full items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-8",
   focusRing
 );
 
@@ -102,6 +102,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const [alertCount, setAlertCount] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showBugReport, setShowBugReport] = useState(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     // Debounce: só refetcha se passou mais de 30s desde a última chamada.
@@ -161,6 +162,15 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-black/50 md:hidden" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
+            // O botão que abre o menu fica no MobileHeader, fora deste Dialog,
+            // então o foco precisa ser devolvido a ele manualmente.
+            onOpenAutoFocus={() => {
+              returnFocusRef.current = document.activeElement as HTMLElement | null;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              returnFocusRef.current?.focus();
+            }}
             className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] animate-drawer-in bg-card shadow-lg focus:outline-none md:hidden"
           >
             <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
@@ -240,7 +250,7 @@ function SidebarContent({
 
       {/* Em telas baixas, grupos e rodapé rolam juntos */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2">
-        <nav aria-label="Principal" className="space-y-4 py-2">
+        <nav aria-label="Principal" className="space-y-3 pb-1 pt-1 md:space-y-4 md:py-2">
           {groups.map((group, index) => (
             <div key={group.name}>
               <h2
@@ -259,7 +269,7 @@ function SidebarContent({
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex min-h-11 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors md:min-h-9",
+                          "flex min-h-10 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors md:min-h-9",
                           focusRing,
                           active
                             ? "bg-primary-soft text-primary"
@@ -285,10 +295,10 @@ function SidebarContent({
           ))}
         </nav>
 
-        <div className="mt-auto space-y-1 pt-3">
+        <div className="mt-auto space-y-1 pt-2">
           <PendingInvites />
-          <nav aria-label="Utilitários" className="border-t pt-2">
-            <ul className="grid grid-cols-2 gap-x-1">
+          <nav aria-label="Utilitários" className="border-t pt-1.5">
+            <ul className="grid grid-cols-[5fr_6fr]">
               {utilityItems.map((item) => (
                 <li key={item.href}>
                   <Link

@@ -5,7 +5,6 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -25,6 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { InvestmentCategoryBadge } from "@/components/InvestmentCategoryBadge";
 import { useToast } from "@/components/ui/use-toast";
 import { formatCurrency, formatDate, toLocalDateString } from "@/lib/utils";
 import {
@@ -283,7 +283,7 @@ export default function InvestmentDetailPage() {
       : 0;
 
   return (
-    <div className="space-y-6 px-4 md:px-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -297,12 +297,10 @@ export default function InvestmentDetailPage() {
               {investment.name}
             </h1>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <Badge
-                style={{ backgroundColor: investment.category.color }}
-                className="text-white"
-              >
-                {investment.category.name}
-              </Badge>
+              <InvestmentCategoryBadge
+                name={investment.category.name}
+                color={investment.category.color}
+              />
               {investment.broker && (
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <Building2 className="h-4 w-4" />
@@ -456,7 +454,7 @@ export default function InvestmentDetailPage() {
         </Button>
         <Button
           variant="outline"
-          className="min-h-[44px] text-destructive border-destructive/30 hover:bg-destructive-soft"
+          className="min-h-[44px]"
           onClick={() => setWithdrawDialogOpen(true)}
         >
           <Minus className="mr-2 h-4 w-4" />

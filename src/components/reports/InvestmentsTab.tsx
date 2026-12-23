@@ -119,7 +119,7 @@ export function InvestmentsTab() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Valor Total</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Valor Total</CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -137,7 +137,7 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total Investido
             </CardTitle>
             <PiggyBank className="h-4 w-4 text-muted-foreground" />
@@ -151,7 +151,7 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Retorno Total</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Retorno Total</CardTitle>
             {isPositiveReturn ? (
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             ) : (
@@ -171,7 +171,7 @@ export function InvestmentsTab() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Retorno %</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Retorno %</CardTitle>
             {isPositiveReturn ? (
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             ) : (

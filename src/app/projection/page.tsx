@@ -115,7 +115,7 @@ export default function ProjectionPage() {
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Parcelas
             </CardTitle>
             <CreditCard className="h-4 w-4 text-muted-foreground" />
@@ -133,7 +133,7 @@ export default function ProjectionPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Despesas Recorrentes
             </CardTitle>
             <RefreshCw className="h-4 w-4 text-muted-foreground" />
@@ -151,7 +151,7 @@ export default function ProjectionPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Saldo Projetado
             </CardTitle>
             {data?.totals.netProjectedBalance !== undefined &&

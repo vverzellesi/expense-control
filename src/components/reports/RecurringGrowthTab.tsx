@@ -85,7 +85,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Custo Mensal Total
             </CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
@@ -102,7 +102,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Aumentaram</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Aumentaram</CardTitle>
             <TrendingUp className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
@@ -117,7 +117,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Diminuíram</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Diminuíram</CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -132,7 +132,7 @@ export function RecurringGrowthTab({ filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Crescimento Médio
             </CardTitle>
             <BarChart3 className="h-4 w-4 text-muted-foreground" />

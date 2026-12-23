@@ -70,7 +70,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total de Receitas
             </CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -84,7 +84,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total de Despesas
             </CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
@@ -98,7 +98,7 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="metric-label">Saldo do Mês</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Saldo do Mês</CardTitle>
           </CardHeader>
           <CardContent>
             <div
