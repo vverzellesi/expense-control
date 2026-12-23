@@ -55,7 +55,7 @@ export default function ProjectionPage() {
     const names = [
       "Janeiro",
       "Fevereiro",
-      "Marco",
+      "Março",
       "Abril",
       "Maio",
       "Junho",

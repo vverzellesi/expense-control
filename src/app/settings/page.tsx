@@ -971,7 +971,7 @@ export default function SettingsPage() {
                 <div className="space-y-3">
                   {savingsHistory.map((record) => {
                     const monthNames = [
-                      "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+                      "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
                       "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
                     ];
                     const monthName = monthNames[record.month - 1];
