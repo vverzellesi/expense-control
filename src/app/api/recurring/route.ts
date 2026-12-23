@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { ownTransactionsOnly, visibleRecurring } from "@/lib/space-access";
+import { visibleTransactionsOnly, visibleRecurring } from "@/lib/space-access";
 
 export async function GET() {
   try {
@@ -12,7 +12,7 @@ export async function GET() {
       include: {
         category: true,
         transactions: {
-          where: ownTransactionsOnly(ctx),
+          where: visibleTransactionsOnly(ctx),
           orderBy: { date: "desc" },
           take: 12, // Last 12 transactions
         },

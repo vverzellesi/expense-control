@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { getBillCycle } from "@/lib/date-utils";
-import { canViewIncomes, seesOnlyOwn, type AccessContext } from "@/lib/space-access";
+import { canSeeTransaction, canViewIncomes, seesOnlyOwn, type AccessContext } from "@/lib/space-access";
 import {
   buildSpendingLedger,
   DEFAULT_CLOSING_DAY,
@@ -31,6 +31,7 @@ export const SPENDING_SELECT = {
   investmentTransaction: { select: { id: true } },
   pluggyLinks: { select: { creditKind: true } },
   createdByUserId: true,
+  isPrivate: true,
 } as const;
 
 const BILL_PAYMENT_SELECT = {
@@ -56,19 +57,24 @@ export function billPaymentOwner(ctx: SpendingContext) {
 
 /**
  * Aplica as permissões do espaço depois das regras de gasto, para que o valor de cada
- * lançamento seja igual para todos os membros. O detalhe das faturas inclui compras de
- * outras pessoas, por isso não vai para quem só vê os próprios lançamentos.
+ * lançamento seja igual para todos os membros. O detalhe da fatura soma todas as compras do
+ * cartão, por isso não vai para quem não pode ver alguma delas.
  */
 function visibleLedger(
   ctx: SpendingContext,
   ledger: SpendingLedger,
-  transactions: Array<{ id: string; createdByUserId: string | null }>
+  transactions: Array<{ id: string; origin: string; createdByUserId: string | null; isPrivate: boolean }>
 ): SpendingLedger {
   const incomes = canViewIncomes(ctx) ? ledger.incomes : [];
-  if (!seesOnlyOwn(ctx)) return { ...ledger, incomes };
-  const ownIds = new Set(transactions.filter((t) => t.createdByUserId === ctx.userId).map(({ id }) => id));
-  const isOwn = ({ transaction }: LedgerEntry) => ownIds.has(transaction.id);
-  return { expenses: ledger.expenses.filter(isOwn), incomes: incomes.filter(isOwn), billEvents: [] };
+  const hidden = transactions.filter((transaction) => !canSeeTransaction(ctx, transaction));
+  const hiddenIds = new Set(hidden.map(({ id }) => id));
+  const hiddenOrigins = new Set(hidden.map(({ origin }) => origin));
+  const isVisible = ({ transaction }: LedgerEntry) => !hiddenIds.has(transaction.id);
+  return {
+    expenses: ledger.expenses.filter(isVisible),
+    incomes: incomes.filter(isVisible),
+    billEvents: seesOnlyOwn(ctx) ? [] : ledger.billEvents.filter(({ origin }) => !hiddenOrigins.has(origin)),
+  };
 }
 
 /**
@@ -133,5 +139,5 @@ export async function loadSpending(
     select: SPENDING_SELECT,
   });
   const ledger = buildSpendingLedger({ transactions, billPayments, cardActivity, origins, defaultClosingDay });
-  return visibleLedger(ctx, ledger, transactions);
+  return visibleLedger(ctx, ledger, [...transactions, ...cardActivity]);
 }

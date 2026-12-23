@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError, forbiddenResponse } from "@/lib/auth-utils";
+import { withoutOthersPrivate } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function GET(
@@ -12,7 +13,7 @@ export async function GET(
 
     const { id } = await params;
     const transaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
       include: {
         category: true,
         categoryTag: true,
@@ -73,7 +74,7 @@ export async function PUT(
 
     // Verify transaction belongs to user/space before updating
     const existingTransaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
     });
 
     if (!existingTransaction) {
@@ -155,7 +156,7 @@ export async function DELETE(
 
     // Verify transaction belongs to user/space before deleting
     const existingTransaction = await prisma.transaction.findFirst({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...ctx.ownerFilter, ...withoutOthersPrivate(ctx) },
     });
 
     if (!existingTransaction) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
-import { requireInvestmentAccess } from "@/lib/space-access";
+import { canSeeTransaction, requireInvestmentAccess } from "@/lib/space-access";
 
 export async function GET(
   request: NextRequest,
@@ -36,7 +36,13 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(investment);
+    return NextResponse.json({
+      ...investment,
+      transactions: investment.transactions.map((item) => ({
+        ...item,
+        linkedTransaction: item.linkedTransaction && canSeeTransaction(ctx, item.linkedTransaction) ? item.linkedTransaction : null,
+      })),
+    });
   } catch (error) {
     return handleApiError(error, "buscar investimento");
   }

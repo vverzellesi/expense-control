@@ -134,10 +134,10 @@ export async function GET(request: NextRequest) {
     const actualExpenses = totalOf(currentMonthExpenses);
     const actualIncome = totalOf(currentMonthIncomes);
 
-    // Find which recurring expenses have already been charged this month
+    // Find which recurring expenses have already been charged this month, by anyone in the space
     const chargedRecurring = await prisma.transaction.findMany({
       where: {
-        ...visibleTransactions(ctx),
+        ...ctx.ownerFilter,
         deletedAt: null,
         recurringExpenseId: { not: null },
         date: { gte: startOfCurrentMonth, lte: endOfCurrentMonth },

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { seesOnlyOwn, visibleTransactions } from "@/lib/space-access";
+import { isInSpace, visibleTransactions } from "@/lib/space-access";
 
 // GET - List deleted transactions
 export async function GET() {
@@ -53,12 +53,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    if (seesOnlyOwn(ctx) && !(await prisma.transaction.findFirst({ where: { id, ...visibleTransactions(ctx) }, select: { id: true } }))) {
+    if (isInSpace(ctx) && !(await prisma.transaction.findFirst({ where: { ...visibleTransactions(ctx), id }, select: { id: true } }))) {
       return NextResponse.json({ error: "Transação não encontrada" }, { status: 404 });
     }
 
     const transaction = await prisma.transaction.update({
-      where: { id, ...visibleTransactions(ctx) },
+      where: { ...visibleTransactions(ctx), id },
       data: { deletedAt: null },
       include: {
         category: true,
@@ -92,13 +92,13 @@ export async function DELETE(request: NextRequest) {
     const cleanOld = searchParams.get("cleanOld");
 
     if (id) {
-      if (seesOnlyOwn(ctx) && !(await prisma.transaction.findFirst({ where: { id, ...visibleTransactions(ctx) }, select: { id: true } }))) {
+      if (isInSpace(ctx) && !(await prisma.transaction.findFirst({ where: { ...visibleTransactions(ctx), id }, select: { id: true } }))) {
         return NextResponse.json({ error: "Transação não encontrada" }, { status: 404 });
       }
 
       // Delete specific transaction permanently
       await prisma.transaction.delete({
-        where: { id, ...visibleTransactions(ctx) },
+        where: { ...visibleTransactions(ctx), id },
       });
       return NextResponse.json({ success: true, message: "Transação excluída permanentemente" });
     }

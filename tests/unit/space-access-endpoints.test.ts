@@ -85,7 +85,7 @@ vi.mock("@/lib/db", () => {
       findMany: async (query?: { where?: Row }) => find(query),
       findFirst,
       findUnique: async ({ where, ...rest }: { where: Row }) => {
-        const compound = Object.values(where).find((value) => value !== null && typeof value === "object") as Row | undefined;
+        const compound = Object.entries(where).find(([field]) => field.endsWith("_userId"))?.[1] as Row | undefined;
         return findFirst({ where: compound ?? where, ...rest });
       },
       aggregate: async ({ where }: { where: Row }) => ({
@@ -144,7 +144,7 @@ function add(owner: string, description: string, overrides: Row = {}): Row {
     id: `${owner}-${db.transaction.length + 1}`, description: `${description} ${owner}`, amount: -100, date: noon(12, 10),
     type: "EXPENSE", origin: "Cartão Exemplo", categoryId: "compras", category: shopping, isFixed: false, isInstallment: false,
     installmentId: null, currentInstallment: null, totalInstallments: null, recurringExpenseId: null, installment: null,
-    investmentTransaction: null, pluggyLinks: [], deletedAt: null, userId: owner, createdByUserId: owner, spaceId: "space-1",
+    investmentTransaction: null, pluggyLinks: [], deletedAt: null, isPrivate: false, userId: owner, createdByUserId: owner, spaceId: "space-1",
     ...overrides,
   };
   db.transaction.push(row);
@@ -237,7 +237,7 @@ describe("permissões do espaço nos endpoints de leitura", () => {
     db.budget.push({ categoryId: "compras", category: shopping, amount: 10, isActive: true, spaceId: "space-1" });
     db.investment.push({
       id: "inv", name: "Reserva ana", categoryId: "renda-fixa", category: { name: "Renda Fixa", color: "#222222" }, currentValue: 700000,
-      totalInvested: 600000, totalWithdrawn: 0, goalAmount: null, userId: "ana", spaceId: "space-1",
+      totalInvested: 600000, totalWithdrawn: 0, goalAmount: null, transactions: [], userId: "ana", spaceId: "space-1",
     });
     db.settings.push({ key: "savingsGoal", value: "100", userId: "leo" }, { key: "savingsGoal", value: "100", userId: "ana" });
   });

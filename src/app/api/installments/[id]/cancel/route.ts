@@ -13,7 +13,7 @@ export async function POST(
 
     // Verify installment exists and belongs to user
     const installment = await prisma.installment.findUnique({
-      where: { id, ...editableInstallments(ctx) },
+      where: { ...editableInstallments(ctx), id },
       include: {
         transactions: {
           orderBy: { currentInstallment: "asc" },

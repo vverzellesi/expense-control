@@ -150,6 +150,7 @@ export async function POST(
         // Map category to space equivalent, or null if no match
         categoryId: txn.categoryId ? categoryMap.get(txn.categoryId) ?? null : null,
         createdByUserId: userId,
+        isPrivate: txn.isPrivate,
       }))
 
       let copiedCount = 0

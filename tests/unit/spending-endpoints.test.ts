@@ -44,6 +44,7 @@ vi.mock("@/lib/db", () => {
   const matches = (row: Row, where: Row = {}): boolean =>
     Object.entries(where).every(([field, condition]) => {
       if (condition === undefined || field === "user") return true;
+      if (field === "OR") return (condition as Row[]).some((option) => matches(row, option));
       const value = comparable(row[field] ?? null) as number;
       if (condition === null || typeof condition !== "object" || condition instanceof Date) {
         return value === comparable(condition);
@@ -101,7 +102,7 @@ function add(overrides: Row = {}): Row {
     id: `t${db.transaction.length + 1}`, description: "Loja Exemplo", amount: -100, date: noon(2026, 11, 10), type: "EXPENSE",
     origin: "Conta Exemplo", categoryId: "compras", category: compras, isFixed: false, isInstallment: false, installmentId: null,
     currentInstallment: null, totalInstallments: null, recurringExpenseId: null, installment: null, investmentTransaction: null,
-    pluggyLinks: [], deletedAt: null, userId: "user-1", spaceId: null, ...overrides,
+    pluggyLinks: [], deletedAt: null, isPrivate: false, userId: "user-1", spaceId: null, ...overrides,
   };
   db.transaction.push(row);
   return row;

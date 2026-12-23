@@ -147,7 +147,7 @@ function addTransaction(id: string, owner: string, overrides: Row = {}) {
   db.transaction.push({
     id, description: `Loja ${owner}`, amount: -100, date: noon(2026, 12, 10), type: "EXPENSE", origin: "Cartão", categoryId: null,
     isFixed: false, isInstallment: false, installmentId: null, currentInstallment: null, totalInstallments: null, recurringExpenseId: null,
-    deletedAt: null, userId: owner, createdByUserId: owner, spaceId: "space-1", ...overrides,
+    deletedAt: null, isPrivate: false, userId: owner, createdByUserId: owner, spaceId: "space-1", ...overrides,
   });
 }
 

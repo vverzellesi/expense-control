@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { endOfBusinessToday } from "@/lib/date-utils";
 import { groupStandaloneParcels, summarizePurchase, type PurchaseSummary } from "@/lib/installment-schedule";
-import { ownTransactionsOnly, visibleInstallments, visibleTransactions, type AccessContext } from "@/lib/space-access";
+import { visibleTransactionsOnly, visibleInstallments, visibleTransactions, type AccessContext } from "@/lib/space-access";
 
 const PARCEL_SELECT = { date: true, amount: true, currentInstallment: true } as const;
 
@@ -16,7 +16,7 @@ export async function loadInstallmentPurchases(ctx: AccessContext): Promise<Purc
         description: true,
         totalInstallments: true,
         installmentAmount: true,
-        transactions: { where: { ...ownTransactionsOnly(ctx), deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
+        transactions: { where: { ...visibleTransactionsOnly(ctx), deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
       },
     }),
     prisma.transaction.findMany({
