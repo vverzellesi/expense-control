@@ -1,8 +1,11 @@
 /** Exploração do gasto por categoria, conta, estabelecimento e lançamento. Sem banco. */
+import { UNCATEGORIZED_ID } from "@/lib/constants";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, type Parcel, type StandaloneParcel } from "@/lib/installment-schedule";
 import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import {
+  billEvidenceOf,
+  type BillEvent,
   categoryOf,
   countPurchases,
   entriesBetween,
@@ -104,7 +107,7 @@ export interface ExploreResult {
   comparison: Comparison;
   rows: ExploreGroupRow[] | ExplorePurchaseRow[];
   /** Meses até o mês em que o período termina, com os mesmos filtros. */
-  series: Array<{ month: number; year: number; total: number; status: PeriodStatus }>;
+  series: Array<{ month: number; year: number; total: number; status: PeriodStatus; hasAdjustment: boolean; hasUndetailedBills: boolean }>;
 }
 
 type Purchase = ReturnType<typeof perTransaction>[number];
@@ -216,6 +219,8 @@ function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
 }
 
 export interface ExploreOptions {
+  /** Eventos visíveis da mesma consulta, já filtrados por conta e categoria identificada. */
+  billEvents?: BillEvent[] | null;
   period: DateRange;
   level: ExploreLevel;
   filters: ExploreFilters;
@@ -226,8 +231,11 @@ export interface ExploreOptions {
 /** loaded precisa cobrir exploreRange. Categoria e estabelecimento são filtrados aqui; origem, na consulta. */
 export function buildExplore(
   loaded: SpendingEntry[],
-  { period, level, filters, seriesMonths, now = new Date() }: ExploreOptions
+  { billEvents, period, level, filters, seriesMonths, now = new Date() }: ExploreOptions
 ): ExploreResult {
+  // O evento não identifica o estabelecimento. Sem categoria também é um filtro
+  // aplicado só aqui, depois da consulta, sem vínculo seguro com o pagamento.
+  const events = filters.merchant || filters.categoryId === UNCATEGORIZED_ID ? [] : billEvents ?? [];
   const selected = loaded.filter(
     (entry) =>
       (!filters.categoryId || categoryOf(entry.transaction).categoryId === filters.categoryId) &&
@@ -259,11 +267,14 @@ export function buildExplore(
     series: Array.from({ length: seriesMonths }, (_, i) => {
       const range = getMonthBoundaries(endYear, endMonth - seriesMonths + 1 + i);
       const interval = comparisonWindow(range, now);
+      const { hasAdjustment, hasUndetailedBills } = billEvidenceOf(events, ...interval.current);
       return {
         month: range[0].getMonth() + 1,
         year: range[0].getFullYear(),
         total: totalOf(entriesBetween(selected, ...interval.current)),
         status: interval.status,
+        hasAdjustment,
+        hasUndetailedBills,
       };
     }),
   };

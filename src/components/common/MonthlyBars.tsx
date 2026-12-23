@@ -16,6 +16,7 @@ export interface MonthlyBarsProps {
    * estreitas, sem repetir rótulos iguais seguidos. Acima disso, elas mostram só a inicial do mês.
    */
   showValues?: boolean;
+  renderMarker?: (index: number) => React.ReactNode;
   className?: string;
 }
 
@@ -38,6 +39,7 @@ export function MonthlyBars({
   onSelect,
   label = "Gasto por mês",
   showValues = false,
+  renderMarker,
   className,
 }: MonthlyBarsProps) {
   const max = Math.max(0, ...months.map((month) => month.value));
@@ -118,7 +120,7 @@ export function MonthlyBars({
         const itemClass = "group flex h-full w-full flex-col";
 
         return (
-          <li key={`${year}-${month}`} className="min-w-0 flex-1">
+          <li key={`${year}-${month}`} className={cn("min-w-0 flex-1", renderMarker && "relative pb-11 md:pb-7")}>
             {onSelect ? (
               <button
                 type="button"
@@ -138,6 +140,7 @@ export function MonthlyBars({
                 <span className="contents" aria-hidden="true">{content}</span>
               </div>
             )}
+            {renderMarker?.(index)}
           </li>
         );
       })}

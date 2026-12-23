@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { AnnualComparisonChart } from "@/components/Charts/AnnualComparisonChart";
+import { ReportBillMarkers, type BillFlags } from "@/components/spending/BillMarker";
 import { formatCurrency } from "@/lib/utils";
 
-interface MonthData {
+interface MonthData extends BillFlags {
+  prevHasAdjustment: boolean;
+  prevHasUndetailedBills: boolean;
   month: number;
   monthLabel: string;
   income: number;
@@ -36,20 +39,24 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchData() {
       try {
         setLoading(true);
-        const res = await fetch(`/api/reports/annual?year=${filterYear}`);
+        const res = await fetch(`/api/reports/annual?year=${filterYear}`, { signal: controller.signal });
         if (!res.ok) throw new Error("Fetch failed");
         const json = await res.json();
         setData(json);
       } catch (error) {
+        if (controller.signal.aborted) return;
+        setData(null);
         console.error("Error fetching annual data:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     fetchData();
+    return () => controller.abort();
   }, [filterYear]);
 
   if (loading) {
@@ -99,8 +106,15 @@ export function AnnualEvolutionTab({ filterYear }: Props) {
 
       {/* Chart */}
       <Section>
-        <SectionHeader>
-          <SectionTitle>Comparativo anual</SectionTitle>
+        <SectionHeader className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-0">
+          <SectionTitle className="shrink-0">Comparativo anual</SectionTitle>
+          <ReportBillMarkers months={[
+            ...data.months.map((m) => ({ ...m, year: Number(filterYear) })),
+            ...data.months.map((m) => ({
+              month: m.month, year: Number(filterYear) - 1,
+              hasAdjustment: m.prevHasAdjustment, hasUndetailedBills: m.prevHasUndetailedBills,
+            })),
+          ]} />
         </SectionHeader>
         <SectionContent>
           {data.months.some((m) => m.income > 0 || m.expense > 0) ? (

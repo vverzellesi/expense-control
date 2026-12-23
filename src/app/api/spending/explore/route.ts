@@ -37,11 +37,11 @@ export async function GET(request: NextRequest) {
       return badRequest(`seriesMonths deve ser um número de 0 a ${MAX_SERIES_MONTHS}`);
     }
 
-    const { expenses } = await loadVisibleSpending(ctx, ...exploreRange(period, seriesMonths, now), {
+    const { expenses, billEvents } = await loadVisibleSpending(ctx, ...exploreRange(period, seriesMonths, now), {
       ...(filters.origins.length > 0 && { origins: filters.origins }),
       ...(filters.categoryId && filters.categoryId !== UNCATEGORIZED_ID && { categoryIds: [filters.categoryId] }),
     });
-    return NextResponse.json(buildExplore(expenses, { period, level: level as ExploreLevel, filters, seriesMonths, now }));
+    return NextResponse.json(buildExplore(expenses, { billEvents, period, level: level as ExploreLevel, filters, seriesMonths, now }));
   } catch (error) {
     return handleApiError(error, "explorar os gastos");
   }

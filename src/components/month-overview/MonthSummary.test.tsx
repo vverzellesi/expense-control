@@ -1,3 +1,5 @@
+import { buildExplore } from "@/lib/spending-views/explore";
+import { getMonthBoundaries } from "@/lib/date-utils";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildSpendingLedger } from "@/lib/spending";
@@ -146,4 +148,47 @@ it("mantém os centavos e separa encargos do principal do mesmo lançamento", ()
   const panel = screen.getByRole("dialog");
   expect(panel).toHaveTextContent(/Saldo anterior.*6,03/);
   expect(panel).not.toHaveTextContent("60,00");
+});
+
+it("foca o ajuste quando a seção chega depois da navegação pelo histórico", () => {
+  history.replaceState(null, "", "#ajustes-fatura");
+  try {
+    render(<MonthDetails overview={overview(60)} />);
+    expect(screen.getByRole("region", { name: "Ajustes de fatura" })).toHaveFocus();
+  } finally {
+    history.replaceState(null, "", location.pathname);
+  }
+});
+
+it.each([60, 75])("confere a divisão e o histórico no mesmo corte com estorno e fatura de %i", (payment) => {
+  const now = new Date("2026-12-23T18:00:00Z");
+  const transactions = [
+    { ...base, id: "compra", description: "Loja", origin: "Cartão", amount: -60 },
+    { ...base, id: "pago", description: "Pagamento Fatura", origin: "Cartão", amount: -payment },
+    { ...base, id: "fixa", description: "Internet", amount: -20.45, isFixed: true },
+    { ...base, id: "estorno", description: "Estorno da loja", type: "INCOME", amount: 5.12 },
+    { ...base, id: "futuro", description: "Curso", amount: -90, date: new Date(2026, 11, 24, 12) },
+  ];
+  const ledger = buildSpendingLedger({
+    transactions, cardActivity: transactions,
+    origins: [{ name: "Cartão", type: "CREDIT_CARD", billingCycleDay: 13 }],
+  });
+  const month = buildMonthOverview(ledger, [], { year: 2026, month: 12, now });
+  const explore = buildExplore(ledger.expenses, {
+    now, period: getMonthBoundaries(2026, 12), seriesMonths: 12, level: "category",
+    filters: { categoryId: null, merchant: null, origins: [] }, billEvents: ledger.billEvents,
+  });
+  const cents = month.breakdown.reduce((sum, part) => sum + Math.round(part.current * 100), 0);
+  expect(cents).toBe(payment * 100 + 2045 - 512);
+  expect(month.totals.expense).toBe(cents / 100);
+  expect(explore.total).toBe(month.totals.expense);
+  expect(explore.comparison.current).toBe(month.totals.expense);
+  expect(explore.series.at(-1)).toMatchObject({
+    total: month.totals.expense, hasAdjustment: true, hasUndetailedBills: payment > 60,
+  });
+  render(<><MonthSummary overview={month} /><MonthDetails overview={month} /></>);
+  expect(screen.getByText("Divisão do gasto")).toBeVisible();
+  expect(screen.getByRole("link", { name: /Ajuste de fatura/ })).toHaveClass(
+    payment > 60 ? "text-warning" : "text-muted-foreground"
+  );
 });

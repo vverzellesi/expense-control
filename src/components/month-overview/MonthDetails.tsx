@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { labels as segmentLabels } from "@/components/bill-composition/labels";
 import Link from "next/link";
 import { DetailPanel, List, ListRow, Money, monthName } from "@/components/common";
@@ -54,11 +54,16 @@ function Amount({ label, amount }: { label: string; amount: number }) {
 }
 
 function BillAdjustments({ evidence }: { evidence: BillEvidence }) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // A âncora ainda não existe enquanto o mês carrega.
+    if (window.location.hash === "#ajustes-fatura") section.current?.focus();
+  }, []);
   if (!evidence.hasAdjustment && !evidence.hasUndetailedBills) return null;
   const cards = new Map(evidence.bills.map(({ origin, billMonth: month, billYear: year }) =>
     [origin + monthQuery({ month, year }), { origin, period: { month, year } }]));
   return (
-    <section id="ajustes-fatura" tabIndex={-1} aria-label="Ajustes de fatura" className="scroll-mt-6 text-sm">
+    <section ref={section} id="ajustes-fatura" tabIndex={-1} aria-label="Ajustes de fatura" className="scroll-mt-6 text-sm">
       <h3 className="mb-2 font-medium">Ajustes de fatura</h3>
       <Amount label="Desconsiderado para evitar duplicidade" amount={evidence.ignoredTotal} />
       <Amount label="Fatura sem detalhe · incluída no gasto" amount={evidence.undetailedTotal} />
