@@ -36,13 +36,7 @@ const config: Config = {
         },
         warning: {
           DEFAULT: "hsl(var(--warning) / <alpha-value>)",
-          foreground: "hsl(var(--warning-foreground) / <alpha-value>)",
           soft: "hsl(var(--warning-soft) / <alpha-value>)",
-        },
-        info: {
-          DEFAULT: "hsl(var(--info) / <alpha-value>)",
-          foreground: "hsl(var(--info-foreground) / <alpha-value>)",
-          soft: "hsl(var(--info-soft) / <alpha-value>)",
         },
         muted: {
           DEFAULT: "hsl(var(--muted) / <alpha-value>)",
@@ -60,20 +54,15 @@ const config: Config = {
           DEFAULT: "hsl(var(--card) / <alpha-value>)",
           foreground: "hsl(var(--card-foreground) / <alpha-value>)",
         },
+        sidebar: "hsl(var(--sidebar) / <alpha-value>)",
         chart: {
-          income: "hsl(var(--chart-income) / <alpha-value>)",
-          expense: "hsl(var(--chart-expense) / <alpha-value>)",
-          balance: "hsl(var(--chart-balance) / <alpha-value>)",
-          fixed: "hsl(var(--chart-fixed) / <alpha-value>)",
-          installment: "hsl(var(--chart-installment) / <alpha-value>)",
-          variable: "hsl(var(--chart-variable) / <alpha-value>)",
-          warning: "hsl(var(--chart-warning) / <alpha-value>)",
+          current: "hsl(var(--chart-current) / <alpha-value>)",
+          compare: "hsl(var(--chart-compare) / <alpha-value>)",
+          track: "hsl(var(--chart-track) / <alpha-value>)",
         },
       },
       boxShadow: {
-        sm: "var(--shadow-sm)",
-        md: "var(--shadow-md)",
-        lg: "var(--shadow-lg)",
+        float: "var(--shadow-float)",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -93,16 +82,21 @@ const config: Config = {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
-        "drawer-in": {
-          from: { transform: "translateX(-100%)" },
+        "panel-right-in": {
+          from: { transform: "translateX(100%)" },
           to: { transform: "translateX(0)" },
+        },
+        "panel-bottom-in": {
+          from: { transform: "translateY(100%)" },
+          to: { transform: "translateY(0)" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "fade-in": "fade-in 0.2s ease-out",
-        "drawer-in": "drawer-in 0.2s ease-out",
+        "panel-right-in": "panel-right-in 0.2s ease-out",
+        "panel-bottom-in": "panel-bottom-in 0.2s ease-out",
       },
     },
   },

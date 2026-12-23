@@ -3,20 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
-        default:
-          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive-soft text-destructive",
-        positive: "border-transparent bg-positive-soft text-positive",
-        warning: "border-transparent bg-warning-soft text-warning",
-        info: "border-transparent bg-info-soft text-info",
-        outline: "text-foreground",
+        default: "border-transparent bg-muted text-foreground",
+        secondary: "border-transparent bg-muted text-muted-foreground",
+        // Estados aparecem como texto. O fundo colorido fica para um aviso por tela.
+        positive: "border-transparent px-0 text-muted-foreground",
+        warning: "border-transparent px-0 text-warning",
+        destructive: "border-transparent px-0 text-destructive",
+        outline: "text-muted-foreground",
       },
     },
     defaultVariants: {

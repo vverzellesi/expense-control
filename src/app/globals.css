@@ -3,119 +3,89 @@
 @tailwind utilities;
 
 /*
- * Tokens do MyPocket. Os valores são canais HSL, usados via Tailwind
- * (ex.: bg-card, text-muted-foreground, bg-warning-soft).
+ * Tokens do MyPocket, em canais HSL usados via Tailwind (ex.: bg-muted).
  *
- * Significado das cores:
- * - primary: marca e ações principais
- * - positive: entradas e resultados bons
- * - warning: pede atenção
- * - destructive: problema real ou ação destrutiva. Gasto comum usa foreground.
- * - *-soft: fundo suave que acompanha o texto da mesma família
+ * - primary e chart-current: período atual, ação principal, foco e entradas
+ * - chart-compare: período comparado. chart-track: trilha das barras
+ * - warning: algo que a pessoa pode resolver
+ * - destructive: vencido, falha, erro de formulário e exclusão
+ *
+ * Gasto e saldo usam foreground, mesmo quando sobem ou ficam negativos.
  */
 @layer base {
   :root {
     color-scheme: light;
 
-    --background: 150 14% 97%;
-    --foreground: 160 14% 10%;
+    --background: 0 0% 100%;
+    --sidebar: 240 5% 97.5%;
+    --foreground: 240 6% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 160 14% 10%;
+    --card-foreground: 240 6% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 160 14% 10%;
-    --primary: 161 88% 26%;
+    --popover-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 42%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+    --border: 240 6% 91%;
+    --input: 240 4% 56%;
+    --primary: 161 88% 24%;
     --primary-foreground: 0 0% 100%;
-    --primary-soft: 152 55% 94%;
-    --secondary: 150 10% 93%;
-    --secondary-foreground: 160 14% 14%;
-    --muted: 150 10% 94%;
-    --muted-foreground: 160 6% 38%;
-    --accent: 150 12% 93%;
-    --accent-foreground: 160 14% 10%;
-    --positive: 158 88% 25%;
+    --primary-soft: 160 30% 94%;
+    --ring: 161 88% 24%;
+    --positive: 161 88% 24%;
     --positive-foreground: 0 0% 100%;
-    --positive-soft: 150 55% 93%;
+    --positive-soft: 160 30% 94%;
     --warning: 28 92% 32%;
-    --warning-foreground: 0 0% 100%;
-    --warning-soft: 42 92% 92%;
-    --info: 214 72% 42%;
-    --info-foreground: 0 0% 100%;
-    --info-soft: 214 80% 95%;
+    --warning-soft: 42 80% 94%;
     --destructive: 0 72% 43%;
     --destructive-foreground: 0 0% 100%;
-    --destructive-soft: 0 80% 96%;
-    --border: 150 9% 89%;
-    --input: 150 7% 80%;
-    --ring: 161 88% 30%;
-
-    --chart-income: 160 72% 37%;
-    --chart-expense: 200 10% 55%;
-    --chart-balance: 214 78% 56%;
-    --chart-fixed: 205 14% 56%;
-    --chart-installment: 214 78% 60%;
-    --chart-variable: 262 62% 66%;
-    --chart-warning: 32 92% 42%;
+    --destructive-soft: 0 70% 96%;
+    --chart-current: 161 76% 32%;
+    --chart-compare: 240 4% 56%;
+    --chart-track: 240 5% 92%;
 
     --radius: 0.75rem;
-    --space-card: 1rem;
-    --space-section: 1.25rem;
-    --shadow-sm: 0 0 0 1px hsl(160 14% 10% / 0.05), 0 1px 2px hsl(160 14% 10% / 0.04);
-    --shadow-md: 0 0 0 1px hsl(160 14% 10% / 0.06), 0 4px 12px hsl(160 14% 10% / 0.08);
-    --shadow-lg: 0 0 0 1px hsl(160 14% 10% / 0.06), 0 12px 32px hsl(160 14% 10% / 0.14);
+    --shadow-float: 0 8px 24px hsl(240 6% 10% / 0.1);
   }
 
   .dark {
     color-scheme: dark;
 
-    --background: 160 14% 6.5%;
-    --foreground: 150 12% 93%;
-    --card: 160 11% 10%;
-    --card-foreground: 150 12% 93%;
-    --popover: 160 10% 13%;
-    --popover-foreground: 150 12% 93%;
-    --primary: 158 58% 50%;
+    --background: 240 6% 7%;
+    --sidebar: 240 6% 5.5%;
+    --foreground: 240 5% 94%;
+    --card: 240 5% 11%;
+    --card-foreground: 240 5% 94%;
+    --popover: 240 5% 11%;
+    --popover-foreground: 240 5% 94%;
+    --muted: 240 5% 14%;
+    --muted-foreground: 240 5% 66%;
+    --secondary: 240 5% 14%;
+    --secondary-foreground: 240 5% 94%;
+    --accent: 240 5% 14%;
+    --accent-foreground: 240 5% 94%;
+    --border: 240 5% 18%;
+    --input: 240 4% 46%;
+    --primary: 158 50% 54%;
     --primary-foreground: 160 60% 6%;
-    --primary-soft: 160 40% 15%;
-    --secondary: 160 8% 17%;
-    --secondary-foreground: 150 12% 93%;
-    --muted: 160 8% 15.5%;
-    --muted-foreground: 155 7% 66%;
-    --accent: 160 8% 18%;
-    --accent-foreground: 150 12% 93%;
-    --positive: 156 56% 56%;
+    --primary-soft: 160 24% 15%;
+    --ring: 158 50% 54%;
+    --positive: 158 50% 54%;
     --positive-foreground: 160 60% 6%;
-    --positive-soft: 158 40% 14%;
-    --warning: 40 88% 62%;
-    --warning-foreground: 36 70% 8%;
-    --warning-soft: 36 42% 15%;
-    --info: 212 82% 72%;
-    --info-foreground: 214 60% 9%;
-    --info-soft: 214 36% 17%;
-    --destructive: 0 88% 74%;
+    --positive-soft: 160 24% 15%;
+    --warning: 40 86% 62%;
+    --warning-soft: 36 34% 15%;
+    --destructive: 0 84% 74%;
     --destructive-foreground: 0 60% 9%;
-    --destructive-soft: 0 36% 16%;
-    --border: 160 8% 19%;
-    --input: 160 8% 28%;
-    --ring: 158 58% 50%;
+    --destructive-soft: 0 30% 17%;
+    --chart-current: 158 48% 50%;
+    --chart-compare: 240 4% 50%;
+    --chart-track: 240 5% 19%;
 
-    --chart-income: 158 56% 48%;
-    --chart-expense: 200 8% 52%;
-    --chart-balance: 212 78% 66%;
-    --chart-fixed: 205 12% 58%;
-    --chart-installment: 212 76% 64%;
-    --chart-variable: 262 64% 72%;
-    --chart-warning: 38 82% 56%;
-
-    --shadow-sm: 0 0 0 1px hsl(150 12% 93% / 0.05);
-    --shadow-md: 0 0 0 1px hsl(150 12% 93% / 0.08), 0 4px 12px hsl(0 0% 0% / 0.4);
-    --shadow-lg: 0 0 0 1px hsl(150 12% 93% / 0.08), 0 12px 32px hsl(0 0% 0% / 0.55);
-  }
-
-  @media (min-width: 640px) {
-    :root {
-      --space-card: 1.25rem;
-      --space-section: 1.5rem;
-    }
+    --shadow-float: 0 8px 24px hsl(0 0% 0% / 0.5);
   }
 }
 
@@ -126,9 +96,15 @@
   html {
     scroll-behavior: smooth;
   }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: hsl(var(--primary));
+  }
   body {
     @apply bg-background text-foreground;
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -143,43 +119,103 @@
   }
 }
 
-/* Hierarquia de texto: o valor sempre pesa mais que o título do cartão. */
 @layer components {
   .page-title {
-    @apply text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl;
+    @apply text-lg font-semibold leading-6 tracking-[-0.015em] text-foreground;
   }
 
   .section-title {
-    @apply text-base font-semibold leading-snug tracking-tight text-foreground;
+    @apply text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground;
   }
 
-  .metric-label {
-    @apply text-sm font-medium leading-snug text-muted-foreground;
+  /* Destaque da linha inteira, com 10 px de respiro além do conteúdo. */
+  .row-interactive {
+    @apply rounded-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring;
   }
-
-  .metric-value {
-    @apply text-2xl font-semibold leading-tight tracking-tight;
+  @media (hover: hover) {
+    .row-interactive:hover {
+      background: linear-gradient(hsl(var(--muted)), hsl(var(--muted))) padding-box;
+      box-shadow: -10px 0 hsl(var(--muted)), 10px 0 hsl(var(--muted));
+    }
   }
 
   /*
-   * Dentro de .metric-container o valor encolhe conforme a largura do cartão,
-   * para que valores na casa dos milhões caibam em duas colunas no celular.
+   * Lista comparativa. A largura do próprio bloco decide entre duas linhas por
+   * item e colunas, para funcionar também em meia página.
    */
-  .metric-container {
+  .comparison-list {
     container-type: inline-size;
   }
+  .comparison-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 92px;
+    grid-template-areas:
+      "icon name value"
+      ".    bar  diff";
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 3px;
+    padding: 11px 0 12px;
+  }
+  .comparison-row[data-icons="false"] {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    grid-template-areas:
+      "name value"
+      "bar  diff";
+  }
+  .comparison-bar {
+    grid-area: bar;
+    margin-right: 14px;
+  }
+  .comparison-wide {
+    display: none;
+  }
+  @container (min-width: 600px) {
+    .comparison-row {
+      --name: clamp(116px, 17%, 200px);
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 56px 88px 104px;
+      grid-template-areas: "icon name bar share diff value";
+      min-height: 42px;
+      padding: 0;
+    }
+    .comparison-row[data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 56px 88px 104px;
+      grid-template-areas: "name bar share diff value";
+    }
+    .comparison-row[data-compare="false"] {
+      grid-template-columns: 28px var(--name) minmax(0, 1fr) 56px 104px;
+      grid-template-areas: "icon name bar share value";
+    }
+    .comparison-row[data-compare="false"][data-icons="false"] {
+      grid-template-columns: var(--name) minmax(0, 1fr) 56px 104px;
+      grid-template-areas: "name bar share value";
+    }
+    .comparison-bar {
+      margin: 0 12px 0 4px;
+    }
+    .comparison-wide {
+      display: block;
+    }
+    .comparison-narrow {
+      display: none;
+    }
+  }
 
-  .metric-container .metric-value {
-    font-size: clamp(0.9375rem, 14cqi, 1.5rem);
-    white-space: nowrap;
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
 
 /*
- * Recharts: grade, eixos, legenda e tooltip seguem o tema por aqui, então os
- * gráficos só precisam definir a cor das séries (hsl(var(--chart-...))).
+ * Recharts: grade, eixos, legenda e dica seguem o tema por aqui, então os
+ * gráficos só definem a cor das séries (hsl(var(--chart-current)) etc.).
  */
-.recharts-cartesian-grid line {
+.recharts-cartesian-grid line,
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
   stroke: hsl(var(--border));
 }
 
@@ -187,34 +223,32 @@
   fill: hsl(var(--muted-foreground));
 }
 
-.recharts-cartesian-axis-line,
-.recharts-cartesian-axis-tick-line {
-  stroke: hsl(var(--border));
-}
-
-.recharts-pie-sector .recharts-sector {
-  stroke: hsl(var(--card));
-}
-
 .recharts-rectangle.recharts-tooltip-cursor {
   fill: hsl(var(--muted));
 }
 
 .recharts-curve.recharts-tooltip-cursor {
-  stroke: hsl(var(--muted-foreground) / 0.5);
+  stroke: hsl(var(--chart-compare));
+  stroke-dasharray: 3 3;
 }
 
 /* O Recharts aplica estas cores em style inline, por isso o !important. */
 .recharts-default-tooltip {
   background-color: hsl(var(--popover)) !important;
-  border: 0 !important;
-  border-radius: calc(var(--radius) - 4px);
-  box-shadow: var(--shadow-md);
-  font-size: 0.8125rem;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  padding: 8px 10px !important;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
 }
 
 .recharts-tooltip-label {
   color: hsl(var(--muted-foreground));
+}
+
+.recharts-tooltip-item {
+  padding: 0 !important;
 }
 
 .recharts-tooltip-item,
@@ -223,20 +257,5 @@
 }
 
 .recharts-legend-item-text {
-  font-size: 0.8125rem;
-}
-
-/* Mobile touch scrolling improvements */
-@media (max-width: 768px) {
-  /* Ensure smooth momentum scrolling on iOS */
-  .overflow-auto,
-  .overflow-y-auto,
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Prevent horizontal overflow on mobile */
-  body {
-    overflow-x: hidden;
-  }
+  font-size: 0.75rem;
 }
