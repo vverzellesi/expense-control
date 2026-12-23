@@ -25,8 +25,19 @@ describe("endereço de Explorar gastos", () => {
     expect(parse(viewHref(view).split("?")[1])).toEqual(view);
   });
 
+  it.each(["category", "merchant", "origin"] as const)("preserva o agrupamento %s", (groupBy) => {
+    const view = { ...parse("month=1&year=2026"), groupBy };
+    expect(parse(viewHref(view).split("?")[1])).toEqual(view);
+  });
+
+  it("monta o link de Transações com a conta e o mês", () => {
+    expect(transactionsHref({ month: 2, year: 2026 }, { origin: "Cartão A" })).toBe(
+      "/transactions?origin=Cart%C3%A3o+A&type=EXPENSE&month=2&year=2026"
+    );
+  });
+
   it("monta o link de Transações com categoria e mês", () => {
-    expect(transactionsHref({ month: 2, year: 2026 }, "uncategorized")).toBe(
+    expect(transactionsHref({ month: 2, year: 2026 }, { categoryId: "uncategorized" })).toBe(
       "/transactions?categoryId=uncategorized&month=2&year=2026"
     );
   });

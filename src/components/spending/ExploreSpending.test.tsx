@@ -117,7 +117,8 @@ describe("lista", () => {
     expect(nav.push).toHaveBeenCalledWith("/gastos?month=11&year=2026", { scroll: false });
     fireEvent.click(screen.getByRole("radio", { name: "Estabelecimento" }));
     expect(nav.replace).toHaveBeenCalledWith("/gastos?month=12&year=2026&level=merchant", { scroll: false });
-    expect(screen.queryByRole("radio", { name: "Conta" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Conta" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/gastos?month=12&year=2026&level=origin", { scroll: false });
   });
 
   it("agrupa por estabelecimento e mostra o resto sob pedido", async () => {
@@ -128,6 +129,17 @@ describe("lista", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Mostrar mais 4" }));
     expect(screen.getByText("Loja J")).toBeInTheDocument();
+  });
+
+  it("agrupa por conta e leva aos lançamentos dela", async () => {
+    entries[3].transaction.origin = "Conta Norte & Sul";
+    await open("level=origin");
+    expect(screen.getByRole("radio", { name: "Conta" })).toBeChecked();
+    expect(screen.getByRole("link", { name: /Cartão final 0000/ })).toHaveAttribute(
+      "href", "/transactions?origin=Cart%C3%A3o+final+0000&type=EXPENSE&month=12&year=2026"
+    );
+    expect(text(screen.getByRole("link", { name: /Conta Norte & Sul/ }))).toContain("40,00");
+    expect(requests.filter(({ url }) => url.includes("/explore"))).toHaveLength(1);
   });
 
   it("mantém Outros relatórios acessível com o mês escolhido", async () => {

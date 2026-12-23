@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
 import { visibleRecurring, visibleTransactions } from "@/lib/space-access";
-import { addMonthsClamped, getMonthBoundaries } from "@/lib/date-utils";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadProjectedParcels } from "@/lib/installment-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 
@@ -69,35 +70,11 @@ export async function GET() {
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
     }));
 
-    // 3. Future installments (next 12 months) - grouped
-    const futureInstallments = entriesBetween(ledger.expenses, startOfCurrentMonth, endDate).filter(
-      ({ transaction, isRefund }) => transaction.isInstallment && transaction.installmentId && !isRefund
+    // 3. Parcelas dos próximos 12 meses: as gravadas e as avulsas ainda não gravadas
+    const recordedInstallments = entriesBetween(ledger.expenses, startOfCurrentMonth, endDate).filter(
+      ({ transaction, isRefund }) => transaction.isInstallment && !isRefund
     );
-
-    // 3b. Standalone installments (manually tagged, no group) - project remaining
-    const standaloneInstallments = await prisma.transaction.findMany({
-      where: {
-        ...visibleTransactions(ctx),
-        isInstallment: true,
-        installmentId: null,
-        totalInstallments: { not: null },
-        currentInstallment: { not: null },
-        deletedAt: null,
-      },
-    });
-
-    const projectedStandalone: Array<{ amount: number; date: Date }> = [];
-    standaloneInstallments.forEach((t) => {
-      if (!t.currentInstallment || !t.totalInstallments) return;
-      const remaining = t.totalInstallments - t.currentInstallment;
-      const tDate = new Date(t.date);
-      for (let j = 1; j <= remaining; j++) {
-        const futureDate = addMonthsClamped(tDate, j);
-        if (futureDate >= startOfCurrentMonth && futureDate <= endDate) {
-          projectedStandalone.push({ amount: Math.abs(t.amount), date: futureDate });
-        }
-      }
-    });
+    const projectedParcels = await loadProjectedParcels(ctx, startOfCurrentMonth, endDate);
 
     // 4. Build 12-month baseline
     const months = [];
@@ -107,16 +84,16 @@ export async function GET() {
       const normalizedMonth = (projMonth % 12) + 1;
       const label = `${MONTH_LABELS[normalizedMonth - 1]}/${String(projYear).slice(-2)}`;
 
-      const monthInstallments = futureInstallments.filter(({ transaction }) => {
+      const monthInstallments = recordedInstallments.filter(({ transaction }) => {
         const d = transaction.date;
         return d.getMonth() + 1 === normalizedMonth && d.getFullYear() === projYear;
       });
-      const monthStandalone = projectedStandalone.filter((t) => {
+      const monthProjected = projectedParcels.filter((t) => {
         return t.date.getMonth() + 1 === normalizedMonth && t.date.getFullYear() === projYear;
       });
       const installmentsTotal =
         totalOf(monthInstallments) +
-        monthStandalone.reduce((sum, t) => sum + t.amount, 0);
+        monthProjected.reduce((sum, t) => sum + t.amount, 0);
 
       const recurringExpensesTotal = recurringWithLatestAmount
         .filter((r) => r.type === "EXPENSE")

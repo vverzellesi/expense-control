@@ -18,7 +18,7 @@ describe("ruleKeyword", () => {
 describe("planRule", () => {
   it("cria quando nenhuma regra casa", () => {
     expect(planRule("MERCADO AURORA", "a", [rule("1", "FARMACIA", "b")])).toEqual({
-      keyword: "MERCADO AURORA", create: true, replaces: [], overriddenBy: null,
+      keyword: "MERCADO AURORA", create: true, replaces: [],
     });
   });
 
@@ -28,12 +28,21 @@ describe("planRule", () => {
 
   it("substitui a regra do mesmo texto", () => {
     const old = rule("1", "Mercado Aurora", "b");
-    expect(planRule("MERCADO AURORA", "a", [old])).toMatchObject({ create: true, replaces: [old], overriddenBy: null });
+    expect(planRule("MERCADO AURORA", "a", [old])).toMatchObject({ create: true, replaces: [old] });
   });
 
-  it("avisa quando uma regra mais antiga e mais ampla vence", () => {
+  it("cria a regra mais específica mesmo com uma mais ampla e mais antiga", () => {
     const broad = rule("1", "MERCADO", "b");
-    expect(planRule("MERCADO AURORA", "a", [rule("2", "AURORA", "a"), broad])).toMatchObject({ create: true, overriddenBy: broad });
+    expect(planRule("MERCADO AURORA", "a", [rule("2", "AURORA", "a"), broad])).toMatchObject({ create: true, replaces: [] });
+  });
+
+  it("não cria quando a regra mais longa que casa já leva à categoria", () => {
+    const rules = [rule("1", "MERCADO", "b"), rule("2", "MERCADO AUR", "a")];
+    expect(planRule("MERCADO AURORA", "a", rules).create).toBe(false);
+  });
+
+  it("no empate de tamanho vale a mais antiga, mesmo que a lista venha em outra ordem", () => {
+    expect(planRule("NORTE AZUL1", "a", [rule("2", "AZUL1", "a"), rule("1", "NORTE", "b")]).create).toBe(true);
   });
 });
 

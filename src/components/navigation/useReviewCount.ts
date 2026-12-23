@@ -24,10 +24,10 @@ export function useReviewCount(pathname: string, enabled = true): number {
         year: String(today.getFullYear()),
       });
       try {
-        const res = await fetch(`/api/transactions?${params}`);
+        const res = await fetch(`/api/transactions/count?${params}`);
         if (!res.ok) return;
-        const transactions = await res.json();
-        setCount(Array.isArray(transactions) ? transactions.length : 0);
+        const data = await res.json();
+        setCount(data.count ?? 0);
       } catch (error) {
         console.error("Error fetching transactions to review:", error);
       }

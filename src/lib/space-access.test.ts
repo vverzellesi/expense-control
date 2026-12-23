@@ -5,6 +5,7 @@ vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 
 import { SpacePermissions } from "./space-context";
 import {
+  canChangePrivacy,
   canSeeTransaction,
   canViewBudgets,
   canViewIncomes,
@@ -81,6 +82,15 @@ describe("space-access", () => {
     expect(withoutOthersPrivate(ctx)).toEqual(notPrivateOfOthers);
     expect([canViewIncomes(ctx), canViewBudgets(ctx), canViewInvestments(ctx)]).toEqual([false, false, false]);
     expect(() => requireInvestmentAccess(ctx)).toThrow("Forbidden");
+  });
+
+  it("só quem criou muda a marca de privado em um espaço", () => {
+    for (const role of ["ADMIN", "MEMBER", "LIMITED"] as const) {
+      expect(canChangePrivacy(inSpace(role), { createdByUserId: "user-1" })).toBe(true);
+      expect(canChangePrivacy(inSpace(role), { createdByUserId: "user-2" })).toBe(false);
+      expect(canChangePrivacy(inSpace(role), { createdByUserId: null })).toBe(false);
+    }
+    expect(canChangePrivacy(personal, { createdByUserId: null })).toBe(true);
   });
 
   it.each([

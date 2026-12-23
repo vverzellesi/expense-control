@@ -44,12 +44,14 @@ import { SpendingHeader } from "./SpendingHeader";
 import { SpendingHero, type Fact } from "./SpendingHero";
 import { SpendingItems } from "./SpendingItems";
 import { TransactionPanel } from "./TransactionPanel";
-import { parseView, transactionsHref, viewHref, type SpendingView } from "./view";
+import { parseView, transactionsHref, viewHref, type GroupBy, type SpendingView } from "./view";
 
 const GROUPS = [
   { value: "category", label: "Categoria" },
   { value: "merchant", label: "Estabelecimento" },
+  { value: "origin", label: "Conta" },
 ] as const;
+const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ value, label }) => [value, label])) as Record<GroupBy, string>;
 const VISIBLE_MERCHANTS = 10;
 const VISIBLE_ITEMS = 8;
 
@@ -344,10 +346,10 @@ function SpendingList({
   const { result, bars, view, items } = data;
   const byMerchant = view.groupBy === "merchant";
   const merchantCategories = byMerchant ? categoryByMerchant(items) : null;
-  const rows = comparisonItems(data).map((row) => ({
-    ...row,
-    icon: merchantCategories ? iconFor(merchantCategories.get(row.id)) : iconFor(row.id, row.name),
-  }));
+  const rows = comparisonItems(data).map((row) => {
+    if (view.groupBy === "origin") return row;
+    return { ...row, icon: merchantCategories ? iconFor(merchantCategories.get(row.id)) : iconFor(row.id, row.name) };
+  });
   const highest = highestMonth(bars);
   const facts: Fact[] = [
     ...averageFact(data),
@@ -380,7 +382,7 @@ function SpendingList({
             items={rows}
             limited={byMerchant}
             result={result}
-            nameLabel={byMerchant ? "Estabelecimento" : "Categoria"}
+            nameLabel={GROUP_LABELS[view.groupBy]}
             countLabel="Lançamentos"
             total={result.comparison.current}
           />
@@ -424,7 +426,7 @@ function CategoryDetail({
         facts={facts}
         note={
           needsReview ? (
-            <Link href={transactionsHref(view.period, UNCATEGORIZED_ID)} className="font-medium text-warning hover:underline">
+            <Link href={transactionsHref(view.period, { categoryId: UNCATEGORIZED_ID })} className="font-medium text-warning hover:underline">
               Revisar em Transações
             </Link>
           ) : (
@@ -448,7 +450,7 @@ function CategoryDetail({
             <div className="mb-1.5 flex h-7 items-center justify-between gap-4">
               <h2 className="section-title">Lançamentos</h2>
               {items.length > VISIBLE_ITEMS && (
-                <Link href={transactionsHref(view.period, categoryId)} className={linkClass}>
+                <Link href={transactionsHref(view.period, { categoryId })} className={linkClass}>
                   Ver os {items.length}
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>

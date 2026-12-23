@@ -7,6 +7,8 @@ import {
   defaultRules,
   defaultInvestmentCategories,
   matchCategoryTag,
+  invalidateRulesCache,
+  suggestCategory,
   invalidateTagsCache
 } from './categorizer'
 
@@ -729,3 +731,31 @@ describe("matchCategoryTag", () => {
     expect(result!.id).toBe("tag1");
   });
 });
+
+describe('suggestCategory', () => {
+  const withRules = (...rules: [string, string][]) => {
+    invalidateRulesCache()
+    vi.mocked(prisma.categoryRule.findMany).mockResolvedValue(
+      rules.map(([keyword, name], i) => ({ id: String(i), keyword, categoryId: name, category: { id: name, name } })) as never
+    )
+  }
+  const suggest = async (description: string) => (await suggestCategory(description, 'user-1'))?.name ?? null
+
+  it('a palavra-chave mais longa vence, em qualquer ordem', async () => {
+    withRules(['MERCADO', 'Mercado'], ['MERCADO LIVRE', 'Compras'])
+    expect(await suggest('Mercado Livre 1234')).toBe('Compras')
+    expect(await suggest('Mercado Aurora')).toBe('Mercado')
+    withRules(['MERCADO LIVRE', 'Compras'], ['MERCADO', 'Mercado'])
+    expect(await suggest('MERCADO LIVRE')).toBe('Compras')
+  })
+
+  it('empate mantém a ordem atual', async () => {
+    withRules(['LOJA', 'Primeira'], ['AZUL', 'Segunda'])
+    expect(await suggest('AZUL LOJA')).toBe('Primeira')
+  })
+
+  it('sem palavra-chave na descrição não sugere nada', async () => {
+    withRules(['MERCADO', 'Mercado'])
+    expect(await suggest('Padaria')).toBeNull()
+  })
+})

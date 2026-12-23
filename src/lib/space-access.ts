@@ -37,6 +37,11 @@ export function canSeeTransaction(
   return !isInSpace(ctx) || !transaction.isPrivate || transaction.createdByUserId === null;
 }
 
+/** Só quem criou o lançamento muda a marca de privado em um espaço. */
+export function canChangePrivacy(ctx: AccessContext, transaction: { createdByUserId: string | null }): boolean {
+  return !isInSpace(ctx) || transaction.createdByUserId === ctx.userId;
+}
+
 /** Filtro de Transaction. */
 export function visibleTransactions(ctx: AccessContext) {
   return { ...ctx.ownerFilter, ...visibleTransactionsOnly(ctx) };

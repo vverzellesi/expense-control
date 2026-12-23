@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPurchaseTimeline, groupStandaloneParcels, summarizePurchase } from "./installment-schedule";
+import { buildPurchaseTimeline, groupStandaloneParcels, projectMissingParcels, summarizePurchase } from "./installment-schedule";
 
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date, 12);
 const today = new Date(2026, 11, 22, 23, 59, 59, 999);
@@ -125,6 +125,29 @@ describe("groupStandaloneParcels", () => {
       const list = [...parcels("a", { 1: 50.01 }, 10), ...parcels("b", { 2: 50 }, 10), ...parcels("c", { 2: 50.02 }, 10)];
       expect(idsOf(list)).toEqual([["a1"], ["b2"], ["c2"]]);
     });
+  });
+});
+
+describe("projectMissingParcels", () => {
+  const [start, end] = [day(2026, 12, 1), day(2027, 3, 31)];
+
+  it("devolve só as parcelas que faltam, dentro do período", () => {
+    const projected = projectMissingParcels([purchase(1, 3, 12, day(2026, 10, 31))], start, end);
+    expect(projected.map(({ currentInstallment, date, amount }) => [currentInstallment, date, amount])).toEqual([
+      [4, day(2027, 1, 31), 100], [5, day(2027, 2, 28), 100], [6, day(2027, 3, 31), 100],
+    ]);
+    expect(projected[0]).toMatchObject({ id: "p-projected-4", description: "Loja Exemplo", totalInstallments: 12 });
+  });
+
+  it("preenche parcela que falta entre duas gravadas", () => {
+    const withGap = purchase(1, 3, 3, day(2026, 11, 10));
+    withGap.parcels.splice(1, 1);
+    expect(projectMissingParcels([withGap], start, end).map((parcel) => parcel.currentInstallment)).toEqual([2]);
+  });
+
+  it("compra toda gravada ou sem lançamentos não projeta nada", () => {
+    const purchases = [purchase(1, 4, 4, day(2026, 12, 10)), purchase(1, 0, 4, day(2026, 12, 10))];
+    expect(projectMissingParcels(purchases, start, end)).toEqual([]);
   });
 });
 
