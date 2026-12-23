@@ -32,6 +32,8 @@ import { GET as bills } from "@/app/api/bills/route";
 import { POST as generateRecurring } from "@/app/api/recurring/[id]/generate/route";
 import { GET as recurringDetail } from "@/app/api/recurring/[id]/route";
 import { PUT as updateTransaction } from "@/app/api/transactions/[id]/route";
+import { GET as countTransactions } from "@/app/api/transactions/count/route";
+import { GET as listTransactions } from "@/app/api/transactions/route";
 
 function add(overrides: Row = {}): Row {
   const row = {
@@ -171,5 +173,44 @@ describe("nome dos meses nas faturas", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("contagem de lançamentos", () => {
+  const get = async (handler: unknown, query: string) =>
+    (await (handler as (request: NextRequest) => Promise<Response>)(new NextRequest(`http://localhost/api?${query}`))).json();
+  const REVIEW = "categoryId=uncategorized&type=EXPENSE&month=12&year=2026";
+
+  beforeEach(() => {
+    context.spaceId = "space-1";
+    add();
+    add({ amount: -30, description: "Mercado Exemplo", categoryId: "mercado", origin: "Cartão Exemplo" });
+    add({ amount: 500, type: "INCOME" });
+    add({ date: new Date(2026, 10, 30, 12) });
+    add({ deletedAt: new Date(2026, 11, 12) });
+    add({ isPrivate: true });
+    add({ userId: "bob", createdByUserId: "bob" });
+    add({ isInstallment: true, installmentId: "grupo", isFixed: true, tags: '["casa"]' });
+  });
+
+  it.each([
+    "", REVIEW, "month=12&year=2026", "year=2026", "startDate=2026-11-01&endDate=2026-11-30", "search=Mercado", "type=INCOME",
+    "origin=Cart%C3%A3o%20Exemplo", "isFixed=true", "isInstallment=true", "isInstallment=true&standalone=true", "tag=casa",
+    "minAmount=40&maxAmount=200", "minAmount=40", "maxAmount=40", "includeDeleted=true",
+  ])("é o tamanho da lista com os mesmos filtros: %s", async (query) => {
+    for (const [userId, role] of [["ana", "ADMIN"], ["bob", "ADMIN"], ["bob", "MEMBER"], ["bob", "LIMITED"]]) {
+      Object.assign(context, { userId, role });
+      expect(await get(countTransactions, query)).toEqual({ count: (await get(listTransactions, query)).length });
+    }
+  });
+
+  it("não conta o privado de outra pessoa nem o que o papel não permite ver", async () => {
+    const count = async (userId: string, role: string) => {
+      Object.assign(context, { userId, role });
+      return (await get(countTransactions, REVIEW)).count;
+    };
+    expect(await count("ana", "ADMIN")).toBe(4);
+    expect(await count("bob", "MEMBER")).toBe(3);
+    expect(await count("bob", "LIMITED")).toBe(1);
   });
 });

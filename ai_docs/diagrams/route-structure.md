@@ -45,6 +45,7 @@ flowchart TB
         T4["/api/transactions/trash GET PUT DELETE"]
         T5["/api/transactions/unusual GET"]
         T6["/api/transactions/check-duplicates POST"]
+        T7["/api/transactions/count GET"]
     end
 
     subgraph CAT_API["API Categorias & Regras"]

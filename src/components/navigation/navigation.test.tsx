@@ -48,7 +48,7 @@ function setPermissions(overrides: Partial<typeof permissions> = {}) {
 
 function mockTransactions(count: number) {
   const fetchMock = vi.fn((_url: string) =>
-    Promise.resolve({ ok: true, json: () => Promise.resolve(Array(count).fill({})) })
+    Promise.resolve({ ok: true, json: () => Promise.resolve({ count }) })
   );
   global.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
@@ -188,6 +188,7 @@ describe("contador de Transações", () => {
     await renderNavigation();
     await waitFor(() => expect(screen.getAllByLabelText("3 para revisar")).toHaveLength(2));
     const url = fetchMock.mock.calls[0][0];
+    expect(url).toMatch(/^\/api\/transactions\/count\?/);
     expect(url).toContain("categoryId=uncategorized");
     expect(url).toContain("type=EXPENSE");
   });

@@ -34,6 +34,7 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
         if (operator === "lte") return value !== null && value <= expected;
         if (operator === "gt") return value !== null && value > expected;
         if (operator === "lt") return value !== null && value < expected;
+        if (operator === "contains") return String(value ?? "").includes(String(raw));
         throw new Error(`operador não suportado no teste: ${operator}`);
       });
     });
