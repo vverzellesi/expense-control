@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const body = await request.json();
     const {
       name,

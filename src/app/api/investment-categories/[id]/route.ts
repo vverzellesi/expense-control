@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 
 export async function DELETE(
   request: NextRequest,
@@ -8,6 +9,7 @@ export async function DELETE(
 ) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
 
     const { id } = await params;
 

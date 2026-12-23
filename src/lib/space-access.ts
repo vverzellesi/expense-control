@@ -32,6 +32,20 @@ export function visibleRecurring(ctx: AccessContext) {
   return { ...ctx.ownerFilter, ...(seesOnlyOwn(ctx) && { userId: ctx.userId }) };
 }
 
+/**
+ * Condição dos lançamentos que a pessoa não pode alterar, inclusive os sem autor. null
+ * quando o papel não tem restrição.
+ */
+export function lockedTransactions(ctx: AccessContext) {
+  return seesOnlyOwn(ctx) ? { OR: [{ createdByUserId: null }, { createdByUserId: { not: ctx.userId } }] } : null;
+}
+
+/** Filtro de Installment para escrita: cancelar ou excluir alcança todas as parcelas da compra. */
+export function editableInstallments(ctx: AccessContext) {
+  const locked = lockedTransactions(ctx);
+  return { ...ctx.ownerFilter, ...(locked && { transactions: { some: ownTransactionsOnly(ctx), none: locked } }) };
+}
+
 /** Lança "Forbidden", que os endpoints respondem com 403. */
 export function requireInvestmentAccess(ctx: AccessContext): void {
   if (!canViewInvestments(ctx)) throw new Error("Forbidden");

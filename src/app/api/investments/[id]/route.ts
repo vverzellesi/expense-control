@@ -48,6 +48,7 @@ export async function PUT(
 ) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const { id } = await params;
     const body = await request.json();
     const { name, description, categoryId, goalAmount, broker } = body;
@@ -110,6 +111,7 @@ export async function DELETE(
 ) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const { id } = await params;
 
     // Verify investment belongs to user before deleting

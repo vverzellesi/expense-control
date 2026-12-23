@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { ownTransactionsOnly, visibleInstallments } from "@/lib/space-access";
+import { editableInstallments, ownTransactionsOnly, seesOnlyOwn, visibleInstallments, visibleTransactions } from "@/lib/space-access";
 
 export async function GET(request: NextRequest) {
   try {
@@ -74,9 +74,13 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    if (seesOnlyOwn(ctx) && !(await prisma.installment.findFirst({ where: { id, ...editableInstallments(ctx) }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Parcelamento não encontrado" }, { status: 404 });
+    }
+
     // Delete all transactions and the installment
     await prisma.transaction.deleteMany({
-      where: { installmentId: id, ...ctx.ownerFilter },
+      where: { installmentId: id, ...visibleTransactions(ctx) },
     });
 
     await prisma.installment.delete({

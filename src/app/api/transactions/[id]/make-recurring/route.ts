@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 
 export async function POST(
   request: NextRequest,
@@ -15,7 +16,7 @@ export async function POST(
 
     // Fetch the transaction
     const transaction = await prisma.transaction.findUnique({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...visibleTransactions(ctx) },
       include: { category: true },
     });
 
@@ -66,7 +67,7 @@ export async function POST(
 
       // Update the transaction to link it to the recurring expense and mark as fixed
       const updatedTransaction = await tx.transaction.update({
-        where: { id, ...ctx.ownerFilter },
+        where: { id, ...visibleTransactions(ctx) },
         data: {
           recurringExpenseId: recurringExpense.id,
           isFixed: true,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { ownTransactionsOnly, visibleRecurring } from "@/lib/space-access";
+import { ownTransactionsOnly, seesOnlyOwn, visibleRecurring } from "@/lib/space-access";
 
 export async function GET(
   request: NextRequest,
@@ -53,8 +53,12 @@ export async function PUT(
     const body = await request.json();
     const { description, defaultAmount, dayOfMonth, type, origin, categoryId, isActive, autoGenerate } = body;
 
+    if (seesOnlyOwn(ctx) && !(await prisma.recurringExpense.findFirst({ where: { id, ...visibleRecurring(ctx) }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Despesa recorrente não encontrada" }, { status: 404 });
+    }
+
     const recurringExpense = await prisma.recurringExpense.update({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...visibleRecurring(ctx) },
       data: {
         description,
         defaultAmount: Math.abs(defaultAmount),
@@ -91,6 +95,10 @@ export async function DELETE(
 
     const { id } = await params;
 
+    if (seesOnlyOwn(ctx) && !(await prisma.recurringExpense.findFirst({ where: { id, ...visibleRecurring(ctx) }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Despesa recorrente não encontrada" }, { status: 404 });
+    }
+
     // First, unlink all transactions from this recurring expense
     await prisma.transaction.updateMany({
       where: { recurringExpenseId: id, ...ctx.ownerFilter },
@@ -99,7 +107,7 @@ export async function DELETE(
 
     // Then delete the recurring expense
     await prisma.recurringExpense.delete({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...visibleRecurring(ctx) },
     });
 
     return NextResponse.json({ success: true });

@@ -273,7 +273,7 @@ sequenceDiagram
     end
 ```
 
-Os endpoints de leitura aplicam essas permissões com os filtros de `src/lib/space-access.ts`. O gasto calculado por `loadSpending` (`src/lib/spending-data.ts`) já sai filtrado.
+Os endpoints de leitura e de escrita aplicam essas permissões com os filtros de `src/lib/space-access.ts`. O gasto calculado por `loadSpending` (`src/lib/spending-data.ts`) já sai filtrado.
 
 ## 11. Sincronização Pluggy (cron diário, webhook e script)
 
