@@ -29,11 +29,12 @@ import { Upload, FileText, Check, Image, FileSpreadsheet, ArrowUpCircle, ArrowDo
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { deduplicateTransactions } from "@/lib/dedup";
+import { findCategoryRule } from "@/lib/category-rules";
 import { detectTransfer, detectInstallment, detectRecurringTransaction } from "@/lib/categorizer";
 import { detectOriginFromCSV, isC6ExchangeRateRow, type StatementType } from "@/lib/csv-parser";
 import { AiQuotaBadge } from "@/components/ai/AiQuotaBadge";
 import { ParseSourceBadge } from "@/components/ai/ParseSourceBadge";
-import type { Category, ImportedTransaction, TransactionType, SpecialTransactionType, CategoryTag } from "@/types";
+import type { Category, CategoryRule, ImportedTransaction, TransactionType, SpecialTransactionType, CategoryTag } from "@/types";
 
 // Detecta transações especiais de cartão de crédito
 function detectSpecialTransaction(description: string): { type: SpecialTransactionType; warning: string } | null {
@@ -623,7 +624,7 @@ export default function ImportPage() {
 
     // Fetch rules for categorization
     const rulesRes = await fetch("/api/rules");
-    const rules = await rulesRes.json();
+    const rules: CategoryRule[] = await rulesRes.json();
 
     for (let i = 1; i < lines.length; i++) {
       const values = lines[i].split(/[,;]/).map((v) => v.trim().replace(/"/g, ""));
@@ -682,14 +683,7 @@ export default function ImportPage() {
       const specialTx = detectSpecialTransaction(description);
 
       // Find category by rules
-      let categoryId: string | undefined;
-      const upperDesc = description.toUpperCase();
-      for (const rule of rules) {
-        if (upperDesc.includes(rule.keyword.toUpperCase())) {
-          categoryId = rule.categoryId;
-          break;
-        }
-      }
+      let categoryId = findCategoryRule(description, rules)?.categoryId;
 
       // Default to "Outros" category if no rule matched (except for transfers and special types)
       if (!categoryId && !isTransfer && !specialTx) {
