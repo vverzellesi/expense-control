@@ -1,6 +1,8 @@
+import { useState } from "react";
+import { labels as segmentLabels } from "@/components/bill-composition/labels";
 import Link from "next/link";
-import { List, ListRow, Money, monthName } from "@/components/common";
-import type { BillEvidence } from "@/lib/spending";
+import { DetailPanel, List, ListRow, Money, monthName } from "@/components/common";
+import type { BillEvidence, SpendingSegment } from "@/lib/spending";
 import type { CalendarOverview, MonthItem } from "@/lib/spending-views/month";
 import { formatCurrency } from "@/lib/utils";
 import { Block, MoreLink } from "./parts";
@@ -8,7 +10,7 @@ import { monthQuery, shortDay, spendingHref } from "./view";
 
 const labels = { refund: "Estorno", interest: "Juros e encargos", income: "Receita", expense: "Gasto" };
 
-function Items({ items }: { items: MonthItem[] }) {
+function Items({ items, showAll }: { items: MonthItem[]; showAll?: boolean }) {
   const rows = [...items]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((item) => (
@@ -28,7 +30,7 @@ function Items({ items }: { items: MonthItem[] }) {
       />
     ));
   if (!rows.length) return <p className="border-t py-3 text-muted-foreground">Sem lançamentos no período.</p>;
-  if (rows.length <= 5) return <List>{rows}</List>;
+  if (showAll || rows.length <= 5) return <List>{rows}</List>;
   return (
     <>
       <List>{rows.slice(0, 5)}</List>
@@ -94,42 +96,78 @@ function BillAdjustments({ evidence }: { evidence: BillEvidence }) {
 }
 
 export function MonthDetails({ overview }: { overview: CalendarOverview }) {
-  const { details, period, totals, billEvidence } = overview;
+  const { details, period, totals, billEvidence, breakdown, comparison } = overview;
+  const [selected, setSelected] = useState<SpendingSegment | "all" | null>(null);
+  const part = breakdown.find(row => row.segment === selected);
   const { expenses, incomes, futureExpenses, futureIncomes } = details;
+  const items = period.status === "future" ? futureExpenses : expenses;
   const pending = expenses.filter((item) => item.pending);
   const confirmed = expenses.filter((item) => !item.pending);
   return (
     <div className="grid gap-x-14 gap-y-7 py-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div id="gastos-periodo" tabIndex={-1} className="min-w-0 scroll-mt-6 space-y-5">
         <Block
-          title="O que entrou no gasto"
+          title="Divisão do gasto"
           action={<MoreLink href={spendingHref(period)}>Explorar gastos</MoreLink>}
         >
-          {pending.length === 0 ? (
-            <Items items={expenses} />
-          ) : (
+          {breakdown.length > 0 && (
             <>
-              <section
-                id="gastos-confirmados"
-                tabIndex={-1}
-                aria-label="Gastos confirmados"
-                className="scroll-mt-6"
-              >
+              <p className="mb-2 text-[13px] text-muted-foreground">
+                Variação em relação a {monthName(comparison.previousMonth)}
+                {comparison.basis === "sameDay" && ` até o dia ${comparison.previousThroughDay}`}
+              </p>
+              <List>
+                {breakdown.map(({ segment, current, difference }) => (
+                  <ListRow
+                    key={segment}
+                    title={segmentLabels[segment]}
+                    description={totals.expense !== 0 && (
+                      <span className="tabular-nums">
+                        {(current / totals.expense).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 })} do gasto
+                      </span>
+                    )}
+                    value={<Money value={current} />}
+                    valueDescription={<Money value={difference} sign="always" />}
+                    onClick={() => setSelected(segment)}
+                  />
+                ))}
+              </List>
+            </>
+          )}
+          {items.length > 0 ? (
+            <button type="button" className="min-h-11 w-full border-t text-left text-sm font-medium text-primary hover:underline"
+              onClick={() => setSelected("all")}>
+              Ver todos os lançamentos do gasto
+            </button>
+          ) : (
+            <p className="border-t py-3 text-muted-foreground">Sem gastos no período.</p>
+          )}
+          <DetailPanel
+            open={selected !== null}
+            onOpenChange={open => { if (!open) setSelected(null); }}
+            title={part ? segmentLabels[part.segment] : "Gasto líquido"}
+            description={`1 a ${comparison.throughDay} de ${monthName(period)} de ${period.year}`}
+          >
+            {selected && (
+              <>
+                <Money size="detail" value={part?.current ?? totals.expense} className="mb-4 block" />
+                <Items showAll items={part ? items.filter(item => item.segment === part.segment) : items} />
+              </>
+            )}
+          </DetailPanel>
+          {pending.length > 0 && (
+            <details>
+              <summary className="cursor-pointer border-t py-3 text-sm font-medium">Conferir por situação</summary>
+              <section id="gastos-confirmados" tabIndex={-1} aria-label="Gastos confirmados" className="scroll-mt-6">
                 <Amount label="Confirmado" amount={totals.expenseConfirmed} />
                 <Items items={confirmed} />
               </section>
-              <section
-                id="gastos-provisorios"
-                tabIndex={-1}
-                aria-label="Gastos provisórios"
-                className="scroll-mt-6"
-              >
+              <section id="gastos-provisorios" tabIndex={-1} aria-label="Gastos provisórios" className="scroll-mt-6">
                 <Amount label="Provisório" amount={totals.expensePending} />
                 <Items items={pending} />
               </section>
-            </>
+            </details>
           )}
-          <Amount label="Gasto líquido" amount={totals.expense} />
         </Block>
         {billEvidence && <BillAdjustments evidence={billEvidence} />}
       </div>

@@ -7,6 +7,8 @@ import {
   entriesBetween,
   groupEntries,
   refundsOf,
+  segmentsOf,
+  type SpendingSegment,
   totalOf,
   type BillEvidence,
   type SpendingEntry,
@@ -125,6 +127,7 @@ export function monthOverviewRange(year: number, month: number): [Date, Date] {
 }
 
 export type MonthItem = ReturnType<typeof calendarItem> & {
+  segment?: SpendingSegment;
   kind: "income" | "expense" | "refund" | "interest";
 };
 
@@ -136,6 +139,7 @@ export interface CalendarOverview extends MonthOverview {
     incomePending: number | null;
     incomeConfirmed: number | null;
   };
+  breakdown: Array<Comparison & { segment: SpendingSegment }>;
   details: {
     expenses: MonthItem[];
     incomes: MonthItem[] | null;
@@ -150,8 +154,6 @@ export interface CalendarOverview extends MonthOverview {
   categories: ExploreGroupRow[];
   merchants: ExploreGroupRow[];
   extras: {
-    fixedExpensesTotal: number;
-    installmentsTotal: number;
     savingsGoal: number | null;
     budgets: Array<{
       categoryId: string;
@@ -165,6 +167,7 @@ export interface CalendarOverview extends MonthOverview {
 function expenseItem(entry: SpendingEntry): MonthItem {
   return {
     ...calendarItem(entry),
+    segment: entry.segment,
     kind: entry.isRefund ? "refund" : entry.segment === "debtCost" ? "interest" : "expense",
   };
 }
@@ -189,7 +192,10 @@ export function buildMonthOverview(
   const categories = groupRows("category", current, previous);
   const byCategory = new Map(categories.map(row => [row.key, row.total]));
 
-  const expense = totalOf(current);
+  const parts = segmentsOf(current);
+  const prior = segmentsOf(previous);
+  const expense = parts.total;
+  const segments: SpendingSegment[] = ["current", "fixed", "inheritedInstallments", "debtCost"];
   const income = receipts && totalOf(receipts.current);
   const billEvidence = billEvents && billEvidenceOf(window.status === "future" ? [] : billEvents, ...window.current);
   const previousEvidence = billEvents && billEvidenceOf(billEvents, ...window.previous);
@@ -219,6 +225,9 @@ export function buildMonthOverview(
       current: billEvidence.hasAdjustment || billEvidence.hasUndetailedBills,
       previous: previousEvidence.hasAdjustment || previousEvidence.hasUndetailedBills,
     },
+    breakdown: segments
+      .filter(segment => parts[segment] !== 0)
+      .map(segment => ({ segment, ...compareTotals(parts[segment], prior[segment]) })),
     details: {
       expenses: recorded.map(expenseItem),
       incomes: receipts && receipts.recorded.map(item => ({ ...calendarItem(item), kind: "income" })),
@@ -226,8 +235,6 @@ export function buildMonthOverview(
       futureIncomes: receipts && receipts.future.map(item => ({ ...calendarItem(item), kind: "income" })),
     },
     extras: {
-      fixedExpensesTotal: totalOf(recorded.filter(({ transaction: tx }) => tx.isFixed && !tx.isInstallment)),
-      installmentsTotal: totalOf(recorded.filter(({ transaction }) => transaction.isInstallment)),
       savingsGoal: receipts && scope === "personal" ? savingsGoal : null,
       budgets: budgets.map(({ categoryId, category, amount }) => ({
         categoryId, categoryName: category?.name ?? "Sem categoria", budgetAmount: amount,
@@ -238,7 +245,7 @@ export function buildMonthOverview(
       basis: window.status === "current" ? "sameDay" : "fullMonth",
       throughDay,
       previousThroughDay,
-      expense: compareTotals(totalOf(current), totalOf(previous)),
+      expense: compareTotals(expense, prior.total),
       previousMonth: {
         month: previousMonth[0].getMonth() + 1,
         year: previousMonth[0].getFullYear(),

@@ -86,10 +86,12 @@ export function MonthOverviewPage() {
         <MonthSummary overview={overview.data} />
       )}
 
-      {data?.scope === "personal" && data.details.expenses.length > 0 && (
-        <PurchaseTrail key={monthQuery(period)} period={period} />
-      )}
       {data && !empty && <MonthDetails key={monthQuery(period)} overview={data} />}
+      {data?.scope === "personal" && data.details.expenses.length > 0 && (
+        <div className="mb-6 border-t">
+          <PurchaseTrail key={monthQuery(period)} period={period} />
+        </div>
+      )}
 
       {inProgress && !overview.failed && (
         <Block
