@@ -1,6 +1,6 @@
 import {
   Sparkles,
-  LayoutDashboard,
+  CalendarDays,
   FileUp,
   PlusCircle,
   Repeat,
@@ -25,10 +25,10 @@ export const slides: Slide[] = [
       "Seu assistente pessoal de finanças. Vamos fazer um tour rápido pelas principais funcionalidades.",
   },
   {
-    icon: LayoutDashboard,
-    title: "Seu Dashboard",
+    icon: CalendarDays,
+    title: "Visão do mês",
     description:
-      "Aqui você vê o resumo completo: receitas, despesas, saldo e gráficos de evolução mensal.",
+      "Aqui você vê quanto já gastou, para onde o dinheiro foi, o que mudou desde o mês anterior e o que ainda vence.",
   },
   {
     icon: FileUp,
@@ -52,7 +52,7 @@ export const slides: Slide[] = [
     icon: Target,
     title: "Orçamentos por Categoria",
     description:
-      "Defina limites de gastos por categoria e receba alertas quando estiver perto de estourar.",
+      "Defina limites de gastos por categoria em Configurações. A Visão do mês avisa quando algum passar do limite.",
   },
   {
     icon: Wand2,
@@ -64,7 +64,7 @@ export const slides: Slide[] = [
     icon: PiggyBank,
     title: "Meta de Economia",
     description:
-      "Defina quanto quer economizar por mês e acompanhe seu progresso no dashboard.",
+      "Defina quanto quer economizar por mês e acompanhe seu progresso no fim da Visão do mês, em Mais sobre o mês.",
   },
   {
     icon: TrendingUp,

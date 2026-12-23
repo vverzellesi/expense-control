@@ -1,7 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
 import {
-  FinancialHealthSection,
   IncomeSplit,
   calculateFinancialHealth,
   getCommitmentLevel,
@@ -69,30 +68,6 @@ const defaultProps = {
   fixedExpensesTotal: 1500,
   installmentsTotal: 300,
 };
-
-describe("FinancialHealthSection", () => {
-  it("mostra os quatro números, sem vermelho nem verde", () => {
-    const { container } = render(<FinancialHealthSection income={3000} expense={4000} />);
-    expect(screen.getByText("Renda do mês")).toBeInTheDocument();
-    expect(screen.getByText("Total gasto")).toBeInTheDocument();
-    expect(screen.getByText("Sobra disponível")).toBeInTheDocument();
-    expect(screen.getByText("133%")).toBeInTheDocument();
-    expect(container.querySelector(".text-destructive, .text-positive")).toBeNull();
-  });
-
-  it("não calcula comprometimento sem renda", () => {
-    render(<FinancialHealthSection income={0} expense={100} />);
-    expect(screen.getByText("\u2014")).toBeInTheDocument();
-  });
-
-  it("abre as transações de renda e de gasto", () => {
-    const onNavigate = vi.fn();
-    render(<FinancialHealthSection income={3000} expense={1000} onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: "Renda do mês" }));
-    fireEvent.click(screen.getByRole("button", { name: "Total gasto" }));
-    expect(onNavigate.mock.calls).toEqual([["type=INCOME"], ["type=EXPENSE"]]);
-  });
-});
 
 describe("IncomeSplit", () => {
   const names = () => screen.getAllByRole("listitem").map((item) => item.textContent?.match(/^[^0-9]+/)?.[0]);

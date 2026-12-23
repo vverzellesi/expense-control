@@ -55,13 +55,26 @@ flowchart TB
         LP --> LF["LandingFooter"]
     end
 
-    subgraph DASH["Dashboard"]
+    subgraph DASH["Visão do mês (/dashboard)"]
         D["Dashboard"]
-        D --> FHS["FinancialHealthSection e IncomeSplit"]
-        D --> CL["ComparisonList"]
-        D --> MB["MonthlyBars"]
         D --> OM["OnboardingModal"]
-        D --> IDC["InvestmentDashboardCard"]
+        D --> MOP["MonthOverviewPage"]
+        MOP --> PPK["PeriodPicker"]
+        MOP --> MSU["MonthSummary"]
+        MSU --> CLC["CumulativeLineChart"]
+        MOP --> CAL2["CategoryList"]
+        CAL2 --> CL["ComparisonList"]
+        MOP --> ALR["AlertList"]
+        MOP --> DUE["DueList: ainda vence"]
+        MOP --> MER["MerchantList"]
+        MOP --> MEX["MonthExtras: fechado, busca ao abrir"]
+        MEX --> ISP["IncomeSplit"]
+        MEX --> IDC["InvestmentDashboardCard"]
+    end
+
+    subgraph CARDS["Cartões"]
+        CTP["CartoesPage"]
+        CTP --> CHS["CardHealthSection: endividamento e nota dos cartões"]
     end
 
     subgraph TRANS["Transactions"]
@@ -182,6 +195,18 @@ Quem criar uma tela nova troca `pages` do destino e cuida do redirecionamento da
 
 O contador de Transações vem de `useReviewCount`, com os gastos do mês sem categoria. Ele não faz polling, para o banco poder suspender.
 
+### Visão do mês
+
+Os componentes ficam em `src/components/month-overview/` e as regras de exibição, sem React, em `view.ts`. O mês fica no endereço (`month` e `year`).
+
+| Busca | Quando | Para |
+|---|---|---|
+| `/api/spending/month` | Sempre | Número, frase, gráfico e alertas |
+| `/api/spending/explore` por categoria e por estabelecimento | Sempre | Listas com todos os itens |
+| `/api/spending/month` do mês anterior | Mês atual | Linha comparada até o fim do mês |
+| `/api/commitments` | Mês atual | "Ainda vence" e "Livre" |
+| `/api/summary` e `/api/insights/*` | Ao abrir "Mais sobre o mês" | Orçamentos, meta, divisão da renda, saúde financeira e parcelas |
+
 ## Base visual
 
 Os tokens ficam em `src/app/globals.css` (`:root` e `.dark`) e são expostos em `tailwind.config.ts`. Telas autenticadas não usam cores fixas do Tailwind.
@@ -244,4 +269,4 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
 
 ## Resumo
 
-Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza AppNavigation e SectionNav para rotas autenticadas. SpaceSwitcher alterna entre conta pessoal e espaço compartilhado, e PendingInvites avisa sobre convites, tanto no menu lateral quanto em "Mais". Páginas complexas (Dashboard, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.
+Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza AppNavigation e SectionNav para rotas autenticadas. SpaceSwitcher alterna entre conta pessoal e espaço compartilhado, e PendingInvites avisa sobre convites, tanto no menu lateral quanto em "Mais". Páginas complexas (Visão do mês, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.

@@ -39,7 +39,7 @@ export const primaryDestinations: Destination[] = [
     name: "Visão do mês",
     shortName: "Mês",
     icon: CalendarDays,
-    pages: [{ name: "Dashboard", href: "/dashboard" }],
+    pages: [{ name: "Visão do mês", href: "/dashboard" }],
   },
   {
     key: "spending",
