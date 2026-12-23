@@ -11,8 +11,14 @@ vi.mock('@/lib/db', () => ({
     installment: {
       findMany: vi.fn()
     },
+    billPayment: {
+      findMany: vi.fn().mockResolvedValue([])
+    },
     recurringExpense: {
       findMany: vi.fn()
+    },
+    category: {
+      findMany: vi.fn().mockResolvedValue([])
     },
     investmentSnapshot: {
       findMany: vi.fn()
@@ -55,6 +61,11 @@ const mockPrisma = prisma as unknown as {
 }
 
 const mockGetAuthenticatedUserId = getAuthenticatedUserId as ReturnType<typeof vi.fn>
+
+// Campos obrigatórios no banco que os cenários abaixo não precisam repetir
+function expenses(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => ({ description: 'Loja Exemplo', type: 'EXPENSE', ...row }))
+}
 
 // Helper to create NextRequest with search params
 function createRequest(url: string): NextRequest {
@@ -104,10 +115,7 @@ describe('GET /api/reports/annual', () => {
       }
     ]
 
-    // Promise.all calls findMany twice: current year, then previous year
-    mockPrisma.transaction.findMany
-      .mockResolvedValueOnce(mockCurrentYearTx)
-      .mockResolvedValueOnce(mockPrevYearTx)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses([...mockPrevYearTx, ...mockCurrentYearTx]))
 
     const request = createRequest('http://localhost:3000/api/reports/annual?year=2024')
     const response = await annualGET(request)
@@ -186,7 +194,7 @@ describe('GET /api/reports/calendar', () => {
       }
     ]
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
 
     const request = createRequest('http://localhost:3000/api/reports/calendar?month=1&year=2024')
     const response = await calendarGET(request)
@@ -273,7 +281,7 @@ describe('GET /api/reports/category-trends', () => {
       }
     ]
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
 
     const request = createRequest('http://localhost:3000/api/reports/category-trends?year=2024')
     const response = await categoryTrendsGET(request)
@@ -366,7 +374,7 @@ describe('GET /api/reports/fixed-variable', () => {
       }
     ]
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
 
     const request = createRequest('http://localhost:3000/api/reports/fixed-variable?month=1&year=2024')
     const response = await fixedVariableGET(request)
@@ -501,10 +509,14 @@ describe('GET /api/reports/installments', () => {
       }
     ]
 
+    // 20/03/2024: a TV tem 3 de 10 parcelas pagas; o telefone, 3 de 5, com as futuras já gravadas.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2024, 2, 20, 12) })
     mockPrisma.installment.findMany.mockResolvedValue(mockInstallments)
+    mockPrisma.transaction.findMany.mockResolvedValue([])
 
     const request = createRequest('http://localhost:3000/api/reports/installments?year=2024')
     const response = await installmentsGET(request)
+    vi.useRealTimers()
     const data = await response.json()
 
     expect(response.status).toBe(200)
@@ -517,10 +529,10 @@ describe('GET /api/reports/installments', () => {
     expect(data.summary).toHaveProperty('monthlyTotal')
     expect(data.summary).toHaveProperty('totalRemaining')
 
-    // TV Purchase: 10 total, 3 paid, 7 remaining, active
-    // Phone Purchase: 5 total, 5 paid, 0 remaining, not active
-    expect(data.summary.activeCount).toBe(1) // only TV is active
-    expect(data.summary.monthlyTotal).toBe(300) // only TV's monthly amount
+    expect(data.summary.activeCount).toBe(2)
+    expect(data.summary.monthlyTotal).toBe(500)
+    expect(data.summary.totalRemaining).toBe(7 * 300 + 2 * 200)
+    expect(data.installments[1]).toMatchObject({ paidInstallments: 3, remainingInstallments: 2 })
 
     // Timeline should have 12 entries
     expect(data.timeline).toHaveLength(12)
@@ -591,7 +603,7 @@ describe('GET /api/reports/net-worth', () => {
       _sum: { currentValue: 15000, totalInvested: 12000 }
     }
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
     mockPrisma.investmentSnapshot.findMany.mockResolvedValue(mockSnapshots)
     mockPrisma.investment.aggregate.mockResolvedValue(mockAggregate)
 
@@ -643,7 +655,7 @@ describe('GET /api/reports/net-worth', () => {
       _sum: { currentValue: 0, totalInvested: 0 }
     }
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
     mockPrisma.investmentSnapshot.findMany.mockResolvedValue(mockSnapshots)
     mockPrisma.investment.aggregate.mockResolvedValue(mockAggregate)
 
@@ -711,7 +723,7 @@ describe('GET /api/reports/origins', () => {
       }
     ]
 
-    mockPrisma.transaction.findMany.mockResolvedValue(mockTransactions)
+    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
 
     const request = createRequest('http://localhost:3000/api/reports/origins?month=1&year=2024')
     const response = await originsGET(request)

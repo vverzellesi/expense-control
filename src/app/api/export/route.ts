@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { UNCATEGORIZED_ID } from "@/lib/constants";
+import { getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
 import { toLocalDateString } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
@@ -14,15 +16,13 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = { ...ctx.ownerFilter };
 
     if (month && year) {
-      const startDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-      const endDate = new Date(parseInt(year), parseInt(month), 0);
+      const [startDate, endDate] = getMonthBoundaries(parseInt(year), parseInt(month));
       where.date = {
         gte: startDate,
         lte: endDate,
       };
     } else if (year) {
-      const startDate = new Date(parseInt(year), 0, 1);
-      const endDate = new Date(parseInt(year), 11, 31);
+      const [startDate, endDate] = getYearBoundaries(parseInt(year));
       where.date = {
         gte: startDate,
         lte: endDate,
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (categoryId) {
-      where.categoryId = categoryId;
+      where.categoryId = categoryId === UNCATEGORIZED_ID ? null : categoryId;
     }
 
     const transactions = await prisma.transaction.findMany({

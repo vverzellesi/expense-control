@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
 import { MONTH_LABELS } from "@/lib/constants";
-import { getLocalMonth, getYearBoundaries } from "@/lib/date-utils";
+import { getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { billEvidenceOf, entriesBetween, totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,60 +12,16 @@ export async function GET(request: NextRequest) {
     const yearParam = searchParams.get("year");
     const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
 
-    const [currentYearTx, prevYearTx] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          deletedAt: null,
-          date: {
-            gte: getYearBoundaries(year)[0],
-            lte: getYearBoundaries(year)[1],
-          },
-          investmentTransaction: null,
-        },
-        select: { date: true, amount: true, type: true },
-      }),
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          deletedAt: null,
-          date: {
-            gte: getYearBoundaries(year - 1)[0],
-            lte: getYearBoundaries(year - 1)[1],
-          },
-          investmentTransaction: null,
-        },
-        select: { date: true, amount: true, type: true },
-      }),
-    ]);
+    const ledger = await loadSpending(ctx, getYearBoundaries(year - 1)[0], getYearBoundaries(year)[1]);
 
-    // Group current year by month
-    const currentByMonth: Record<number, { income: number; expense: number }> = {};
-    for (let m = 1; m <= 12; m++) {
-      currentByMonth[m] = { income: 0, expense: 0 };
-    }
-    for (const t of currentYearTx) {
-      const m = getLocalMonth(t.date);
-      if (t.type === "INCOME") {
-        currentByMonth[m].income += Math.abs(t.amount);
-      } else if (t.type === "EXPENSE") {
-        currentByMonth[m].expense += Math.abs(t.amount);
-      }
-    }
-
-    // Group previous year by month
-    const prevByMonth: Record<number, { income: number; expense: number }> = {};
-    for (let m = 1; m <= 12; m++) {
-      prevByMonth[m] = { income: 0, expense: 0 };
-    }
-    for (const t of prevYearTx) {
-      const m = getLocalMonth(t.date);
-      if (t.type === "INCOME") {
-        prevByMonth[m].income += Math.abs(t.amount);
-      } else if (t.type === "EXPENSE") {
-        prevByMonth[m].expense += Math.abs(t.amount);
-      }
-    }
+    const monthTotals = (targetYear: number, month: number) => {
+      const [start, end] = getMonthBoundaries(targetYear, month);
+      return {
+        income: totalOf(entriesBetween(ledger.incomes, start, end)),
+        expense: totalOf(entriesBetween(ledger.expenses, start, end)),
+        evidence: billEvidenceOf(ledger.billEvents, start, end),
+      };
+    };
 
     // Build months array
     const months = [];
@@ -74,8 +31,8 @@ export async function GET(request: NextRequest) {
     let totalPrevExpense = 0;
 
     for (let m = 1; m <= 12; m++) {
-      const curr = currentByMonth[m];
-      const prev = prevByMonth[m];
+      const curr = monthTotals(year, m);
+      const prev = monthTotals(year - 1, m);
 
       const incomeChange = prev.income > 0
         ? ((curr.income - prev.income) / prev.income) * 100
@@ -93,6 +50,8 @@ export async function GET(request: NextRequest) {
         prevExpense: prev.expense,
         incomeChange,
         expenseChange,
+        hasAdjustment: curr.evidence.hasAdjustment,
+        hasUndetailedBills: curr.evidence.hasUndetailedBills,
       });
 
       totalIncome += curr.income;

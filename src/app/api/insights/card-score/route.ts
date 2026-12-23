@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { calculateCardScore } from "@/lib/card-score";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { billPaymentOwner, loadSpending } from "@/lib/spending-data";
+import { entriesBetween, totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,113 +33,35 @@ export async function GET(request: NextRequest) {
 
     const originNames = origins.map((o) => o.name);
 
-    // Get current month boundaries
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59);
+    const [startDate, endDate] = getMonthBoundaries(year, month);
+    const [prevStart, prevEnd] = getMonthBoundaries(year, month - 1);
 
-    // Get previous month boundaries
-    const prevStart = new Date(year, month - 2, 1);
-    const prevEnd = new Date(year, month - 1, 0, 23, 59, 59);
-
-    // Fetch bill payment records to exclude synthetic transactions
-    // (same pattern as cards-summary.ts)
-    const billPaymentRecords = await prisma.billPayment.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        origin: { in: originNames },
-      },
-      select: {
-        entryTransactionId: true,
-        carryoverTransactionId: true,
-        installmentId: true,
-        billMonth: true,
-        billYear: true,
-        origin: true,
-        paymentType: true,
-        amountCarried: true,
-        totalBillAmount: true,
-      },
-    });
-
-    const excludeTransactionIds = billPaymentRecords
-      .flatMap((bp) => [bp.entryTransactionId, bp.carryoverTransactionId])
-      .filter((id): id is string => id !== null);
-
-    const excludeInstallmentIds = billPaymentRecords
-      .map((bp) => bp.installmentId)
-      .filter((id): id is string => id !== null);
-
-    // Query transactions for current and previous month in parallel
-    // Exclude bill payment synthetic transactions (entries, carryovers, financing installments)
-    const [currentTransactions, previousTransactions, billPayments] =
-      await Promise.all([
-        prisma.transaction.findMany({
-          where: {
-            ...ctx.ownerFilter,
-            type: "EXPENSE",
-            origin: { in: originNames },
-            date: { gte: startDate, lte: endDate },
-            deletedAt: null,
-            id: excludeTransactionIds.length > 0 ? { notIn: excludeTransactionIds } : undefined,
-            installmentId: excludeInstallmentIds.length > 0 ? { notIn: excludeInstallmentIds } : undefined,
-          },
-          select: {
-            origin: true,
-            amount: true,
-            isInstallment: true,
-          },
-        }),
-        prisma.transaction.findMany({
-          where: {
-            ...ctx.ownerFilter,
-            type: "EXPENSE",
-            origin: { in: originNames },
-            date: { gte: prevStart, lte: prevEnd },
-            deletedAt: null,
-            id: excludeTransactionIds.length > 0 ? { notIn: excludeTransactionIds } : undefined,
-            installmentId: excludeInstallmentIds.length > 0 ? { notIn: excludeInstallmentIds } : undefined,
-          },
-          select: {
-            origin: true,
-            amount: true,
-          },
-        }),
-        // Bill payments for score calculation (reuse already-fetched records)
-        Promise.resolve(
-          billPaymentRecords.map((bp) => ({
-            billMonth: bp.billMonth,
-            billYear: bp.billYear,
-            origin: bp.origin,
-            paymentType: bp.paymentType,
-            amountCarried: bp.amountCarried,
-            totalBillAmount: bp.totalBillAmount,
-          }))
-        ),
-      ]);
+    const [{ expenses }, billPayments] = await Promise.all([
+      loadSpending(ctx, prevStart, endDate, { origins: originNames }),
+      prisma.billPayment.findMany({
+        where: { ...billPaymentOwner(ctx), origin: { in: originNames } },
+        select: {
+          billMonth: true,
+          billYear: true,
+          origin: true,
+          paymentType: true,
+          amountCarried: true,
+          totalBillAmount: true,
+        },
+      }),
+    ]);
 
     // Group data by origin
     const scores = origins.map((origin) => {
-      const currentTxns = currentTransactions.filter(
-        (t) => t.origin === origin.name
-      );
-      const prevTxns = previousTransactions.filter(
-        (t) => t.origin === origin.name
-      );
+      const cardExpenses = expenses.filter(({ transaction }) => transaction.origin === origin.name);
+      const currentExpenses = entriesBetween(cardExpenses, startDate, endDate);
       const originBills = billPayments.filter(
         (bp) => bp.origin === origin.name
       );
 
-      const currentMonthTotal = currentTxns.reduce(
-        (sum, t) => sum + Math.abs(t.amount),
-        0
-      );
-      const installmentTotal = currentTxns
-        .filter((t) => t.isInstallment)
-        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-      const previousMonthTotal = prevTxns.reduce(
-        (sum, t) => sum + Math.abs(t.amount),
-        0
-      );
+      const currentMonthTotal = totalOf(currentExpenses);
+      const installmentTotal = totalOf(currentExpenses.filter(({ transaction }) => transaction.isInstallment));
+      const previousMonthTotal = totalOf(entriesBetween(cardExpenses, prevStart, prevEnd));
 
       return calculateCardScore(
         {

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
+import { getBillCycle } from "@/lib/date-utils";
+import { isRefundTransaction } from "@/lib/spending";
+import { billPaymentOwner } from "@/lib/spending-data";
 
 interface BillPeriod {
   label: string;
@@ -30,8 +34,7 @@ function getBillPeriods(closingDay: number, count: number = 6): BillPeriod[] {
     const refYear = refDate.getFullYear();
 
     // Bill period: from (closingDay + 1) of previous month to closingDay of current month
-    const startDate = new Date(refYear, refMonth - 1, closingDay + 1);
-    const endDate = new Date(refYear, refMonth, closingDay, 23, 59, 59, 999);
+    const [startDate, endDate] = getBillCycle(refYear, refMonth + 1, closingDay);
 
     // Due date is typically 7-10 days after closing (using 7 days as default)
     const dueDate = new Date(refYear, refMonth, closingDay + 7);
@@ -67,6 +70,15 @@ export async function GET(request: NextRequest) {
     // Get bill periods (last 6 months)
     const periods = getBillPeriods(closingDay, 6);
 
+    // Pagamento e saldo rolado não são compras da fatura: o saldo entra em carryover.
+    const recordedPayments = await prisma.billPayment.findMany({
+      where: billPaymentOwner(ctx),
+      select: { entryTransactionId: true, carryoverTransactionId: true, linkedTransactionId: true },
+    });
+    const paymentTransactionIds = new Set(
+      recordedPayments.flatMap((p) => [p.entryTransactionId, p.carryoverTransactionId, p.linkedTransactionId])
+    );
+
     // Fetch transactions for each period
     const bills = await Promise.all(
       periods.map(async (period) => {
@@ -77,7 +89,7 @@ export async function GET(request: NextRequest) {
             lte: period.endDate,
           },
           deletedAt: null,
-          type: "EXPENSE", // Only expenses for bills
+          type: { in: ["EXPENSE", "INCOME"] }, // Purchases and refunds
           investmentTransaction: null,
         };
 
@@ -85,19 +97,23 @@ export async function GET(request: NextRequest) {
           where.origin = origin;
         }
 
-        const transactions = await prisma.transaction.findMany({
+        const periodTransactions = await prisma.transaction.findMany({
           where,
           include: {
             category: true,
+            pluggyLinks: { select: { creditKind: true } },
           },
           orderBy: {
             date: "desc",
           },
         });
+        const transactions = periodTransactions
+          .map((t) => ({ ...t, billed: isRefundTransaction(t) ? -Math.abs(t.amount) : Math.abs(t.amount) }))
+          .filter((t) => (t.type === "EXPENSE" || t.billed < 0) && !paymentTransactionIds.has(t.id));
 
         // Calculate transaction total (only period transactions)
         const transactionTotal = transactions.reduce(
-          (sum, t) => sum + Math.abs(t.amount),
+          (sum, t) => sum + t.billed,
           0
         );
 
@@ -155,9 +171,9 @@ export async function GET(request: NextRequest) {
         > = {};
 
         for (const t of transactions) {
-          const catId = t.categoryId || "uncategorized";
-          const catName = t.category?.name || "Sem categoria";
-          const catColor = t.category?.color || "#9CA3AF";
+          const catId = t.categoryId || UNCATEGORIZED_ID;
+          const catName = t.category?.name || UNCATEGORIZED_NAME;
+          const catColor = t.category?.color || UNCATEGORIZED_COLOR;
 
           if (!categoryTotals[catId]) {
             categoryTotals[catId] = {
@@ -167,7 +183,7 @@ export async function GET(request: NextRequest) {
               count: 0,
             };
           }
-          categoryTotals[catId].total += Math.abs(t.amount);
+          categoryTotals[catId].total += t.billed;
           categoryTotals[catId].count++;
         }
 
@@ -198,8 +214,8 @@ export async function GET(request: NextRequest) {
             date: t.date.toISOString(),
             origin: t.origin,
             categoryId: t.categoryId,
-            categoryName: t.category?.name || "Sem categoria",
-            categoryColor: t.category?.color || "#9CA3AF",
+            categoryName: t.category?.name || UNCATEGORIZED_NAME,
+            categoryColor: t.category?.color || UNCATEGORIZED_COLOR,
             isInstallment: t.isInstallment,
             currentInstallment: t.currentInstallment,
           })),

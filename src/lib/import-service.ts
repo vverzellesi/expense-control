@@ -4,6 +4,7 @@ import {
   findMatchingBillPayment,
   calculateInterest,
 } from "@/lib/carryover-detector";
+import { addMonthsClamped } from "@/lib/date-utils";
 import { findDuplicate } from "@/lib/dedup";
 import { parseDateLocal } from "@/lib/utils";
 
@@ -320,8 +321,7 @@ export async function importTransactions(
         const remainingCount = t.totalInstallments - t.currentInstallment;
         for (let i = 1; i <= remainingCount; i++) {
           const futureNumber = t.currentInstallment + i;
-          const futureDate = new Date(transactionDate);
-          futureDate.setMonth(futureDate.getMonth() + i);
+          const futureDate = addMonthsClamped(transactionDate, i);
 
           const futureDesc = replaceInstallmentNumber(
             t.description,

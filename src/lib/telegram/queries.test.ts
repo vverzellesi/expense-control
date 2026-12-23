@@ -8,6 +8,9 @@ vi.mock("@/lib/db", () => ({
     budget: {
       findMany: vi.fn(),
     },
+    billPayment: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
 }))
 
@@ -48,7 +51,7 @@ describe("handleSummaryQuery", () => {
     mockFindManyTx.mockResolvedValue([
       makeTx({ amount: 5000, type: "INCOME" }),
       makeTx({ amount: -2000, type: "EXPENSE", isFixed: true }),
-      makeTx({ amount: -500, type: "EXPENSE", isInstallment: true }),
+      makeTx({ amount: -500, type: "EXPENSE", isInstallment: true, currentInstallment: 2 }),
       makeTx({ amount: -800, type: "EXPENSE" }),
     ] as never)
 
@@ -111,11 +114,11 @@ describe("handleSummaryQuery", () => {
   })
 
   it("calculates variable expenses correctly", async () => {
-    // Variable = total expense - fixed - installments
+    // Variable = compras do mês que não são fixas nem parcelas de compras anteriores
     mockFindManyTx.mockResolvedValue([
       makeTx({ amount: 5000, type: "INCOME" }),
       makeTx({ amount: -1000, type: "EXPENSE", isFixed: true }),
-      makeTx({ amount: -500, type: "EXPENSE", isInstallment: true }),
+      makeTx({ amount: -500, type: "EXPENSE", isInstallment: true, currentInstallment: 2 }),
       makeTx({ amount: -300, type: "EXPENSE" }), // variable
     ] as never)
 

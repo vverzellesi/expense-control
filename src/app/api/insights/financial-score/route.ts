@@ -3,6 +3,10 @@ import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { calculateFinancialScore } from "@/lib/financial-score";
 import { analyzeDebtPattern } from "@/lib/debt-detector";
+import { getMonthBoundaries } from "@/lib/date-utils";
+import { loadInstallmentPurchases } from "@/lib/installment-data";
+import { loadSpending } from "@/lib/spending-data";
+import { entriesBetween, totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,44 +21,13 @@ export async function GET(request: NextRequest) {
       10
     );
 
-    // Calculate date ranges for last 3 months
-    const threeMonthsAgo = new Date(year, month - 4, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59);
+    const [currentMonthStart, endDate] = getMonthBoundaries(year, month);
+    const [threeMonthsAgo] = getMonthBoundaries(year, month - 2);
 
-    const [transactions, installments, billPayments, incomeTransactions] =
+    const [ledger, purchases, billPayments] =
       await Promise.all([
-        // Expenses for the last 3 months
-        prisma.transaction.findMany({
-          where: {
-            ...ctx.ownerFilter,
-            type: "EXPENSE",
-            date: { gte: threeMonthsAgo, lte: endDate },
-            deletedAt: null,
-            investmentTransaction: null,
-          },
-          select: {
-            amount: true,
-            date: true,
-            isFixed: true,
-          },
-        }),
-        // Count ALL active installment transactions (individual parcels, not groups)
-        prisma.transaction.findMany({
-          where: {
-            ...ctx.ownerFilter,
-            isInstallment: true,
-            type: "EXPENSE",
-            deletedAt: null,
-            date: { gte: new Date() },
-            investmentTransaction: null,
-          },
-          select: {
-            id: true,
-            totalInstallments: true,
-            currentInstallment: true,
-            installmentId: true,
-          },
-        }),
+        loadSpending(ctx, threeMonthsAgo, endDate),
+        loadInstallmentPurchases(ctx),
         // Bill payments for last 6 months (for debt analysis)
         prisma.billPayment.findMany({
           where: {
@@ -71,58 +44,22 @@ export async function GET(request: NextRequest) {
             paymentType: true,
           },
         }),
-        // Income for current month (exclude investment withdrawals)
-        prisma.transaction.findMany({
-          where: {
-            ...ctx.ownerFilter,
-            type: "INCOME",
-            date: {
-              gte: new Date(year, month - 1, 1),
-              lte: endDate,
-            },
-            deletedAt: null,
-            investmentTransaction: null,
-          },
-          select: { amount: true },
-        }),
       ]);
 
-    // Calculate income
-    const income = incomeTransactions.reduce(
-      (sum, t) => sum + Math.abs(t.amount),
-      0
+    const income = totalOf(entriesBetween(ledger.incomes, currentMonthStart, endDate));
+    const fixedExpensesTotal = totalOf(
+      entriesBetween(ledger.expenses, currentMonthStart, endDate).filter(({ transaction }) => transaction.isFixed)
     );
 
-    // Calculate fixed expenses for current month
-    const currentMonthStart = new Date(year, month - 1, 1);
-    const fixedExpensesTotal = transactions
-      .filter(
-        (t) => t.isFixed && new Date(t.date) >= currentMonthStart
-      )
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    // Monthly expenses for trend (last 3 months, oldest first)
+    const monthlyExpenses = [2, 1, 0].map((monthsBack) =>
+      totalOf(entriesBetween(ledger.expenses, ...getMonthBoundaries(year, month - monthsBack)))
+    );
 
-    // Calculate monthly expenses for trend (last 3 months, oldest first)
-    const monthlyExpenses: number[] = [];
-    for (let i = 2; i >= 0; i--) {
-      const mStart = new Date(year, month - 1 - i, 1);
-      const mEnd = new Date(year, month - i, 0, 23, 59, 59);
-      const total = transactions
-        .filter((t) => {
-          const d = new Date(t.date);
-          return d >= mStart && d <= mEnd;
-        })
-        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-      monthlyExpenses.push(total);
-    }
-
-    // Count individual future parcels (not groups)
-    const activeInstallments = installments.length;
-    // Sum remaining months: for each future parcel, how many months until it's done
-    const totalRemainingMonths = installments.reduce((sum, tx) => {
-      const total = tx.totalInstallments || 0;
-      const current = tx.currentInstallment || total;
-      return sum + Math.max(total - current, 0);
-    }, 0);
+    // Conta compras, e não parcelas: uma compra em 12x é um compromisso só.
+    const activePurchases = purchases.filter((purchase) => purchase.isActive);
+    const activeInstallments = activePurchases.length;
+    const totalRemainingMonths = activePurchases.reduce((sum, purchase) => sum + purchase.remainingInstallments, 0);
 
     // Analyze debt pattern
     const debtAlerts = analyzeDebtPattern(billPayments, month, year);

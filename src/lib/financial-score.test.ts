@@ -59,7 +59,7 @@ describe("calculateFinancialScore", () => {
       hasCriticalDebt: false,
     });
     expect(result.factors.debtStatus.score).toBeLessThanOrEqual(40);
-    expect(result.factors.debtStatus.description).toContain("parcelas");
+    expect(result.factors.debtStatus.description).toContain("compras parceladas");
   });
 
   it("handles zero income gracefully", () => {
@@ -89,7 +89,7 @@ describe("calculateFinancialScore", () => {
     });
     expect(result.factors.fixedCommitment.description).toContain("% da renda");
     expect(result.factors.installmentLoad.description).toContain(
-      "parcelas ativas"
+      "compras parceladas ativas"
     );
   });
 });

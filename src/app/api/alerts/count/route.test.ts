@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const { mockBudget, mockTransaction, mockGetAuthContext } = vi.hoisted(() => ({
   mockBudget: { findMany: vi.fn() },
-  mockTransaction: { groupBy: vi.fn() },
+  mockTransaction: { findMany: vi.fn() },
   mockGetAuthContext: vi.fn(),
 }));
 
@@ -24,10 +24,22 @@ vi.mock("@/lib/db", () => ({
   default: {
     budget: mockBudget,
     transaction: mockTransaction,
+    billPayment: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 
 import { GET } from "./route";
+
+const spent = (categoryId: string, amount: number) => ({
+  id: "tx-" + categoryId,
+  description: "Loja Exemplo",
+  type: "EXPENSE",
+  date: new Date(),
+  origin: "Conta",
+  categoryId,
+  category: { name: categoryId, color: "#000000" },
+  amount,
+});
 
 const defaultCtx = {
   userId: "u1",
@@ -50,7 +62,7 @@ describe("GET /api/alerts/count", () => {
 
   it("returns 0 when there are no budgets", async () => {
     mockBudget.findMany.mockResolvedValue([]);
-    mockTransaction.groupBy.mockResolvedValue([]);
+    mockTransaction.findMany.mockResolvedValue([]);
 
     const res = await GET();
     const body = await res.json();
@@ -64,10 +76,10 @@ describe("GET /api/alerts/count", () => {
       { categoryId: "cat-2", amount: 200 }, // 50% spent → no alert
       { categoryId: "cat-3", amount: 50 }, // 100% spent → alert
     ]);
-    mockTransaction.groupBy.mockResolvedValue([
-      { categoryId: "cat-1", _sum: { amount: 85 } },
-      { categoryId: "cat-2", _sum: { amount: 100 } },
-      { categoryId: "cat-3", _sum: { amount: 50 } },
+    mockTransaction.findMany.mockResolvedValue([
+      spent("cat-1", 85),
+      spent("cat-2", 100),
+      spent("cat-3", 50),
     ]);
 
     const res = await GET();
@@ -79,8 +91,8 @@ describe("GET /api/alerts/count", () => {
     mockBudget.findMany.mockResolvedValue([
       { categoryId: "cat-1", amount: 100 },
     ]);
-    mockTransaction.groupBy.mockResolvedValue([
-      { categoryId: "cat-1", _sum: { amount: -90 } },
+    mockTransaction.findMany.mockResolvedValue([
+      spent("cat-1", -90),
     ]);
 
     const res = await GET();
@@ -88,13 +100,13 @@ describe("GET /api/alerts/count", () => {
     expect(body).toEqual({ alertCount: 1 });
   });
 
-  it("ignores categories with no spending (no matching groupBy row)", async () => {
+  it("ignores categories with no spending (no matching expense)", async () => {
     mockBudget.findMany.mockResolvedValue([
       { categoryId: "cat-1", amount: 100 },
       { categoryId: "cat-2", amount: 100 },
     ]);
-    mockTransaction.groupBy.mockResolvedValue([
-      { categoryId: "cat-1", _sum: { amount: 90 } }, // only cat-1 has spending
+    mockTransaction.findMany.mockResolvedValue([
+      spent("cat-1", 90), // only cat-1 has spending
     ]);
 
     const res = await GET();
@@ -107,9 +119,9 @@ describe("GET /api/alerts/count", () => {
       { categoryId: "cat-1", amount: 0 },
       { categoryId: "cat-2", amount: 100 },
     ]);
-    mockTransaction.groupBy.mockResolvedValue([
-      { categoryId: "cat-1", _sum: { amount: 500 } },
-      { categoryId: "cat-2", _sum: { amount: 85 } },
+    mockTransaction.findMany.mockResolvedValue([
+      spent("cat-1", 500),
+      spent("cat-2", 85),
     ]);
 
     const res = await GET();

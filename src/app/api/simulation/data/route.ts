@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { addMonthsClamped, getMonthBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { entriesBetween, totalOf } from "@/lib/spending";
 
 const MONTH_LABELS = [
   "jan", "fev", "mar", "abr", "mai", "jun",
@@ -14,23 +17,14 @@ export async function GET() {
 
     // 1. Average income from last 3 months (only months with income)
     const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1);
-    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-    const incomeTransactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        type: "INCOME",
-        date: { gte: threeMonthsAgo, lte: currentMonthEnd },
-        deletedAt: null,
-        investmentTransaction: null,
-      },
-    });
+    const [startOfCurrentMonth, currentMonthEnd] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
+    const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 12);
+    const ledger = await loadSpending(ctx, threeMonthsAgo, endDate);
 
     const incomeByMonth = new Map<string, number>();
-    for (const t of incomeTransactions) {
-      const d = new Date(t.date);
-      const key = `${d.getFullYear()}-${d.getMonth()}`;
-      incomeByMonth.set(key, (incomeByMonth.get(key) || 0) + Math.abs(t.amount));
+    for (const { transaction, amount } of entriesBetween(ledger.incomes, threeMonthsAgo, currentMonthEnd)) {
+      const key = `${transaction.date.getFullYear()}-${transaction.date.getMonth()}`;
+      incomeByMonth.set(key, (incomeByMonth.get(key) || 0) + amount);
     }
     const monthlyIncomes = Array.from(incomeByMonth.values());
     const averageIncome =
@@ -51,6 +45,7 @@ export async function GET() {
             where: {
               ...ctx.ownerFilter,
               recurringExpenseId: { in: recurringIds },
+              deletedAt: null,
             },
             // id tiebreaker garante ordem determinística quando 2 transactions
             // do mesmo recurring caem na mesma data.
@@ -74,18 +69,9 @@ export async function GET() {
     }));
 
     // 3. Future installments (next 12 months) - grouped
-    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endDate = new Date(now.getFullYear(), now.getMonth() + 12, 0);
-
-    const futureInstallments = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        isInstallment: true,
-        installmentId: { not: null },
-        date: { gte: startOfCurrentMonth, lte: endDate },
-        deletedAt: null,
-      },
-    });
+    const futureInstallments = entriesBetween(ledger.expenses, startOfCurrentMonth, endDate).filter(
+      ({ transaction, isRefund }) => transaction.isInstallment && transaction.installmentId && !isRefund
+    );
 
     // 3b. Standalone installments (manually tagged, no group) - project remaining
     const standaloneInstallments = await prisma.transaction.findMany({
@@ -105,8 +91,7 @@ export async function GET() {
       const remaining = t.totalInstallments - t.currentInstallment;
       const tDate = new Date(t.date);
       for (let j = 1; j <= remaining; j++) {
-        const futureDate = new Date(tDate);
-        futureDate.setMonth(tDate.getMonth() + j);
+        const futureDate = addMonthsClamped(tDate, j);
         if (futureDate >= startOfCurrentMonth && futureDate <= endDate) {
           projectedStandalone.push({ amount: Math.abs(t.amount), date: futureDate });
         }
@@ -121,15 +106,15 @@ export async function GET() {
       const normalizedMonth = (projMonth % 12) + 1;
       const label = `${MONTH_LABELS[normalizedMonth - 1]}/${String(projYear).slice(-2)}`;
 
-      const monthInstallments = futureInstallments.filter((t) => {
-        const d = new Date(t.date);
+      const monthInstallments = futureInstallments.filter(({ transaction }) => {
+        const d = transaction.date;
         return d.getMonth() + 1 === normalizedMonth && d.getFullYear() === projYear;
       });
       const monthStandalone = projectedStandalone.filter((t) => {
         return t.date.getMonth() + 1 === normalizedMonth && t.date.getFullYear() === projYear;
       });
       const installmentsTotal =
-        monthInstallments.reduce((sum, t) => sum + Math.abs(t.amount), 0) +
+        totalOf(monthInstallments) +
         monthStandalone.reduce((sum, t) => sum + t.amount, 0);
 
       const recurringExpensesTotal = recurringWithLatestAmount

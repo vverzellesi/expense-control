@@ -314,4 +314,31 @@ sequenceDiagram
     S-->>R: relatório (a rota devolve só status e contagens)
 ```
 
-Onze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta.
+## 12. Cálculo de gastos
+
+Toda tela que mostra gasto usa as mesmas regras (`src/lib/spending.ts`, sem acesso a banco).
+
+```mermaid
+sequenceDiagram
+    participant R as summary, reports/*, projection, cards, alerts, Telegram
+    participant D as spending-data.ts (loadSpending)
+    participant S as spending.ts (regras)
+    participant DB as Prisma/DB
+
+    R->>D: loadSpending(ctx, início, fim)
+    par
+        D->>DB: transaction.findMany(EXPENSE e INCOME do período)
+    and
+        D->>DB: billPayment.findMany(dono ou membros do espaço)
+    end
+    D->>S: findBillReferences()
+    alt há pagamento de fatura ou saldo rolado no período
+        D->>DB: origin, billClosingDay e compras dos ciclos dessas faturas
+    end
+    D->>S: buildSpendingLedger()
+    Note over S: Estorno reduz a categoria.<br/>Pagamento e saldo rolado só contam no valor sem compra gravada.<br/>Juros são custo de dívida.
+    S-->>R: { expenses, incomes, billEvents }
+    R->>S: totalOf, totalsByCategory, segmentsOf, refundsOf, billEvidenceOf
+```
+
+Doze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta. O cálculo de gastos (12) é compartilhado por todos os endpoints que mostram gasto.

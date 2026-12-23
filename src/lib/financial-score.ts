@@ -125,7 +125,7 @@ export function calculateFinancialScore({
       expenseTrend: { ...et, description: `Tendência: ${et.value}`},
       installmentLoad: {
         ...il,
-        description: `${il.value} parcelas ativas`,
+        description: `${il.value} ${il.value === 1 ? "compra parcelada ativa" : "compras parceladas ativas"}`,
       },
       debtStatus: {
         ...ds,
@@ -133,7 +133,7 @@ export function calculateFinancialScore({
           ds.value > 0
             ? `${ds.value} alerta(s) de dívida`
             : activeInstallments > 3
-              ? `${activeInstallments} parcelas comprometem orçamento`
+              ? `${activeInstallments} compras parceladas comprometem o orçamento`
               : "Sem dívidas",
       },
     },

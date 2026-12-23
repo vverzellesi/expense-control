@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { calculateProjection } from "@/lib/projection";
+import { loadSpending } from "@/lib/spending-data";
+import { totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,26 +12,13 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const month = parseInt(searchParams.get("month") || String(new Date().getMonth() + 1));
     const year = parseInt(searchParams.get("year") || String(new Date().getFullYear()));
-    const today = new Date().getDate();
+    const today = getBusinessToday().day;
 
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59);
-    const todayEnd = new Date(year, month - 1, today, 23, 59, 59);
+    const [startDate, endDate] = getMonthBoundaries(year, month);
+    const todayEnd = new Date(year, month - 1, today, 23, 59, 59, 999);
 
-    const [expenses, recurringExpenses, installments, incomeTransactions] = await Promise.all([
-      // Current month EXPENSE transactions up to today (excl investment, transfer)
-      // Future-dated transactions (incl pre-generated installments) are excluded
-      // to avoid double-counting with pendingInstallments below
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          type: "EXPENSE",
-          deletedAt: null,
-          date: { gte: startDate, lte: todayEnd },
-          investmentTransaction: null,
-        },
-        include: { category: true },
-      }),
+    const [ledger, recurringExpenses] = await Promise.all([
+      loadSpending(ctx, startDate, endDate),
       // Active recurring expenses not yet generated this month
       prisma.recurringExpense.findMany({
         where: {
@@ -43,46 +33,38 @@ export async function GET(request: NextRequest) {
         },
         include: { category: true },
       }),
-      // Installments with remaining payments this month (future days only)
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          isInstallment: true,
-          type: "EXPENSE",
-          deletedAt: null,
-          date: { gte: new Date(year, month - 1, today + 1), lte: endDate },
-          investmentTransaction: null,
-        },
-        include: { category: true, installment: true },
-      }),
-      // Income for the month
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          type: "INCOME",
-          deletedAt: null,
-          date: { gte: startDate, lte: endDate },
-          investmentTransaction: null,
-        },
-      }),
     ]);
 
-    const currentExpenses = expenses.reduce((sum, t) => sum + Math.abs(t.amount), 0);
-    const income = incomeTransactions.reduce((sum, t) => sum + t.amount, 0);
+    // O que já está gravado com data futura no mês é pendente, não gasto até hoje.
+    const isPending = ({ transaction }: { transaction: { date: Date } }) => transaction.date > todayEnd;
+    const currentExpenses = totalOf(ledger.expenses.filter((entry) => !isPending(entry)));
+    const pending = ledger.expenses.filter(isPending);
+    const income = totalOf(ledger.incomes);
 
     const result = calculateProjection({
       currentExpenses,
       income,
-      pendingRecurring: recurringExpenses.map((r) => ({
-        description: r.description,
-        defaultAmount: r.defaultAmount,
-        categoryName: r.category?.name,
-      })),
-      pendingInstallments: installments.map((t) => ({
-        description: t.description,
-        installmentAmount: Math.abs(t.amount),
-        categoryName: t.category?.name,
-      })),
+      pendingRecurring: [
+        ...recurringExpenses.map((r) => ({
+          description: r.description,
+          defaultAmount: r.defaultAmount,
+          categoryName: r.category?.name,
+        })),
+        ...pending
+          .filter(({ transaction }) => !transaction.isInstallment)
+          .map(({ transaction, amount }) => ({
+            description: transaction.description,
+            defaultAmount: amount,
+            categoryName: transaction.category?.name,
+          })),
+      ],
+      pendingInstallments: pending
+        .filter(({ transaction }) => transaction.isInstallment)
+        .map(({ transaction, amount }) => ({
+          description: transaction.description,
+          installmentAmount: amount,
+          categoryName: transaction.category?.name,
+        })),
     });
 
     return NextResponse.json(result);

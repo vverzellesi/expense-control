@@ -1,0 +1,299 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+/**
+ * Garantias entre endpoints: o mesmo mês tem o mesmo gasto em todas as telas. O banco é
+ * um arquivo em memória que aplica os filtros de verdade (datas, dono, exclusão).
+ */
+type Row = Record<string, unknown>;
+
+const { db, context } = vi.hoisted(() => ({
+  db: {
+    transaction: [] as Row[],
+    billPayment: [] as Row[],
+    installment: [] as Row[],
+    recurringExpense: [] as Row[],
+    origin: [] as Row[],
+    budget: [] as Row[],
+    category: [] as Row[],
+    settings: [] as Row[],
+    investmentSnapshot: [] as Row[],
+  } as Record<string, Row[]>,
+  context: { userId: "user-1", spaceId: null as string | null },
+}));
+
+vi.mock("@/lib/auth-utils", async () => {
+  const { NextResponse } = await import("next/server");
+  return {
+    getAuthContext: vi.fn(async () => ({
+      userId: context.userId,
+      spaceId: context.spaceId,
+      permissions: null,
+      ownerFilter: context.spaceId ? { spaceId: context.spaceId } : { userId: context.userId },
+    })),
+    unauthorizedResponse: () => NextResponse.json({}, { status: 401 }),
+    forbiddenResponse: () => NextResponse.json({}, { status: 403 }),
+    handleApiError: (error: unknown) => {
+      throw error;
+    },
+  };
+});
+
+vi.mock("@/lib/db", () => {
+  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  const matches = (row: Row, where: Row = {}): boolean =>
+    Object.entries(where).every(([field, condition]) => {
+      if (condition === undefined || field === "user") return true;
+      const value = comparable(row[field] ?? null) as number;
+      if (condition === null || typeof condition !== "object" || condition instanceof Date) {
+        return value === comparable(condition);
+      }
+      return Object.entries(condition).every(([operator, raw]) => {
+        const expected = comparable(raw) as number;
+        if (operator === "in") return (raw as unknown[]).includes(row[field]);
+        if (operator === "not") return value !== expected;
+        if (operator === "gte") return value >= expected;
+        if (operator === "lte") return value <= expected;
+        if (operator === "gt") return value > expected;
+        throw new Error(`operador não suportado no teste: ${operator}`);
+      });
+    });
+  const model = (name: string) => ({
+    findMany: async ({ where, include, select }: { where?: Row; include?: Row; select?: Row } = {}) =>
+      db[name]
+        .filter((row) => matches(row, where))
+        .map((row) => {
+          const nested = ((include ?? select)?.transactions as { where?: Row } | undefined)?.where;
+          if (!nested) return row;
+          const key = name === "installment" ? "installmentId" : "recurringExpenseId";
+          return { ...row, transactions: db.transaction.filter((t) => t[key] === row.id && matches(t, nested)) };
+        }),
+    findUnique: async ({ where }: { where: { key_userId: Row } }) =>
+      db[name].find((row) => matches(row, where.key_userId)) ?? null,
+    aggregate: async () => ({ _sum: { currentValue: 0 } }),
+    upsert: async () => ({}),
+  });
+  return { default: new Proxy({}, { get: (_target, name: string) => model(name in db ? name : "settings") }) };
+});
+
+import { GET as summary } from "@/app/api/summary/route";
+import { GET as annual } from "@/app/api/reports/annual/route";
+import { GET as origins } from "@/app/api/reports/origins/route";
+import { GET as fixedVariable } from "@/app/api/reports/fixed-variable/route";
+import { GET as calendar } from "@/app/api/reports/calendar/route";
+import { GET as topMerchants } from "@/app/api/reports/top-merchants/route";
+import { GET as categoryTrends } from "@/app/api/reports/category-trends/route";
+import { GET as netWorth } from "@/app/api/reports/net-worth/route";
+import { GET as installmentsReport } from "@/app/api/reports/installments/route";
+import { GET as financialScore } from "@/app/api/insights/financial-score/route";
+import { GET as insightProjection } from "@/app/api/insights/projection/route";
+import { GET as projection } from "@/app/api/projection/route";
+import { GET as pendingRecurring } from "@/app/api/recurring/pending/route";
+import { GET as unusual } from "@/app/api/transactions/unusual/route";
+import { GET as transactionsRoute } from "@/app/api/transactions/route";
+import { GET as alerts } from "@/app/api/alerts/count/route";
+
+const compras = { name: "Compras", color: "#111111" };
+const noon = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12);
+
+function add(overrides: Row = {}): Row {
+  const row = {
+    id: `t${db.transaction.length + 1}`, description: "Loja Exemplo", amount: -100, date: noon(2026, 11, 10), type: "EXPENSE",
+    origin: "Conta Exemplo", categoryId: "compras", category: compras, isFixed: false, isInstallment: false, installmentId: null,
+    currentInstallment: null, totalInstallments: null, recurringExpenseId: null, installment: null, investmentTransaction: null,
+    pluggyLinks: [], deletedAt: null, userId: "user-1", spaceId: null, ...overrides,
+  };
+  db.transaction.push(row);
+  return row;
+}
+
+async function get(handler: unknown, query = "") {
+  const request = new NextRequest(`http://localhost/api?${query}`);
+  const response = await (handler as (request: NextRequest) => Promise<Response>)(request);
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+const sum = (rows: Row[], key: string) => rows.reduce((total, row) => total + (row[key] as number), 0);
+
+async function expectSameTotal(year: number, month: number, expected: number) {
+  const query = `month=${month}&year=${year}`;
+  const data = await get(summary, query);
+  expect(data.summary.expense).toBeCloseTo(expected, 2);
+  expect(sum(data.categoryBreakdown, "total")).toBeCloseTo(expected, 2);
+  expect(sum(data.weeklyBreakdown.weeks, "total")).toBeCloseTo(expected, 2);
+  const { current, fixed, inheritedInstallments, debtCost, total } = data.expenseBreakdown;
+  expect(current + fixed + inheritedInstallments + debtCost).toBeCloseTo(expected, 2);
+  expect(total).toBeCloseTo(expected, 2);
+  expect(data.monthlyData[5].expense).toBeCloseTo(expected, 2);
+  expect((await get(annual, `year=${year}`)).months[month - 1].expense).toBeCloseTo(expected, 2);
+  expect((await get(origins, query)).totalExpense).toBeCloseTo(expected, 2);
+  expect((await get(fixedVariable, query)).currentMonth.total).toBeCloseTo(expected, 2);
+  expect(sum((await get(calendar, query)).days, "totalExpense")).toBeCloseTo(expected, 2);
+  expect((await get(topMerchants, query)).totalExpenses).toBeCloseTo(expected, 2);
+  expect((await get(netWorth, `year=${year}`)).months[month - 1].expense).toBeCloseTo(expected, 2);
+  const trends = await get(categoryTrends, `year=${year}`);
+  expect(trends.categories.reduce((t: number, c: { monthlyTotals: number[] }) => t + c.monthlyTotals[month - 1], 0)).toBeCloseTo(expected, 2);
+  return data;
+}
+
+function addPartialBill(year: number, month: number, detailed: boolean) {
+  if (detailed) add({ amount: -1000, origin: "Cartão Exemplo", date: noon(year, month, 5) });
+  const next = new Date(year, month, 15, 12);
+  const entry = add({ description: "Pagamento Fatura - Cartão Exemplo", amount: -400, origin: "Cartão Exemplo", date: noon(year, month, 15), categoryId: null, category: null });
+  const carry = add({ description: "Saldo Anterior Fatura - Cartão Exemplo", amount: -660, origin: "Cartão Exemplo", date: next, categoryId: null, category: null });
+  db.billPayment.push({
+    billYear: year, billMonth: month, origin: "Cartão Exemplo", totalBillAmount: 1000, amountPaid: 400, amountCarried: 600, interestAmount: 60,
+    paymentType: "PARTIAL", entryTransactionId: entry.id, carryoverTransactionId: carry.id, linkedTransactionId: null, installmentId: null, installment: null, userId: "user-1",
+  });
+}
+
+function addPurchase(id: string, firstMonth: number, total: number, amount = 100) {
+  const installment = { id, description: `Compra ${id}`, totalInstallments: total, installmentAmount: amount, startDate: noon(2026, firstMonth, 10), userId: "user-1", spaceId: null };
+  db.installment.push(installment);
+  for (let n = 1; n <= total; n++) {
+    add({ description: `Compra ${id} ${n}/${total}`, amount: -amount, date: noon(2026, firstMonth + n - 1, 10), isInstallment: true, installmentId: id, currentInstallment: n, totalInstallments: total, installment });
+  }
+}
+
+describe("gasto igual em todos os endpoints", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
+    for (const rows of Object.values(db)) rows.length = 0;
+    context.spaceId = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("sem categoria, estorno, último dia do mês e parcela em andamento", async () => {
+    add({ amount: -500 });
+    add({ amount: 200, type: "INCOME", description: "ESTORNO Loja Exemplo", date: noon(2026, 11, 20) });
+    add({ amount: 5000, type: "INCOME", description: "Salário", isFixed: true });
+    add({ amount: -80, categoryId: null, category: null });
+    add({ amount: -90, date: noon(2026, 11, 30) });
+    add({ amount: -70, isFixed: true });
+    addPurchase("a", 6, 12);
+    const data = await expectSameTotal(2026, 11, 500 - 200 + 80 + 90 + 70 + 100);
+    expect(data.summary.income).toBe(5000);
+    expect(data.refunds).toEqual({ total: 200, count: 1 });
+    expect(data.expenseBreakdown).toMatchObject({ current: 470, fixed: 70, inheritedInstallments: 100, debtCost: 0 });
+    expect(data.categoryBreakdown).toContainEqual(expect.objectContaining({ categoryId: "uncategorized", categoryName: "Sem categoria", total: 80 }));
+  });
+
+  it("pagamento parcial com as compras no banco", async () => {
+    addPartialBill(2026, 10, true);
+    const october = await expectSameTotal(2026, 10, 1000);
+    expect(october.billEvidence).toMatchObject({ hasAdjustment: true, hasUndetailedBills: false });
+    const november = await expectSameTotal(2026, 11, 60);
+    expect(november.expenseBreakdown.debtCost).toBe(60);
+  });
+
+  it("pagamento parcial sem as compras no banco é mantido e sinalizado", async () => {
+    addPartialBill(2026, 10, false);
+    const october = await expectSameTotal(2026, 10, 400);
+    expect(october.billEvidence).toMatchObject({ hasUndetailedBills: true, undetailedTotal: 400 });
+    expect(october.monthlyData[5].hasUndetailedBills).toBe(true);
+    await expectSameTotal(2026, 11, 660);
+  });
+
+  it("virada de ano", async () => {
+    addPartialBill(2025, 12, true);
+    add({ amount: -30, date: noon(2025, 12, 31) });
+    await expectSameTotal(2025, 12, 1030);
+    const january = await expectSameTotal(2026, 1, 60);
+    expect(january.comparison.previousMonth.expense).toBe(1030);
+  });
+
+  it("mês sem dados", async () => {
+    const data = await expectSameTotal(2026, 11, 0);
+    expect(data.categoryBreakdown).toEqual([]);
+    expect(data.refunds).toEqual({ total: 0, count: 0 });
+  });
+
+  it("espaço compartilhado só enxerga os lançamentos do espaço", async () => {
+    add({ amount: -999 });
+    addPartialBill(2026, 11, true);
+    add({ amount: -40, spaceId: "space-1", userId: "user-2" });
+    add({ amount: -25, spaceId: "space-1", date: noon(2026, 11, 30), categoryId: null, category: null });
+    context.spaceId = "space-1";
+    await expectSameTotal(2026, 11, 65);
+  });
+
+  it("ignora lançamentos excluídos", async () => {
+    add({ amount: -40 });
+    add({ amount: -60, deletedAt: new Date() });
+    await expectSameTotal(2026, 11, 40);
+  });
+
+  describe("comparação até o mesmo dia", () => {
+    it("no mês corrente usa os dois meses até o dia de hoje", async () => {
+      add({ amount: -100, date: noon(2026, 11, 22) });
+      add({ amount: -900, date: noon(2026, 11, 23) });
+      add({ amount: -150, date: noon(2026, 12, 22) });
+      add({ amount: -300, date: noon(2026, 12, 28) });
+      const data = await get(summary, "month=12&year=2026");
+      expect(data.comparison.monthToDate).toMatchObject({ day: 22, previousDay: 22, expense: { current: 150, previous: 100, change: 50 } });
+      expect(data.comparison.previousMonth.expense).toBe(1000);
+    });
+
+    it("às 22h de Brasília do último dia ainda é o mês corrente", async () => {
+      vi.setSystemTime(new Date("2027-01-01T01:00:00Z"));
+      add({ amount: -100, date: noon(2026, 11, 30) });
+      const data = await get(summary, "month=12&year=2026");
+      expect(data.comparison.monthToDate).toMatchObject({ day: 31, previousDay: 30, expense: { previous: 100 } });
+    });
+
+    it("não existe em mês fechado", async () => {
+      expect((await get(summary, "month=11&year=2026")).comparison.monthToDate).toBeNull();
+    });
+  });
+
+  it("parcelas futuras gravadas não contam como pagas nem como compras", async () => {
+    addPurchase("a", 6, 12);
+    addPurchase("b", 12, 3, 50);
+    const report = await get(installmentsReport);
+    expect(report.summary).toEqual({ activeCount: 2, monthlyTotal: 150, totalRemaining: 600 });
+    expect(report.installments[0]).toMatchObject({ paidInstallments: 7, totalInstallments: 12, isActive: true });
+    expect(report.timeline[0]).toEqual({ monthLabel: "Dez/26", total: 150 });
+    expect(report.timeline[3]).toEqual({ monthLabel: "Mar/27", total: 100 });
+    const score = await get(financialScore, "month=12&year=2026");
+    expect(score.factors.installmentLoad.value).toBe(2);
+  });
+
+  it("o último dia do mês entra em projeção, recorrentes pendentes e gastos incomuns", async () => {
+    vi.setSystemTime(new Date("2026-11-30T15:00:00Z"));
+    db.recurringExpense.push({ id: "rec", description: "Aluguel", autoGenerate: false, isActive: true, type: "EXPENSE", defaultAmount: 70, dayOfMonth: 30, userId: "user-1" });
+    add({ id: "last", amount: -900, date: noon(2026, 11, 30), recurringExpenseId: "rec" });
+    add({ amount: -100, date: noon(2026, 10, 31) });
+    add({ amount: -100, date: noon(2026, 9, 30) });
+    expect((await get(pendingRecurring, "month=11&year=2026")).count).toBe(0);
+    expect((await get(projection)).months[0].actualExpenses).toBe(900);
+    expect((await get(insightProjection, "month=11&year=2026")).projectedTotal).toBe(900);
+    const { transactions } = await get(unusual, "month=11&year=2026");
+    expect(transactions).toEqual([expect.objectContaining({ id: "last", categoryAverage: 100 })]);
+  });
+
+  it("projeção do mês corrente fecha com o total gravado no resumo", async () => {
+    add({ amount: -100, date: noon(2026, 12, 10) });
+    add({ amount: -40, date: noon(2026, 12, 28), isFixed: true });
+    addPurchase("a", 11, 3);
+    const { summary: totals } = await get(summary, "month=12&year=2026");
+    expect((await get(insightProjection, "month=12&year=2026")).projectedTotal).toBe(totals.expense);
+  });
+
+  it("alerta de orçamento usa o mesmo gasto líquido do resumo", async () => {
+    db.budget.push({ categoryId: "compras", amount: 100, isActive: true, category: compras, userId: "user-1" });
+    add({ amount: -100, date: noon(2026, 12, 10) });
+    expect((await get(alerts)).alertCount).toBe(1);
+    add({ amount: 50, type: "INCOME", description: "ESTORNO", date: noon(2026, 12, 12) });
+    expect((await get(alerts)).alertCount).toBe(0);
+    expect((await get(summary, "month=12&year=2026")).budgetAlerts).toEqual([]);
+  });
+
+  it("/api/transactions aceita categoryId=uncategorized", async () => {
+    add();
+    const loose = add({ categoryId: null, category: null });
+    const rows = await get(transactionsRoute, "month=11&year=2026&categoryId=uncategorized");
+    expect(rows.map((row: Row) => row.id)).toEqual([loose.id]);
+  });
+});

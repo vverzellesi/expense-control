@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
 import { MONTH_LABELS } from "@/lib/constants";
+import { getYearBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { categoryOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,24 +12,7 @@ export async function GET(request: NextRequest) {
     const yearParam = searchParams.get("year");
     const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        ...ctx.ownerFilter,
-        deletedAt: null,
-        type: "EXPENSE",
-        investmentTransaction: null,
-        date: {
-          gte: new Date(year, 0, 1),
-          lte: new Date(year, 11, 31, 23, 59, 59, 999),
-        },
-      },
-      select: {
-        date: true,
-        amount: true,
-        categoryId: true,
-        category: { select: { name: true, color: true } },
-      },
-    });
+    const { expenses } = await loadSpending(ctx, ...getYearBoundaries(year));
 
     // Group by category + month
     const categoryMap: Record<
@@ -41,24 +26,16 @@ export async function GET(request: NextRequest) {
       }
     > = {};
 
-    for (const t of transactions) {
-      if (!t.category || !t.categoryId) continue;
-
-      const month = new Date(t.date).getMonth(); // 0-11
-      const amount = Math.abs(t.amount);
-
-      if (!categoryMap[t.categoryId]) {
-        categoryMap[t.categoryId] = {
-          categoryId: t.categoryId,
-          categoryName: t.category.name,
-          categoryColor: t.category.color,
-          monthlyTotals: new Array(12).fill(0),
-          total: 0,
-        };
-      }
-
-      categoryMap[t.categoryId].monthlyTotals[month] += amount;
-      categoryMap[t.categoryId].total += amount;
+    for (const { transaction, amount } of expenses) {
+      const category = categoryOf(transaction);
+      const month = transaction.date.getMonth(); // 0-11
+      const row = (categoryMap[category.categoryId] ??= {
+        ...category,
+        monthlyTotals: new Array(12).fill(0),
+        total: 0,
+      });
+      row.monthlyTotals[month] += amount;
+      row.total += amount;
     }
 
     // Calculate trend for each category

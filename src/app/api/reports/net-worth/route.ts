@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
 import { MONTH_LABELS } from "@/lib/constants";
+import { getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
+import { loadSpending } from "@/lib/spending-data";
+import { entriesBetween, totalOf } from "@/lib/spending";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,20 +15,9 @@ export async function GET(request: NextRequest) {
       10
     );
 
-    const yearStart = new Date(year, 0, 1);
-    const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
-
     // Query transactions, investment snapshots, and current investment totals in parallel
-    const [transactions, snapshots, investmentAggregate] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          ...ctx.ownerFilter,
-          deletedAt: null,
-          investmentTransaction: null,
-          date: { gte: yearStart, lte: yearEnd },
-        },
-        select: { amount: true, type: true, date: true },
-      }),
+    const [ledger, snapshots, investmentAggregate] = await Promise.all([
+      loadSpending(ctx, ...getYearBoundaries(year)),
       prisma.investmentSnapshot.findMany({
         where: {
           userId: ctx.userId,
@@ -45,21 +37,6 @@ export async function GET(request: NextRequest) {
       snapshotMap.set(snap.month, snap.totalValue);
     }
 
-    // Build monthly income/expense from transactions
-    const monthlyIncome = new Array<number>(12).fill(0);
-    const monthlyExpense = new Array<number>(12).fill(0);
-
-    for (const t of transactions) {
-      const d = new Date(t.date);
-      const monthIndex = d.getMonth(); // 0-based
-      if (t.type === "INCOME") {
-        monthlyIncome[monthIndex] += t.amount;
-      } else if (t.type === "EXPENSE") {
-        monthlyExpense[monthIndex] += Math.abs(t.amount);
-      }
-      // TRANSFER is excluded from totals
-    }
-
     const currentMonth = new Date().getMonth(); // 0-based
     const isCurrentYear = year === new Date().getFullYear();
     const currentInvestmentValue =
@@ -67,8 +44,9 @@ export async function GET(request: NextRequest) {
 
     let cumulativeCash = 0;
     const months = MONTH_LABELS.map((monthLabel, i) => {
-      const income = monthlyIncome[i];
-      const expense = monthlyExpense[i];
+      const [monthStart, monthEnd] = getMonthBoundaries(year, i + 1);
+      const income = totalOf(entriesBetween(ledger.incomes, monthStart, monthEnd));
+      const expense = totalOf(entriesBetween(ledger.expenses, monthStart, monthEnd));
       const cashDelta = income - expense;
       cumulativeCash += cashDelta;
 
