@@ -9,6 +9,8 @@ flowchart TB
         SP["SessionProvider"]
         AL["AppLayout"]
         T["Toaster"]
+        TS["ThemeSync"]
+        HTML --> TS
         HTML --> SP --> AL
         SP --> T
     end
@@ -24,6 +26,10 @@ flowchart TB
 
     SB --> SSW["SpaceSwitcher"]
     SB --> PI["PendingInvites"]
+    SB --> NAV["Grupos: Visão geral, Compromissos, Planejamento, Movimentações"]
+    SB --> UTIL["Rodapé: Importar, Categorias, Lixeira, Configurações, Ajuda, Reportar bug"]
+    SB --> TT["ThemeToggle"]
+    SB --> BRM["BugReportModal"]
     SB --> OBM["OnboardingModal"]
     OBM --> OBS["OnboardingSlide"]
     OBM --> OBD["OnboardingDots"]
@@ -47,6 +53,8 @@ flowchart TB
 
     subgraph DASH["Dashboard"]
         D["Dashboard"]
+        D --> FHS["FinancialHealthSection"]
+        FHS --> MC["MetricCard"]
         D --> CPie["CategoryPieChart"]
         D --> MBar["MonthlyBarChart"]
         D --> OM["OnboardingModal"]
@@ -67,6 +75,7 @@ flowchart TB
         IC --> ICB["InvestmentCategoryBadge"]
         IP --> IF["InvestmentForm"]
         IDP["InvestmentDetailPage"]
+        IDP --> ICB
     end
 
     subgraph SIM["Simulador"]
@@ -138,6 +147,7 @@ flowchart LR
         DLG["Dialog"]
         ADLG["AlertDialog"]
         CRD["Card"]
+        MCD["MetricCard"]
         BDG["Badge"]
         PRG["Progress"]
         SWT["Switch"]
@@ -151,4 +161,25 @@ flowchart LR
     end
 ```
 
-Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza Sidebar + MobileHeader para rotas autenticadas. A Sidebar inclui SpaceSwitcher (alternância entre contexto pessoal e espaço compartilhado) e PendingInvites (notificação de convites pendentes). Páginas complexas (Dashboard, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.
+## Base visual
+
+Os tokens ficam em `src/app/globals.css` (valores claros em `:root` e escuros em `.dark`) e são expostos em `tailwind.config.ts`. Telas autenticadas não usam cores fixas do Tailwind, como `text-gray-500`.
+
+| Uso | Classes |
+|---|---|
+| Superfícies | `bg-background`, `bg-card`, `bg-popover`, `bg-muted` |
+| Texto | `text-foreground`, `text-muted-foreground` |
+| Marca e ação principal | `primary`, `primary-soft` |
+| Entrada ou resultado bom | `positive`, `positive-soft` |
+| Atenção | `warning`, `warning-soft` |
+| Problema ou exclusão | `destructive`, `destructive-soft` |
+| Hierarquia | `page-title`, `section-title`, `metric-label`, `metric-value` |
+| Séries de gráfico | `hsl(var(--chart-income))`, `--chart-expense`, `--chart-balance`, `--chart-fixed`, `--chart-installment`, `--chart-variable`, `--chart-warning` |
+
+Gasto comum usa `text-foreground`. Grade, eixos, legenda e tooltip dos gráficos já seguem o tema por regras globais. Para indicadores, use `MetricCard`, que ajusta o tamanho do valor à largura do cartão.
+
+O tema é salvo no `localStorage` em `mypocket-theme`. Um script no `<head>` aplica a classe antes da primeira pintura. A página pública e `/auth/*` ficam sempre claras.
+
+## Resumo
+
+Hierarquia completa dos componentes React. O root layout envolve tudo em SessionProvider > AppLayout > Toaster. AppLayout renderiza Sidebar + MobileHeader para rotas autenticadas. No celular, a Sidebar abre em um Dialog, com os mesmos grupos. A Sidebar inclui SpaceSwitcher (alternância entre contexto pessoal e espaço compartilhado) e PendingInvites (notificação de convites pendentes). Páginas complexas (Dashboard, Reports, Simulador) compõem feature components específicos, enquanto páginas simples (Categories, Settings, Trash) usam apenas UI primitives diretamente. A seção Spaces adiciona SpaceSettingsPage com gerenciamento de membros e convites.
