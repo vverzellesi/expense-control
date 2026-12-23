@@ -2,50 +2,120 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tokens do MyPocket. Os valores são canais HSL, usados via Tailwind
+ * (ex.: bg-card, text-muted-foreground, bg-warning-soft).
+ *
+ * Significado das cores:
+ * - primary: marca e ações principais
+ * - positive: entradas e resultados bons
+ * - warning: pede atenção
+ * - destructive: problema real ou ação destrutiva. Gasto comum usa foreground.
+ * - *-soft: fundo suave que acompanha o texto da mesma família
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    color-scheme: light;
+
+    --background: 150 14% 97%;
+    --foreground: 160 14% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 160 14% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 160.1 84.1% 39.4%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 160.1 84.1% 39.4%;
-    --radius: 0.5rem;
+    --popover-foreground: 160 14% 10%;
+    --primary: 161 88% 26%;
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 152 55% 94%;
+    --secondary: 150 10% 93%;
+    --secondary-foreground: 160 14% 14%;
+    --muted: 150 10% 94%;
+    --muted-foreground: 160 6% 38%;
+    --accent: 150 12% 93%;
+    --accent-foreground: 160 14% 10%;
+    --positive: 158 88% 25%;
+    --positive-foreground: 0 0% 100%;
+    --positive-soft: 150 55% 93%;
+    --warning: 28 92% 32%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 42 92% 92%;
+    --info: 214 72% 42%;
+    --info-foreground: 0 0% 100%;
+    --info-soft: 214 80% 95%;
+    --destructive: 0 72% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 80% 96%;
+    --border: 150 9% 89%;
+    --input: 150 7% 80%;
+    --ring: 161 88% 30%;
+
+    --chart-income: 160 72% 37%;
+    --chart-expense: 200 10% 55%;
+    --chart-balance: 214 78% 56%;
+    --chart-fixed: 205 14% 56%;
+    --chart-installment: 214 78% 60%;
+    --chart-variable: 262 62% 66%;
+    --chart-warning: 32 92% 42%;
+
+    --radius: 0.75rem;
+    --space-card: 1rem;
+    --space-section: 1.25rem;
+    --shadow-sm: 0 0 0 1px hsl(160 14% 10% / 0.05), 0 1px 2px hsl(160 14% 10% / 0.04);
+    --shadow-md: 0 0 0 1px hsl(160 14% 10% / 0.06), 0 4px 12px hsl(160 14% 10% / 0.08);
+    --shadow-lg: 0 0 0 1px hsl(160 14% 10% / 0.06), 0 12px 32px hsl(160 14% 10% / 0.14);
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    color-scheme: dark;
+
+    --background: 160 14% 6.5%;
+    --foreground: 150 12% 93%;
+    --card: 160 11% 10%;
+    --card-foreground: 150 12% 93%;
+    --popover: 160 10% 13%;
+    --popover-foreground: 150 12% 93%;
+    --primary: 158 58% 50%;
+    --primary-foreground: 160 60% 6%;
+    --primary-soft: 160 40% 15%;
+    --secondary: 160 8% 17%;
+    --secondary-foreground: 150 12% 93%;
+    --muted: 160 8% 15.5%;
+    --muted-foreground: 155 7% 66%;
+    --accent: 160 8% 18%;
+    --accent-foreground: 150 12% 93%;
+    --positive: 156 56% 56%;
+    --positive-foreground: 160 60% 6%;
+    --positive-soft: 158 40% 14%;
+    --warning: 40 88% 62%;
+    --warning-foreground: 36 70% 8%;
+    --warning-soft: 36 42% 15%;
+    --info: 212 82% 72%;
+    --info-foreground: 214 60% 9%;
+    --info-soft: 214 36% 17%;
+    --destructive: 0 88% 74%;
+    --destructive-foreground: 0 60% 9%;
+    --destructive-soft: 0 36% 16%;
+    --border: 160 8% 19%;
+    --input: 160 8% 28%;
+    --ring: 158 58% 50%;
+
+    --chart-income: 158 56% 48%;
+    --chart-expense: 200 8% 52%;
+    --chart-balance: 212 78% 66%;
+    --chart-fixed: 205 12% 58%;
+    --chart-installment: 212 76% 64%;
+    --chart-variable: 262 64% 72%;
+    --chart-warning: 38 82% 56%;
+
+    --shadow-sm: 0 0 0 1px hsl(150 12% 93% / 0.05);
+    --shadow-md: 0 0 0 1px hsl(150 12% 93% / 0.08), 0 4px 12px hsl(0 0% 0% / 0.4);
+    --shadow-lg: 0 0 0 1px hsl(150 12% 93% / 0.08), 0 12px 32px hsl(0 0% 0% / 0.55);
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --space-card: 1.25rem;
+      --space-section: 1.5rem;
+    }
   }
 }
 
@@ -58,7 +128,96 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
   }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+/* Hierarquia de texto: o valor sempre pesa mais que o título do cartão. */
+@layer components {
+  .page-title {
+    @apply text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl;
+  }
+
+  .section-title {
+    @apply text-base font-semibold leading-snug tracking-tight text-foreground;
+  }
+
+  .metric-label {
+    @apply text-sm font-medium leading-snug text-muted-foreground;
+  }
+
+  .metric-value {
+    @apply text-2xl font-semibold leading-tight tracking-tight;
+  }
+
+  /*
+   * Dentro de .metric-container o valor encolhe conforme a largura do cartão,
+   * para que valores na casa dos milhões caibam em duas colunas no celular.
+   */
+  .metric-container {
+    container-type: inline-size;
+  }
+
+  .metric-container .metric-value {
+    font-size: clamp(0.9375rem, 14cqi, 1.5rem);
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Recharts: grade, eixos, legenda e tooltip seguem o tema por aqui, então os
+ * gráficos só precisam definir a cor das séries (hsl(var(--chart-...))).
+ */
+.recharts-cartesian-grid line {
+  stroke: hsl(var(--border));
+}
+
+.recharts-text.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}
+
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: hsl(var(--border));
+}
+
+.recharts-pie-sector .recharts-sector {
+  stroke: hsl(var(--card));
+}
+
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: hsl(var(--muted));
+}
+
+.recharts-curve.recharts-tooltip-cursor {
+  stroke: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* O Recharts aplica estas cores em style inline, por isso o !important. */
+.recharts-default-tooltip {
+  background-color: hsl(var(--popover)) !important;
+  border: 0 !important;
+  border-radius: calc(var(--radius) - 4px);
+  box-shadow: var(--shadow-md);
+  font-size: 0.8125rem;
+}
+
+.recharts-tooltip-label {
+  color: hsl(var(--muted-foreground));
+}
+
+.recharts-tooltip-item,
+.recharts-legend-item-text {
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+.recharts-legend-item-text {
+  font-size: 0.8125rem;
 }
 
 /* Mobile touch scrolling improvements */
