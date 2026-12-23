@@ -320,3 +320,26 @@ describe("decisão em memória", () => {
   });
 });
 
+describe("vínculo com recorrentes na sincronização", () => {
+  const recurring = (id: string, description: string, months: string[] = []) => ({
+    id, description, origin: "Cartão Teste", categoryId: null, monthKeys: new Set(months),
+  });
+  const linkedTo = async (description: string, recurrings: ReturnType<typeof recurring>[]) =>
+    (await decide(rec({ externalId: "r1", description }), { recurrings })).create?.recurringExpenseId;
+
+  it("palavra genérica em comum não marca o lançamento como despesa fixa", async () => {
+    expect(await linkedTo("PIX ENVIADO PARA FULANO", [recurring("r", "Pix enviado para BELTRANO")])).toBeNull();
+  });
+
+  it("escolhe a recorrente mais específica e não vincula empate", async () => {
+    const all = [recurring("generica", "Academia"), recurring("xyz", "Academia XYZ")];
+    expect(await linkedTo("ACADEMIA XYZ", all)).toBe("xyz");
+    expect(await linkedTo("ACADEMIA CENTRO", all)).toBeNull();
+  });
+
+  it("não vincula duas vezes no mesmo mês nem recorrente de outra origem", async () => {
+    expect(await linkedTo("STREAMING", [recurring("s", "Streaming", ["2026-03"])])).toBeNull();
+    expect(await linkedTo("STREAMING", [recurring("s", "Streaming", ["2026-02"])])).toBe("s");
+    expect(await linkedTo("STREAMING", [{ ...recurring("s", "Streaming"), origin: "Outro Cartão" }])).toBeNull();
+  });
+});

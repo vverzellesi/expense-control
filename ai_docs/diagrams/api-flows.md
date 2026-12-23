@@ -55,10 +55,10 @@ sequenceDiagram
 
     loop cada transacao
         API->>API: Ajustar sinal do amount
-        API->>API: matchesRecurring() - keywords em comum
-        alt match exato (1 resultado)
+        API->>API: matchRecurring() - palavra mais específica em comum
+        alt uma recorrente vence e está livre no mês
             API->>DB: transaction.create({ recurringExpenseId, isFixed: true })
-        else sem match
+        else sem match, empate ou já vinculada
             API->>DB: transaction.create({ dados normais })
         end
         API->>API: isCarryoverTransaction() check

@@ -225,6 +225,39 @@ describe('POST /api/transactions/check-recurring-matches', () => {
     })
   })
 
+  describe('reason for not linking', () => {
+    const recurring = (id: string, description: string, overrides = {}) => ({
+      id, description, defaultAmount: 50, origin: 'Conta Exemplo', categoryId: null, isActive: true, transactions: [], ...overrides,
+    })
+
+    it('should explain each transaction that will not be linked', async () => {
+      mockPrisma.recurringExpense.findMany.mockResolvedValue([
+        recurring('norte', 'Academia Norte'),
+        recurring('sul', 'Academia Sul'),
+        recurring('pix', 'Pix enviado para BELTRANO'),
+        recurring('streaming', 'Streaming', { transactions: [{ id: 'tx', date: new Date('2026-01-05T12:00:00') }] }),
+        recurring('outra', 'Internet', { origin: 'Outra Conta' }),
+      ])
+      const descriptions = ['ACADEMIA NORTE', 'ACADEMIA CENTRO', 'PIX ENVIADO PARA FULANO', 'STREAMING', 'INTERNET']
+      const response = await POST(createRequest({
+        transactions: descriptions.map((description) => ({ description, amount: -50, date: '2026-01-15' })),
+        origin: 'Conta Exemplo',
+      }))
+      const data = await response.json()
+
+      expect(data.matches.map((m: { index: number; recurringExpenseId: string }) => [m.index, m.recurringExpenseId])).toEqual([
+        [0, 'norte'],
+        [3, 'streaming'],
+      ])
+      expect(data.unmatched).toEqual([
+        { index: 1, reason: 'ambiguous', candidates: [{ id: 'norte', description: 'Academia Norte' }, { id: 'sul', description: 'Academia Sul' }] },
+        { index: 2, reason: 'no_match', candidates: [] },
+        { index: 3, reason: 'already_linked', candidates: [{ id: 'streaming', description: 'Streaming' }] },
+        { index: 4, reason: 'different_origin', candidates: [{ id: 'outra', description: 'Internet' }] },
+      ])
+    })
+  })
+
   describe('validation', () => {
     it('should return 400 when transactions is not provided', async () => {
       const request = createRequest({})

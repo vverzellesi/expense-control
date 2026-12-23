@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { matchRecurring, type RecurringMismatchReason } from "@/lib/recurring-matcher";
 import { parseDateLocal } from "@/lib/utils";
 
 interface TransactionToCheck {
@@ -8,6 +9,7 @@ interface TransactionToCheck {
   amount: number;
   date: string;
   origin?: string;
+  categoryId?: string | null;
 }
 
 interface RecurringMatch {
@@ -18,23 +20,11 @@ interface RecurringMatch {
   hasExistingTransaction: boolean;
 }
 
-function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
-}
-
-function matchesRecurring(
-  transactionDesc: string,
-  recurringDesc: string
-): boolean {
-  const normalizedTransaction = normalizeText(transactionDesc);
-  const normalizedRecurring = normalizeText(recurringDesc);
-
-  const keywords = normalizedRecurring.split(/\s+/).filter((k) => k.length > 2);
-  return keywords.some((keyword) => normalizedTransaction.includes(keyword));
+/** Lançamento que não será vinculado, com o motivo e as recorrentes envolvidas. */
+interface UnmatchedTransaction {
+  index: number;
+  reason: RecurringMismatchReason;
+  candidates: Array<{ id: string; description: string }>;
 }
 
 export async function POST(request: NextRequest) {
@@ -68,6 +58,7 @@ export async function POST(request: NextRequest) {
     });
 
     const matches: RecurringMatch[] = [];
+    const unmatched: UnmatchedTransaction[] = [];
 
     for (let i = 0; i < transactions.length; i++) {
       const t = transactions[i];
@@ -76,45 +67,40 @@ export async function POST(request: NextRequest) {
       const transactionYear = transactionDate.getFullYear();
       const transactionOrigin = origin || t.origin || "";
 
-      const matchingRecurring = recurringExpenses.filter((recurring) => {
-        // Origin must match if both sides have a non-empty value
-        if (transactionOrigin && recurring.origin && recurring.origin !== transactionOrigin) {
-          return false;
-        }
+      const { recurring, reason, candidates } = matchRecurring(
+        { description: t.description, origin: transactionOrigin, categoryId: t.categoryId },
+        recurringExpenses,
+        (candidate) =>
+          candidate.transactions.some((tx) => {
+            const txDate = new Date(tx.date);
+            return txDate.getMonth() === transactionMonth && txDate.getFullYear() === transactionYear;
+          })
+      );
 
-        // Description must match
-        if (!matchesRecurring(t.description, recurring.description)) {
-          return false;
-        }
-
-        return true;
-      });
-
-      // Only use if exactly one match (conservative)
-      if (matchingRecurring.length === 1) {
-        const recurring = matchingRecurring[0];
-
-        // Check if recurring already has a transaction for this month
-        const hasExistingTransaction = recurring.transactions.some((tx) => {
-          const txDate = new Date(tx.date);
-          return (
-            txDate.getMonth() === transactionMonth &&
-            txDate.getFullYear() === transactionYear
-          );
+      if (reason) {
+        unmatched.push({
+          index: i,
+          reason,
+          candidates: candidates.map(({ id, description }) => ({ id, description })),
         });
+      }
 
+      // A recorrente já vinculada no mês continua em matches, com hasExistingTransaction.
+      const matched = recurring ?? (reason === "already_linked" ? candidates[0] : null);
+      if (matched) {
         matches.push({
           index: i,
-          recurringExpenseId: recurring.id,
-          recurringDescription: recurring.description,
-          recurringAmount: recurring.defaultAmount,
-          hasExistingTransaction,
+          recurringExpenseId: matched.id,
+          recurringDescription: matched.description,
+          recurringAmount: matched.defaultAmount,
+          hasExistingTransaction: reason === "already_linked",
         });
       }
     }
 
     return NextResponse.json({
       matches,
+      unmatched,
       hasMatches: matches.length > 0,
     });
   } catch (error) {
