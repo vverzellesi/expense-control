@@ -132,7 +132,7 @@ export async function deleteRule(ruleId: string): Promise<void> {
 }
 
 // Recurring transaction patterns (subscriptions and regular services)
-const RECURRING_PATTERNS: { pattern: RegExp; name: string }[] = [
+export const RECURRING_PATTERNS: { pattern: RegExp; name: string }[] = [
   { pattern: /NETFLIX/i, name: "Netflix" },
   { pattern: /SPOTIFY/i, name: "Spotify" },
   { pattern: /AMAZON\s*PRIME/i, name: "Amazon Prime" },

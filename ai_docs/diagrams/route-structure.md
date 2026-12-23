@@ -112,6 +112,7 @@ flowchart TB
         M11["/api/savings-history GET POST"]
         M12["/api/budgets GET POST DELETE"]
         M13["/api/installments GET DELETE"]
+        M14["/api/commitments GET"]
     end
 
     subgraph PLUGGY["Pluggy Open Finance - fora da sessão"]
@@ -126,6 +127,6 @@ flowchart TB
     MW -->|"permite (caminho exato)"| PLUGGY
 ```
 
-Mapa completo de rotas: 5 páginas públicas, 15 protegidas, 5 endpoints de API públicos (auth) e 53 protegidos (incluindo 7 de espaços compartilhados). O middleware NextAuth intercepta todas as requisições e redireciona usuários não autenticados para /auth/login. Endpoints protegidos também validam sessão via getAuthenticatedUserId(). As APIs de espaços compartilhados gerenciam criação de espaços, alternância de contexto (active), permissões por role, membros, convites e migração de dados pessoais para o espaço.
+Mapa completo de rotas: 5 páginas públicas, 15 protegidas, 5 endpoints de API públicos (auth) e 54 protegidos (incluindo 7 de espaços compartilhados). O middleware NextAuth intercepta todas as requisições e redireciona usuários não autenticados para /auth/login. Endpoints protegidos também validam sessão via getAuthenticatedUserId(). As APIs de espaços compartilhados gerenciam criação de espaços, alternância de contexto (active), permissões por role, membros, convites e migração de dados pessoais para o espaço.
 
 As duas rotas da Pluggy são liberadas no middleware por igualdade exata de caminho e se autenticam sozinhas: o cron exige `Authorization: Bearer CRON_SECRET` (mesmo com sessão) e o webhook confere a assinatura HMAC da Pluggy. Nenhuma das duas aceita parâmetro que escolha usuário; ambas ficam inertes sem `PLUGGY_SYNC_ENABLED=true`.
