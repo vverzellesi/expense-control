@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { visibleRecurring } from "@/lib/space-access";
 import { getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { calculateProjection } from "@/lib/projection";
 import { loadSpending } from "@/lib/spending-data";
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
       // Active recurring expenses not yet generated this month
       prisma.recurringExpense.findMany({
         where: {
-          ...ctx.ownerFilter,
+          ...visibleRecurring(ctx),
           isActive: true,
           type: "EXPENSE",
           autoGenerate: true,

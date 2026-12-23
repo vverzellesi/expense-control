@@ -1,27 +1,27 @@
 import prisma from "@/lib/db";
-import type { AuthContext } from "@/lib/auth-utils";
 import { endOfBusinessToday } from "@/lib/date-utils";
 import { groupStandaloneParcels, summarizePurchase, type PurchaseSummary } from "@/lib/installment-schedule";
+import { ownTransactionsOnly, visibleInstallments, visibleTransactions, type AccessContext } from "@/lib/space-access";
 
 const PARCEL_SELECT = { date: true, amount: true, currentInstallment: true } as const;
 
 /** Compras parceladas, agrupadas ou avulsas. Avulsas já quitadas ficam de fora. */
-export async function loadInstallmentPurchases(ctx: Pick<AuthContext, "ownerFilter">): Promise<PurchaseSummary[]> {
+export async function loadInstallmentPurchases(ctx: AccessContext): Promise<PurchaseSummary[]> {
   const endOfToday = endOfBusinessToday();
   const [groups, standalone] = await Promise.all([
     prisma.installment.findMany({
-      where: { ...ctx.ownerFilter },
+      where: visibleInstallments(ctx),
       select: {
         id: true,
         description: true,
         totalInstallments: true,
         installmentAmount: true,
-        transactions: { where: { deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
+        transactions: { where: { ...ownTransactionsOnly(ctx), deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
       },
     }),
     prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         deletedAt: null,
         type: "EXPENSE",
         isInstallment: true,

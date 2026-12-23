@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { requireInvestmentAccess } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
     const ctx = await getAuthContext();
+    requireInvestmentAccess(ctx);
     const searchParams = request.nextUrl.searchParams;
     const categoryId = searchParams.get("categoryId");
 

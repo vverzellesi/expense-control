@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { canViewBudgets } from "@/lib/space-access";
 import { getBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { loadSpending } from "@/lib/spending-data";
 import { totalsByCategory } from "@/lib/spending";
@@ -11,6 +12,7 @@ import { totalsByCategory } from "@/lib/spending";
 export async function GET() {
   try {
     const ctx = await getAuthContext();
+    if (!canViewBudgets(ctx)) return NextResponse.json({ alertCount: 0 });
 
     const budgets = await prisma.budget.findMany({
       where: { ...ctx.ownerFilter, isActive: true },

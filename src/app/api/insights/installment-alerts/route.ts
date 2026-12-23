@@ -1,4 +1,5 @@
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 import prisma from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     // Find installment transactions in the current month
     const installmentTxs = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         isInstallment: true,
         type: "EXPENSE",
         deletedAt: null,

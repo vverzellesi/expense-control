@@ -1,6 +1,7 @@
 import prisma from "./db";
 import type { AuthContext } from "./auth-utils";
 import { getMonthBoundaries } from "./date-utils";
+import { visibleRecurring } from "./space-access";
 import { countPurchases, entriesBetween, totalOf } from "./spending";
 import { loadSpending } from "./spending-data";
 
@@ -95,7 +96,7 @@ export async function calculateCardsSummary(
   // Fetch active recurring expenses for credit cards
   const recurringExpenses = await prisma.recurringExpense.findMany({
     where: {
-      ...ctx.ownerFilter,
+      ...visibleRecurring(ctx),
       origin: { in: cardNames },
       isActive: true,
       type: "EXPENSE",

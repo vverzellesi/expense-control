@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
+import { visibleTransactions } from "@/lib/space-access";
 import { parseDateLocal } from "@/lib/utils";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import { addMonthsClamped, parseDateBoundary, getMonthBoundaries, getYearBoundaries } from "@/lib/date-utils";
@@ -26,7 +27,8 @@ export async function GET(request: NextRequest) {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const where: Record<string, any> = {
-      ...ctx.ownerFilter,
+      // In space context with LIMITED role, only show own transactions
+      ...visibleTransactions(ctx),
     };
 
     // By default, exclude soft-deleted transactions
@@ -121,11 +123,6 @@ export async function GET(request: NextRequest) {
       }
 
       where.AND = [...(where.AND || []), ...amountConditions];
-    }
-
-    // In space context with LIMITED role, only show own transactions
-    if (ctx.spaceId && ctx.permissions && !ctx.permissions.canViewAllTransactions()) {
-      where.createdByUserId = ctx.userId;
     }
 
     const transactions = await prisma.transaction.findMany({

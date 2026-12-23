@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { visibleRecurring, visibleTransactions } from "@/lib/space-access";
 import { addMonthsClamped, getMonthBoundaries } from "@/lib/date-utils";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -34,7 +35,7 @@ export async function GET() {
 
     // 2. Active recurring expenses with effective amounts
     const activeRecurring = await prisma.recurringExpense.findMany({
-      where: { ...ctx.ownerFilter, isActive: true },
+      where: { ...visibleRecurring(ctx), isActive: true },
     });
 
     // Busca o valor mais recente de cada recurring numa query só (evita N+1).
@@ -43,7 +44,7 @@ export async function GET() {
       recurringIds.length > 0
         ? await prisma.transaction.findMany({
             where: {
-              ...ctx.ownerFilter,
+              ...visibleTransactions(ctx),
               recurringExpenseId: { in: recurringIds },
               deletedAt: null,
             },
@@ -76,7 +77,7 @@ export async function GET() {
     // 3b. Standalone installments (manually tagged, no group) - project remaining
     const standaloneInstallments = await prisma.transaction.findMany({
       where: {
-        ...ctx.ownerFilter,
+        ...visibleTransactions(ctx),
         isInstallment: true,
         installmentId: null,
         totalInstallments: { not: null },

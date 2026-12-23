@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
+import { ownTransactionsOnly, visibleInstallments } from "@/lib/space-access";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const active = searchParams.get("active");
     const origin = searchParams.get("origin");
 
-    const where: Record<string, unknown> = { ...ctx.ownerFilter };
+    const where: Record<string, unknown> = visibleInstallments(ctx);
     if (origin) {
       where.origin = origin;
     }
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         transactions: {
+          where: ownTransactionsOnly(ctx),
           include: {
             category: true,
           },

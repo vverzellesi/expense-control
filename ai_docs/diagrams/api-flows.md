@@ -268,10 +268,12 @@ sequenceDiagram
         API->>DB: spaceMember.findFirst({ spaceId, userId })
         DB-->>API: member com role
         API->>API: Mapear role -> permissões
-        Note over API: ADMIN: tudo<br/>MEMBER: CRUD transações, ver membros<br/>LIMITED: apenas ver dados
+        Note over API: ADMIN: tudo<br/>MEMBER: CRUD transações, ver membros<br/>LIMITED: só os próprios lançamentos,<br/>sem renda, orçamento e investimentos
         API-->>C: 200 { isPersonal: false, role, permissions }
     end
 ```
+
+Os endpoints de leitura aplicam essas permissões com os filtros de `src/lib/space-access.ts`. O gasto calculado por `loadSpending` (`src/lib/spending-data.ts`) já sai filtrado.
 
 ## 11. Sincronização Pluggy (cron diário, webhook e script)
 
