@@ -217,6 +217,36 @@ export function groupStandaloneParcels(parcels: StandaloneParcel[]): Installment
     });
 }
 
+export interface ProjectedParcel {
+  id: string;
+  description: string;
+  amount: number;
+  date: Date;
+  currentInstallment: number;
+  totalInstallments: number;
+}
+
+/**
+ * Parcelas das compras que ainda não foram gravadas, com data entre start e end. Uma vez
+ * por compra. As já gravadas ficam de fora, porque quem chama as soma pelo próprio lançamento.
+ */
+export function projectMissingParcels(purchases: InstallmentPurchase[], start: Date, end: Date): ProjectedParcel[] {
+  return purchases.flatMap((purchase) => {
+    const recorded = new Set(purchase.parcels.map((parcel) => parcel.date));
+    const schedule = summarizePurchase(purchase, end)?.schedule ?? [];
+    return schedule
+      .filter(({ date }) => !recorded.has(date) && date >= start && date <= end)
+      .map(({ number, date, amount }) => ({
+        id: `${purchase.id}-projected-${number}`,
+        description: purchase.description,
+        amount,
+        date,
+        currentInstallment: number,
+        totalInstallments: purchase.totalInstallments,
+      }));
+  });
+}
+
 /** Soma das parcelas de cada mês, a partir de month (1-12). */
 export function buildPurchaseTimeline(purchases: PurchaseSummary[], year: number, month: number, months: number) {
   return Array.from({ length: months }, (_, i) => {
