@@ -11,7 +11,18 @@ export interface MonthlyBarsProps {
   onSelect?: (month: MonthValue) => void;
   /** O que as barras medem, para leitores de tela. */
   label?: string;
+  /** Barras finas com o valor sobre cada uma. Em telas estreitas, só a inicial do mês. */
+  showValues?: boolean;
   className?: string;
+}
+
+/** "8,5 mil", para caber sobre a barra. */
+function compactValue(value: number): string {
+  const [scaled, unit] =
+    Math.abs(value) >= 999_500 ? [value / 1_000_000, " mi"] : Math.abs(value) >= 1000 ? [value / 1000, " mil"] : [value, ""];
+  const digits = unit && Math.abs(scaled) < 9.95 ? 1 : 0;
+  const text = scaled.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return text.replace("-", "−") + unit;
 }
 
 /** Uma barra por mês, com o valor ao passar o mouse, focar ou tocar. */
@@ -20,28 +31,50 @@ export function MonthlyBars({
   selected,
   onSelect,
   label = "Gasto por mês",
+  showValues = false,
   className,
 }: MonthlyBarsProps) {
   const max = Math.max(0, ...months.map((month) => month.value));
 
   return (
-    <ul aria-label={label} className={cn("flex h-40 items-stretch gap-1.5 pt-7 md:gap-3", className)}>
+    <ul aria-label={label} className={cn(
+        "flex h-40 items-stretch pt-7",
+        showValues ? "gap-0" : "gap-1.5 md:gap-3",
+        className
+      )}>
       {months.map(({ month, year, value }, index) => {
         const isSelected = compareMonths({ month, year }, selected) === 0;
         const description = `${monthName({ month })} de ${year}: ${formatCurrency(value)}`;
         const height = max > 0 ? Math.max(0, (value / max) * 100) : 0;
         const content = (
           <>
-            <span className="relative mx-auto flex w-full max-w-10 flex-1 items-end">
+            <span
+              className={cn(
+                "relative mx-auto flex w-full flex-1 items-end",
+                showValues ? "justify-center border-b" : "max-w-10"
+              )}
+            >
               <span
                 className={cn(
-                  "block min-h-px w-full rounded-t-[2px] transition-colors",
+                  "block min-h-px w-full transition-colors",
+                  showValues ? "max-w-3 rounded-[2px] lg:max-w-[22px]" : "rounded-t-[2px]",
                   isSelected
                     ? "bg-chart-current"
                     : "bg-chart-compare group-hover:bg-foreground/70 group-focus-visible:bg-foreground/70"
                 )}
                 style={{ height: `${height}%` }}
               />
+              {showValues && value !== 0 && (
+                <span
+                  className={cn(
+                    "absolute inset-x-0 mb-2 hidden whitespace-nowrap text-center text-xs leading-none tabular-nums lg:block",
+                    isSelected ? "font-medium text-foreground" : "text-muted-foreground"
+                  )}
+                  style={{ bottom: `${height}%` }}
+                >
+                  {compactValue(value)}
+                </span>
+              )}
               <span
                 className={cn(
                   "pointer-events-none absolute z-10 mb-1.5 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground opacity-0 shadow-float group-hover:opacity-100 group-focus-visible:opacity-100",
@@ -62,7 +95,14 @@ export function MonthlyBars({
                 isSelected ? "font-medium text-foreground" : "text-muted-foreground"
               )}
             >
-              {MONTH_LABELS[month - 1].toLowerCase()}
+              {showValues ? (
+                <>
+                  <span className="lg:hidden">{MONTH_LABELS[month - 1][0]}</span>
+                  <span className="hidden lg:inline">{MONTH_LABELS[month - 1].toLowerCase()}</span>
+                </>
+              ) : (
+                MONTH_LABELS[month - 1].toLowerCase()
+              )}
             </span>
           </>
         );

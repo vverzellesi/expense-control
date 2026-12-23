@@ -46,7 +46,9 @@ export const primaryDestinations: Destination[] = [
     name: "Explorar gastos",
     shortName: "Gastos",
     icon: BarChartHorizontal,
-    pages: [{ name: "Relatórios", href: "/reports" }],
+    // "Outros relatórios" é aberto pela própria tela, sem ocupar o topo dela com abas.
+    pages: [{ name: "Explorar gastos", href: "/gastos" }],
+    alsoActiveOn: ["/reports"],
   },
   {
     key: "transactions",

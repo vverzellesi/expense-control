@@ -90,8 +90,20 @@ flowchart TB
         SP2 --> SA["SimulatorActions"]
     end
 
-    subgraph REPORTS["Reports"]
+    subgraph SPENDING["Explorar gastos"]
+        ES["ExploreSpending"]
+        ES --> SPH["SpendingHeader: trilha e mês"]
+        ES --> SHR["SpendingHero"]
+        SHR --> MB3["MonthlyBars"]
+        ES --> CL5["ComparisonList"]
+        ES --> SIT["SpendingItems"]
+        ES --> TPA["TransactionPanel (DetailPanel)"]
+        ES --> CCD["CorrectCategoryDialog"]
+    end
+
+    subgraph REPORTS["Outros relatórios"]
         RP["ReportsPage"]
+        RP --> SPH2["SpendingHeader"]
         RP --> OT["OverviewTab"]
         OT --> CL2["ComparisonList"]
         OT --> MBar2["MonthlyBarChart"]
@@ -170,7 +182,7 @@ Os destinos ficam em `src/components/navigation/destinations.ts`. Cada um lista 
 | Destino | Abre hoje | Também reúne |
 |---|---|---|
 | Visão do mês | `/dashboard` | |
-| Explorar gastos | `/reports` | |
+| Explorar gastos | `/gastos` | `/reports`, aberta por "Outros relatórios" no fim da tela |
 | Transações | `/transactions` | |
 | Compromissos | `/recurring` | `/installments` |
 | Cartões e faturas | `/cartoes` | `/bills` |
@@ -211,10 +223,10 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
 | `ComparePicker` | "Comparar com novembro" | `options`, `value`, `onChange` |
 | `Money` | Valor com "R$" e centavos em cinza | `value`, `size` (`inline`, `detail`, `hero`), `currency`, `sign` |
 | `List` e `ListRow` | Linhas separadas por 1 px | `title`, `description`, `leading`, `value`, `valueDescription`, `href` ou `onClick`, `actions` |
-| `ComparisonList` | Lista com barras na mesma escala, no lugar da rosca | `items`, `previousLabel`, `differenceLabel`, `total`, `onSelect` |
+| `ComparisonList` | Lista com barras na mesma escala, no lugar da rosca | `items`, `previousLabel`, `differenceLabel`, `total`, `countLabel`, `sameLabel`, `showShare`, `onSelect` |
 | `ComparisonBar` | Uma barra solta, com marca do período anterior | `value`, `max`, `previous` |
 | `CumulativeLineChart` | Acumulado de dois períodos | `current`, `previous`, `projected`, `days`, `inProgress`, `summary` |
-| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect` |
+| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect`, `showValues` |
 | `DetailPanel` | Detalhe à direita no computador e de baixo no celular | `open`, `onOpenChange`, `title`, `description`, `footer` |
 | `SegmentedControl` | Escolha única entre poucas opções | `label`, `options`, `value`, `onChange` |
 | `EmptyState` | Frase e próximo passo | `title`, `description`, `action` |
@@ -241,6 +253,20 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
   ]}
 />
 ```
+
+## Explorar gastos
+
+Fica em `src/components/spending`. O endereço guarda todo o estado, lido por `parseView` e montado por `viewHref` (`view.ts`). Use `viewHref` ou os mesmos parâmetros para criar links.
+
+| Parâmetro | Efeito |
+|---|---|
+| `month` e `year` | Mês. Sem eles, o atual |
+| `categoryId` | Detalhe da categoria. `uncategorized` para o que não tem categoria |
+| `merchant` | Detalhe do estabelecimento, com o nome normalizado da API. Combina com `categoryId` |
+| `level=merchant` | Lista agrupada por estabelecimento |
+| `transactionId` | Lançamento aberto no painel |
+
+No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
 
 ## Resumo
 

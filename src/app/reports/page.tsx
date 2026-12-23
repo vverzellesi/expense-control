@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { PeriodPicker, type MonthValue } from "@/components/common";
+import { type MonthValue } from "@/components/common";
+import { SpendingHeader } from "@/components/spending/SpendingHeader";
+import { parseView, viewHref } from "@/components/spending/view";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download } from "lucide-react";
 import { OverviewTab } from "@/components/reports/OverviewTab";
@@ -16,14 +19,24 @@ import { CalendarHeatmapTab } from "@/components/reports/CalendarHeatmapTab";
 import { InvestmentsTab } from "@/components/reports/InvestmentsTab";
 import { NetWorthTab } from "@/components/reports/NetWorthTab";
 import { RecurringGrowthTab } from "@/components/reports/RecurringGrowthTab";
-import { TopMerchantsTab } from "@/components/reports/TopMerchantsTab";
 import { SubscriptionsTab } from "@/components/reports/SubscriptionsTab";
 
 export default function ReportsPage() {
-  const [period, setPeriod] = useState<MonthValue>(() => {
+  return (
+    <Suspense>
+      <OtherReports />
+    </Suspense>
+  );
+}
+
+/** Relatórios que Explorar gastos ainda não cobre. */
+function OtherReports() {
+  const searchParams = useSearchParams();
+  const [initialView] = useState(() => {
     const today = new Date();
-    return { month: today.getMonth() + 1, year: today.getFullYear() };
+    return parseView(searchParams, { month: today.getMonth() + 1, year: today.getFullYear() });
   });
+  const [period, setPeriod] = useState<MonthValue>(initialView.period);
   const filterMonth = String(period.month);
   const filterYear = String(period.year);
 
@@ -37,34 +50,40 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="page-title">Explorar gastos</h1>
-        <div className="flex items-center gap-2">
-          <PeriodPicker value={period} onChange={setPeriod} />
-          <Button variant="outline" size="sm" className="min-h-11 md:min-h-8" onClick={handleExport}>
-            <Download className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Exportar
-          </Button>
-        </div>
-      </div>
+      <SpendingHeader
+        title="Outros relatórios"
+        trail={[{ label: "Explorar gastos", href: viewHref({ ...initialView, period }) }]}
+        period={period}
+        onPeriodChange={setPeriod}
+      />
 
       {/* Tabs */}
       <Tabs defaultValue="overview">
-        <TabsList className="-mx-3 w-auto md:flex-wrap">
-          <TabsTrigger value="overview">Visão geral</TabsTrigger>
-          <TabsTrigger value="annual">Evolução anual</TabsTrigger>
-          <TabsTrigger value="origins">Origens</TabsTrigger>
-          <TabsTrigger value="installments">Parcelas</TabsTrigger>
-          <TabsTrigger value="categories">Categorias</TabsTrigger>
-          <TabsTrigger value="savings">Economia</TabsTrigger>
-          <TabsTrigger value="fixed-variable">Fixos e variáveis</TabsTrigger>
-          <TabsTrigger value="calendar">Calendário</TabsTrigger>
-          <TabsTrigger value="investments">Investimentos</TabsTrigger>
-          <TabsTrigger value="net-worth">Patrimônio</TabsTrigger>
-          <TabsTrigger value="recurring">Recorrentes</TabsTrigger>
-          <TabsTrigger value="top-merchants">Maiores gastos</TabsTrigger>
-          <TabsTrigger value="subscriptions">Assinaturas</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:items-start md:justify-between md:gap-4">
+          <TabsList className="-mx-3 w-auto min-w-0 md:mr-0 md:flex-wrap">
+            <TabsTrigger value="overview">Visão geral</TabsTrigger>
+            <TabsTrigger value="annual">Evolução anual</TabsTrigger>
+            <TabsTrigger value="origins">Origens</TabsTrigger>
+            <TabsTrigger value="installments">Parcelas</TabsTrigger>
+            <TabsTrigger value="categories">Categorias</TabsTrigger>
+            <TabsTrigger value="savings">Economia</TabsTrigger>
+            <TabsTrigger value="fixed-variable">Fixos e variáveis</TabsTrigger>
+            <TabsTrigger value="calendar">Calendário</TabsTrigger>
+            <TabsTrigger value="investments">Investimentos</TabsTrigger>
+            <TabsTrigger value="net-worth">Patrimônio</TabsTrigger>
+            <TabsTrigger value="recurring">Recorrentes</TabsTrigger>
+            <TabsTrigger value="subscriptions">Assinaturas</TabsTrigger>
+          </TabsList>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0 self-start md:min-h-9"
+            onClick={handleExport}
+          >
+            <Download className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Exportar CSV
+          </Button>
+        </div>
 
         <TabsContent value="overview">
           <OverviewTab filterMonth={filterMonth} filterYear={filterYear} />
@@ -108,10 +127,6 @@ export default function ReportsPage() {
 
         <TabsContent value="recurring">
           <RecurringGrowthTab filterYear={filterYear} />
-        </TabsContent>
-
-        <TabsContent value="top-merchants">
-          <TopMerchantsTab filterMonth={filterMonth} filterYear={filterYear} />
         </TabsContent>
 
         <TabsContent value="subscriptions">
