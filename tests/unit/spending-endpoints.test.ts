@@ -188,6 +188,16 @@ describe("gasto igual em todos os endpoints", () => {
     await expectSameTotal(2026, 11, 660);
   });
 
+  it("fatura lançada como gasto, com o nome do cartão, conta só o que não tem compra gravada", async () => {
+    db.origin.push({ name: "Cartão Exemplo", type: "CREDIT_CARD", billingCycleDay: 28, userId: "user-1", spaceId: null });
+    add({ amount: -600, origin: "Cartão Exemplo", date: noon(2026, 10, 20) });
+    add({ description: "Fatura Exemplo", amount: -870, date: noon(2026, 11, 5), isFixed: true });
+    add({ amount: -40, date: noon(2026, 11, 6) });
+    await expectSameTotal(2026, 10, 600);
+    const november = await expectSameTotal(2026, 11, 270 + 40);
+    expect(november.billEvidence).toMatchObject({ hasAdjustment: true, hasUndetailedBills: true, ignoredTotal: 600, undetailedTotal: 270 });
+  });
+
   it("virada de ano", async () => {
     addPartialBill(2025, 12, true);
     add({ amount: -30, date: noon(2025, 12, 31) });

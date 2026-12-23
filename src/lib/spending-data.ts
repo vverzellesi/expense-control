@@ -1,4 +1,5 @@
 import prisma from "@/lib/db";
+import { mentionsBill } from "@/lib/card-bill";
 import { getBillCycle } from "@/lib/date-utils";
 import { canSeeTransaction, canViewIncomes, seesOnlyOwn, type AccessContext } from "@/lib/space-access";
 import {
@@ -105,20 +106,21 @@ export async function loadSpending(
     prisma.billPayment.findMany({ where: billPaymentOwner(ctx), select: BILL_PAYMENT_SELECT }),
   ]);
 
-  const references = findBillReferences(transactions, billPayments);
-  if (references.length === 0) return visibleLedger(ctx, buildSpendingLedger({ transactions, billPayments }), transactions);
+  const hasBill = transactions.some(({ description }) => mentionsBill(description));
+  if (!hasBill && findBillReferences(transactions, billPayments).length === 0) {
+    return visibleLedger(ctx, buildSpendingLedger({ transactions, billPayments }), transactions);
+  }
 
-  const originNames = Array.from(new Set(references.map((reference) => reference.origin)));
   const [origins, closingDaySetting] = await Promise.all([
-    prisma.origin.findMany({
-      where: { ...ctx.ownerFilter, name: { in: originNames } },
-      select: { name: true, type: true, billingCycleDay: true },
-    }),
+    prisma.origin.findMany({ where: { ...ctx.ownerFilter }, select: { name: true, type: true, billingCycleDay: true } }),
     prisma.settings.findUnique({ where: { key_userId: { key: "billClosingDay", userId: ctx.userId } } }),
   ]);
   const savedClosingDay = Number(closingDaySetting?.value);
   const defaultClosingDay =
     Number.isInteger(savedClosingDay) && savedClosingDay >= 1 && savedClosingDay <= 31 ? savedClosingDay : DEFAULT_CLOSING_DAY;
+  const references = findBillReferences(transactions, billPayments, origins, defaultClosingDay);
+  if (references.length === 0) return visibleLedger(ctx, buildSpendingLedger({ transactions, billPayments }), transactions);
+  const originNames = Array.from(new Set(references.map((reference) => reference.origin)));
 
   const cycles = references.map((reference) => {
     const closingDay = origins.find((origin) => origin.name === reference.origin)?.billingCycleDay ?? defaultClosingDay;

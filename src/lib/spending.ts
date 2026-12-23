@@ -18,6 +18,8 @@
  * - se a fatura tem valor que não aparece como compra no banco, o pagamento é a única
  *   evidência desse gasto. A parte sem detalhe fica no total (primeiro no pagamento,
  *   o restante no saldo rolado) e a resposta sinaliza em `billEvidence`.
+ * - despesa que cita só o nome de um cartão da pessoa, como "Fatura <cartão>", segue a
+ *   mesma regra, com as compras da última fatura fechada antes do pagamento.
  * Parte sem detalhe = total da fatura − saldo vindo de faturas anteriores − compras
  * gravadas no ciclo do cartão.
  *
@@ -28,6 +30,7 @@
  *
  * Os valores são arredondados para centavos por lançamento e somados em centavos.
  */
+import { namedBillCard } from "./card-bill";
 import { isCarryoverTransaction } from "./carryover-detector";
 import { UNCATEGORIZED_COLOR, UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "./constants";
 import { getBillCycle } from "./date-utils";
@@ -185,10 +188,13 @@ interface BillLink extends BillReference {
 interface BillIndex {
   byTransaction: Map<string, { payment: BillPaymentRecord; role: BillLink["role"] }>;
   byInstallment: Map<string, BillPaymentRecord>;
+  cards: CardOrigin[];
+  defaultClosingDay: number;
 }
 
-function indexBillPayments(billPayments: BillPaymentRecord[]): BillIndex {
-  const index: BillIndex = { byTransaction: new Map(), byInstallment: new Map() };
+function indexBillPayments(billPayments: BillPaymentRecord[], origins: CardOrigin[], defaultClosingDay: number): BillIndex {
+  const cards = origins.filter(({ type }) => type === "CREDIT_CARD");
+  const index: BillIndex = { byTransaction: new Map(), byInstallment: new Map(), cards, defaultClosingDay };
   for (const payment of billPayments) {
     if (payment.entryTransactionId) index.byTransaction.set(payment.entryTransactionId, { payment, role: "payment" });
     for (const id of [payment.carryoverTransactionId, payment.linkedTransactionId]) {
@@ -202,6 +208,18 @@ function indexBillPayments(billPayments: BillPaymentRecord[]): BillIndex {
 const isUnlinkedBillPayment = (tx: SpendingTransaction) => BILL_PAYMENT.test(tx.description);
 const isUnlinkedRolledBalance = (tx: SpendingTransaction) =>
   isCarryoverTransaction(tx.description) && !isDebtCost(tx.description);
+
+/** Última fatura fechada antes do dia do lançamento, do cartão que ele cita pelo nome. */
+function namedBill(tx: SpendingTransaction, { cards, defaultClosingDay }: BillIndex): BillReference | null {
+  if (tx.isInstallment || tx.installmentId) return null;
+  const name = namedBillCard(tx.description, cards.map((card) => card.name));
+  // Pagamento lançado no próprio cartão segue a regra da fatura do mês.
+  if (!name || (isUnlinkedBillPayment(tx) && cards.some((card) => card.name === tx.origin))) return null;
+  const closingDay = cards.find((card) => card.name === name)!.billingCycleDay ?? defaultClosingDay;
+  const [year, month] = [tx.date.getFullYear(), tx.date.getMonth() + 1];
+  const [, closing] = getBillCycle(year, month, closingDay);
+  return billFromIndex(name, monthIndex(year, month) - (tx.date > closing ? 0 : 1));
+}
 
 /** Fatura a que o lançamento se refere, ou null quando é uma despesa comum. */
 function resolveBillLink(tx: SpendingTransaction, index: BillIndex): BillLink | null {
@@ -241,11 +259,12 @@ function resolveBillLink(tx: SpendingTransaction, index: BillIndex): BillLink | 
       total, paid: 0, carried: total, interest: 0,
     };
   }
-  if (isUnlinkedBillPayment(tx)) {
+  const named = namedBill(tx, index);
+  if (named || isUnlinkedBillPayment(tx)) {
     return {
       registered: false,
       role: "payment",
-      ...billFromIndex(tx.origin, dateMonthIndex(tx.date)),
+      ...(named ?? billFromIndex(tx.origin, dateMonthIndex(tx.date))),
       total: amount, paid: amount, carried: 0, interest: 0,
     };
   }
@@ -255,9 +274,11 @@ function resolveBillLink(tx: SpendingTransaction, index: BillIndex): BillLink | 
 /** Faturas cujas compras precisam ser buscadas para calcular o gasto destes lançamentos. */
 export function findBillReferences(
   transactions: SpendingTransaction[],
-  billPayments: BillPaymentRecord[]
+  billPayments: BillPaymentRecord[],
+  origins: CardOrigin[] = [],
+  defaultClosingDay = DEFAULT_CLOSING_DAY
 ): BillReference[] {
-  const index = indexBillPayments(billPayments);
+  const index = indexBillPayments(billPayments, origins, defaultClosingDay);
   const references = new Map<string, BillReference>();
   for (const tx of transactions) {
     if (tx.investmentTransaction) continue;
@@ -286,7 +307,7 @@ export function buildSpendingLedger({
   origins = [],
   defaultClosingDay = DEFAULT_CLOSING_DAY,
 }: SpendingInput): SpendingLedger {
-  const index = indexBillPayments(billPayments);
+  const index = indexBillPayments(billPayments, origins, defaultClosingDay);
   const originByName = new Map(origins.map((origin) => [origin.name, origin]));
   const ledger: SpendingLedger = { expenses: [], incomes: [], billEvents: [] };
 
@@ -320,7 +341,7 @@ export function buildSpendingLedger({
   const addBillTransaction = (tx: SpendingTransaction, link: BillLink) => {
     // Pagamento sem vínculo que saiu de uma conta: não dá para saber de qual cartão é.
     const unknownCard =
-      link.role === "payment" && !link.registered && originByName.get(tx.origin)?.type !== "CREDIT_CARD";
+      link.role === "payment" && !link.registered && originByName.get(link.origin)?.type !== "CREDIT_CARD";
     const itemized = unknownCard ? 0 : itemizedCents(link);
     const total = toCents(link.total);
     const rolledIn = link.registered ? rolledInCents(link) : 0;
@@ -345,7 +366,8 @@ export function buildSpendingLedger({
     const kept = Math.round((amount - interest) * ratio);
 
     if (kept > 0) {
-      const segment = link.role === "payment" ? "current" : "inheritedInstallments";
+      const segment =
+        link.role === "rolled" ? "inheritedInstallments" : isUnlinkedBillPayment(tx) || link.registered ? "current" : segmentFor(tx);
       ledger.expenses.push({ transaction: tx, amount: fromCents(kept), segment, isRefund: false });
     }
     if (interest > 0) {

@@ -150,6 +150,57 @@ describe("buildSpendingLedger", () => {
     });
   });
 
+  describe("fatura lançada como gasto com o nome do cartão", () => {
+    const cards = [
+      { name: "Cartão Exemplo", type: "CREDIT_CARD", billingCycleDay: 28 },
+      { name: "Banco Norte Visa", type: "CREDIT_CARD", billingCycleDay: 5 },
+      { name: "Banco Norte Master", type: "CREDIT_CARD", billingCycleDay: 5 },
+    ];
+    /** Paga em 5 de abril a fatura que fechou em 28 de março. */
+    const paid = (overrides: Partial<SpendingTransaction> = {}) =>
+      tx({ description: "Fatura Exemplo", amount: -870, date: day(2026, 4, 5), origin: "Conta Exemplo", isFixed: true, ...overrides });
+    const inCycle = (amount: number) => tx({ amount: -amount, date: day(2026, 3, 20) });
+    const april = (payment: SpendingTransaction, cardActivity: SpendingTransaction[]) =>
+      buildSpendingLedger({ transactions: [payment], cardActivity, origins: cards });
+
+    it.each(["Fatura Exemplo", "Pagamento Fatura Exemplo", "FATURA CARTAO EXEMPLO"])("%s não soma sobre as compras do ciclo", (description) => {
+      const ledger = april(paid({ description }), [inCycle(870)]);
+      expect(ledger.expenses).toEqual([]);
+      expect(ledger.billEvents).toMatchObject([
+        { origin: "Cartão Exemplo", billMonth: 3, billYear: 2026, status: "detailed", ignoredAmount: 870, undetailedAmount: 0 },
+      ]);
+    });
+
+    it("mantém só a parte sem compra gravada, no mesmo grupo de antes", () => {
+      expect(april(paid(), [inCycle(600)]).expenses).toMatchObject([{ amount: 270, segment: "fixed", isRefund: false }]);
+    });
+
+    it("sem compras no ciclo conta inteira", () => {
+      const outside = [tx({ amount: -500, date: day(2026, 2, 20) }), tx({ amount: -500, date: day(2026, 4, 2) })];
+      const ledger = april(paid(), outside);
+      expect(totalOf(ledger.expenses)).toBe(870);
+      expect(ledger.billEvents[0]).toMatchObject({ status: "missing" });
+    });
+
+    it.each([
+      ["conta de internet", { description: "Fatura de internet" }],
+      ["dois cartões possíveis", { description: "Fatura Banco Norte" }],
+      ["cartão não identificado", { description: "Fatura do cartão" }],
+      ["parcela", { isInstallment: true }],
+      ["receita", { type: "INCOME", amount: 870 }],
+    ])("%s não muda", (_name, overrides) => {
+      const ledger = april(paid(overrides), [inCycle(870), tx({ amount: -870, date: day(2026, 3, 20), origin: "Banco Norte Visa" })]);
+      expect(totalOf([...ledger.expenses, ...ledger.incomes])).toBe(870);
+      expect(ledger.billEvents).toEqual([]);
+    });
+
+    it("lançada no próprio cartão não vira compra da fatura", () => {
+      const inCard = paid({ origin: "Cartão Exemplo", date: day(2026, 3, 25), amount: -500 });
+      const ledger = april(paid(), [inCycle(400), inCard]);
+      expect(totalOf(ledger.expenses)).toBe(470);
+    });
+  });
+
   describe("fatura com pagamento parcial", () => {
     const purchase = () => tx({ id: "purchase", amount: -1000, date: day(2026, 3, 5) });
 

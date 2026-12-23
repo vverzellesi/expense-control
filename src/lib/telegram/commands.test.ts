@@ -54,7 +54,8 @@ vi.mock("@/lib/dedup", async (importOriginal) => {
   }
 })
 
-vi.mock("@/lib/categorizer", () => ({
+vi.mock("@/lib/categorizer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/categorizer")>()),
   suggestCategory: vi.fn(),
   detectInstallment: vi.fn().mockReturnValue({ isInstallment: false }),
   detectRecurringTransaction: vi.fn().mockReturnValue({ isRecurring: false }),

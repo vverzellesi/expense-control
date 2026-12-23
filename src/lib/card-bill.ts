@@ -38,3 +38,9 @@ export function billedCards(description: string, cards: string[], origin?: strin
     return words.every((word) => cardWords.includes(word));
   });
 }
+
+/** O cartão citado pelo nome. null sem nome na descrição ou com mais de um cartão possível. */
+export function namedBillCard(description: string, cards: string[]): string | null {
+  const billed = nameWords(description).length > 0 ? billedCards(description, cards) : [];
+  return billed.length === 1 ? billed[0] : null;
+}
