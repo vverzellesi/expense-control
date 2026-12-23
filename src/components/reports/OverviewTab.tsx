@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
-import { CategoryIcon, ComparisonList, EmptyState } from "@/components/common";
+import { CategoryIcon, ComparisonList, EmptyState, shiftMonth } from "@/components/common";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { MonthlyBarChart } from "@/components/Charts/MonthlyBarChart";
+import { ReportBillMarkers, type BillFlags } from "@/components/spending/BillMarker";
 import { formatCurrency } from "@/lib/utils";
 
 interface SummaryData {
@@ -20,12 +21,12 @@ interface SummaryData {
     total: number;
     percentage: number;
   }[];
-  monthlyData: {
+  monthlyData: (BillFlags & {
     month: string;
     year: number;
     income: number;
     expense: number;
-  }[];
+  })[];
 }
 
 interface Props {
@@ -38,22 +39,27 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchData() {
       try {
         setLoading(true);
         const res = await fetch(
-          `/api/summary?month=${filterMonth}&year=${filterYear}`
+          `/api/summary?month=${filterMonth}&year=${filterYear}`,
+          { signal: controller.signal }
         );
         if (!res.ok) throw new Error("Fetch failed");
         const json = await res.json();
         setData(json);
       } catch (error) {
+        if (controller.signal.aborted) return;
+        setData(null);
         console.error("Error fetching data:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     fetchData();
+    return () => controller.abort();
   }, [filterMonth, filterYear]);
 
   if (loading) {
@@ -101,8 +107,11 @@ export function OverviewTab({ filterMonth, filterYear }: Props) {
       </Section>
 
       <Section>
-        <SectionHeader>
-          <SectionTitle>Evolução mensal</SectionTitle>
+        <SectionHeader className="flex-row items-center justify-between gap-3">
+          <SectionTitle className="shrink-0">Evolução mensal</SectionTitle>
+          <ReportBillMarkers months={(data?.monthlyData ?? []).map((m, index, series) => ({
+            ...m, ...shiftMonth({ month: Number(filterMonth), year: Number(filterYear) }, index - series.length + 1),
+          }))} />
         </SectionHeader>
         {data?.monthlyData && data.monthlyData.length > 0 ? (
           <MonthlyBarChart data={data.monthlyData} />

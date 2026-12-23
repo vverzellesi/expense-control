@@ -92,3 +92,13 @@ describe("resumo do calendário", () => {
     );
   });
 });
+
+it("foca o ajuste quando a seção chega depois da navegação pelo histórico", () => {
+  history.replaceState(null, "", "#ajustes-fatura");
+  try {
+    render(<MonthDetails overview={overview(60)} />);
+    expect(screen.getByRole("region", { name: "Ajustes de fatura" })).toHaveFocus();
+  } finally {
+    history.replaceState(null, "", location.pathname);
+  }
+});

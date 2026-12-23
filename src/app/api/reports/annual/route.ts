@@ -50,6 +50,8 @@ export async function GET(request: NextRequest) {
         prevExpense: prev.expense,
         incomeChange,
         expenseChange,
+        prevHasAdjustment: prev.evidence.hasAdjustment,
+        prevHasUndetailedBills: prev.evidence.hasUndetailedBills,
         hasAdjustment: curr.evidence.hasAdjustment,
         hasUndetailedBills: curr.evidence.hasUndetailedBills,
       });

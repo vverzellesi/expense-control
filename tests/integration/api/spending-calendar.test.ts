@@ -86,3 +86,48 @@ it.each(["ADMIN", "LIMITED"] as const)(
     }
   }
 );
+
+it("usa só os pagamentos do recorte e mantém constante o número de consultas", async () => {
+  db.origin.findMany.mockResolvedValue([{ name: "Exemplo", type: "CREDIT_CARD", billingCycleDay: 13 }]);
+  const payment = { ...tx, description: "Fatura Exemplo", categoryId: "contas" };
+  db.transaction.findMany.mockReset().mockResolvedValueOnce([payment]).mockResolvedValue([]);
+  const response = await explore(new NextRequest(
+    "http://localhost/api/spending/explore?month=11&year=2024&seriesMonths=12&origin=Conta+PJ&categoryId=contas"
+  ));
+  const data = await response.json();
+  expect(db.transaction.findMany.mock.calls[0][0].where).toMatchObject({
+    origin: { in: ["Conta PJ"] }, categoryId: { in: ["contas"] },
+  });
+  expect(db.transaction.findMany).toHaveBeenCalledTimes(2);
+  expect(data.series.at(-1)).toMatchObject({ hasAdjustment: false, hasUndetailedBills: true });
+  expect(data.series.slice(0, -1).every((m: { hasUndetailedBills: boolean }) => !m.hasUndetailedBills)).toBe(true);
+  expect(JSON.stringify(data.series)).not.toContain("Exemplo");
+});
+
+it("identifica a fatura do ano anterior sem expor detalhes no relatório", async () => {
+  const { GET: annual } = await import("@/app/api/reports/annual/route");
+  db.origin.findMany.mockResolvedValue([{ name: "Exemplo", type: "CREDIT_CARD", billingCycleDay: 13 }]);
+  db.transaction.findMany.mockReset().mockResolvedValueOnce([{ ...tx, description: "Fatura Exemplo" }]).mockResolvedValue([]);
+  const data = await (await annual(new NextRequest("http://localhost/api/reports/annual?year=2025"))).json();
+  expect(data.months[10]).toMatchObject({ hasUndetailedBills: false, prevHasUndetailedBills: true, prevHasAdjustment: false });
+  expect(JSON.stringify(data)).not.toContain("Exemplo");
+});
+
+it("não revela faturas ou renda de terceiros no histórico restrito", async () => {
+  const { GET: annual } = await import("@/app/api/reports/annual/route");
+  vi.mocked(getAuthContext).mockResolvedValue({
+    userId: "test-user-id",
+    spaceId: "s",
+    permissions: new SpacePermissions("LIMITED"),
+    ownerFilter: { spaceId: "s" },
+  });
+  db.transaction.findMany.mockResolvedValue([
+    { ...tx, createdByUserId: "outro", isPrivate: true, description: "Fatura Exemplo" },
+    { ...tx, id: "b", type: "INCOME", amount: 321 },
+  ]);
+  const data = await (await annual(new NextRequest("http://localhost/api/reports/annual?year=2025"))).json();
+  expect(data.months[10]).toMatchObject({
+    prevIncome: 0, prevExpense: 0, prevHasUndetailedBills: false, prevHasAdjustment: false,
+  });
+  expect(data.totals.prevIncome).toBe(0);
+});
