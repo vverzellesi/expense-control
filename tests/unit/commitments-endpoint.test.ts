@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { SpacePermissions } from "@/lib/space-context";
+import type { Row } from "../mocks/memory-db";
 
 /** Rota de compromissos sobre um banco em memória que aplica dono, datas e exclusão. */
-type Row = Record<string, unknown>;
 
 const { db, context } = vi.hoisted(() => ({
-  db: { transaction: [], billPayment: [], installment: [], recurringExpense: [], origin: [], settings: [] } as Record<string, Row[]>,
+  db: { transaction: [], billPayment: [], installment: [], recurringExpense: [], origin: [], settings: [] } as Record<string, Record<string, unknown>[]>,
   context: { userId: "user-1", spaceId: null as string | null, role: null as "ADMIN" | "MEMBER" | "LIMITED" | null, error: null as string | null },
 }));
 
@@ -25,32 +25,7 @@ vi.mock("@/lib/auth-utils", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("@/lib/db", () => {
-  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
-  const matches = (row: Row, where: Row = {}): boolean =>
-    Object.entries(where).every(([field, condition]) => {
-      if (condition === undefined || field === "user") return true;
-      const value = comparable(row[field] ?? null) as number;
-      if (condition === null || typeof condition !== "object") return value === condition;
-      return Object.entries(condition).every(([operator, raw]) => {
-        const expected = comparable(raw) as number;
-        if (operator === "in") return (raw as unknown[]).includes(row[field]);
-        if (operator === "not") return value !== expected;
-        if (operator === "gte") return value >= expected;
-        if (operator === "lte") return value <= expected;
-        throw new Error("operador não suportado no teste: " + operator);
-      });
-    });
-  const model = (name: string) => ({
-    findMany: async ({ where, select }: { where?: Row; select?: Row } = {}) =>
-      db[name].filter((row) => matches(row, where)).map((row) => {
-        const nested = (select?.transactions as { where?: Row } | undefined)?.where;
-        return nested ? { ...row, transactions: db.transaction.filter((t) => t.installmentId === row.id && matches(t, nested)) } : row;
-      }),
-    findUnique: async () => null,
-  });
-  return { default: new Proxy({}, { get: (_target, name: string) => model(name) }) };
-});
+vi.mock("@/lib/db", async () => ({ default: (await import("../mocks/memory-db")).createMemoryPrisma(db) }));
 
 import { GET } from "@/app/api/commitments/route";
 import { GET as installmentsReport } from "@/app/api/reports/installments/route";
@@ -63,7 +38,8 @@ function add(overrides: Row = {}): Row {
     id: "t" + (db.transaction.length + 1), description: "Loja Exemplo", amount: -100, date: noon(2026, 12, 10), type: "EXPENSE",
     origin: "Cartão Exemplo", categoryId: null, category: null, isFixed: false, isInstallment: false, installmentId: null,
     currentInstallment: null, totalInstallments: null, recurringExpenseId: null, installment: null, investmentTransaction: null,
-    pluggyLinks: [], deletedAt: null, userId: "user-1", spaceId: null, ...overrides,
+    pluggyLinks: [], deletedAt: null, isPrivate: false, userId: "user-1", spaceId: null,
+    createdByUserId: overrides.userId ?? "user-1", ...overrides,
   };
   db.transaction.push(row);
   return row;
@@ -360,6 +336,40 @@ describe("GET /api/commitments", () => {
       expect(data.months[0]).toMatchObject({ subscriptions: 40, installments: 0 });
       expect(data.income).toEqual({ monthlyAverage: null, periodStart: null, periodEnd: null, monthsConsidered: 0, unavailableReason: "NOT_ALLOWED" });
       expect(data.totals.subscriptions.incomePercentage).toBeNull();
+    });
+
+    describe("lançamento privado de outra pessoa", () => {
+      const secret = { ...space, userId: "user-2", isPrivate: true };
+      /** Parcelas com grupo, parcela avulsa, fixo sem recorrente e recorrente criada a partir de um privado. */
+      function addSecrets() {
+        addPurchase("segredo", noon(2026, 12, 10), 6, 7000, secret);
+        add({ ...secret, description: "Segredo avulso 1/5", amount: -500, isInstallment: true, currentInstallment: 1, totalInstallments: 5 });
+        add({ ...secret, description: "Segredo fixo", amount: -300, isFixed: true });
+        addRecurring("segredo", "Segredo mensal", 900, { ...space, userId: "user-2" });
+        charge("segredo", 900, noon(2026, 12, 5), secret);
+      }
+
+      it.each(["ADMIN", "MEMBER", "LIMITED"] as const)("não aparece nem soma para %s", async (role) => {
+        context.role = role;
+        const before = await load();
+        addSecrets();
+        expect(await load()).toEqual(before);
+      });
+
+      it("continua completo para quem criou", async () => {
+        addSecrets();
+        context.userId = "user-2";
+        const data = await load();
+        expect(data.installments.map((item) => item.id)).toEqual(expect.arrayContaining(["casa", "segredo"]));
+        expect(data.fixed.map((item) => item.id)).toContain("segredo");
+        expect(data.months[0].total).toBe(140 + 7000 + 500 + 300 + 900);
+      });
+    });
+
+    it("acesso limitado não vê o que outra pessoa lançou em seu nome", async () => {
+      context.role = "LIMITED";
+      add({ ...space, description: "Fixo de outra pessoa", amount: -300, isFixed: true, userId: "user-1", createdByUserId: "user-2" });
+      expect((await load()).months[0].total).toBe(40);
     });
   });
 

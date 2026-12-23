@@ -2,6 +2,13 @@ import prisma from "@/lib/db";
 import type { AuthContext } from "@/lib/auth-utils";
 import { endOfBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, summarizePurchase } from "@/lib/installment-schedule";
+import {
+  canViewIncomes,
+  visibleInstallments,
+  visibleRecurring,
+  visibleTransactions,
+  visibleTransactionsOnly,
+} from "@/lib/space-access";
 import { loadSpending } from "@/lib/spending-data";
 import { buildCommitments, historyStart, type CommitmentParcel, type CommitmentPurchase } from "./commitments";
 import type { CommitmentsResponse } from "./types";
@@ -19,25 +26,22 @@ const PARCEL_SELECT = {
 } as const;
 
 export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResponse> {
-  // Acesso limitado ao espaço só enxerga o que a própria pessoa lançou, como em /api/transactions.
-  const onlyOwn = !!ctx.spaceId && !!ctx.permissions && !ctx.permissions.canViewAllTransactions();
-  const ownerFilter = onlyOwn ? { ...ctx.ownerFilter, userId: ctx.userId } : ctx.ownerFilter;
   const endOfToday = endOfBusinessToday();
 
   const [groups, standalone, recurrings] = await Promise.all([
     prisma.installment.findMany({
-      where: { ...ownerFilter },
+      where: visibleInstallments(ctx),
       select: {
         id: true,
         description: true,
         totalInstallments: true,
         installmentAmount: true,
-        transactions: { where: { deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
+        transactions: { where: { ...visibleTransactionsOnly(ctx), deletedAt: null, type: "EXPENSE" }, select: PARCEL_SELECT },
       },
     }),
     prisma.transaction.findMany({
       where: {
-        ...ownerFilter,
+        ...visibleTransactions(ctx),
         deletedAt: null,
         type: "EXPENSE",
         isInstallment: true,
@@ -48,7 +52,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
       orderBy: { date: "asc" },
     }),
     prisma.recurringExpense.findMany({
-      where: { ...ownerFilter, isActive: true, type: "EXPENSE" },
+      where: { ...visibleRecurring(ctx), isActive: true, type: "EXPENSE" },
       select: {
         id: true,
         description: true,
@@ -79,7 +83,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
     ...purchases.map((purchase) => summarizePurchase(purchase, endOfToday)?.endDate ?? endOfToday),
   ].reduce((latest, date) => (date > latest ? date : latest));
   const [, ledgerEnd] = getMonthBoundaries(lastDate.getFullYear(), lastDate.getMonth() + 1);
-  const ledger = await loadSpending({ ...ctx, ownerFilter }, historyStart(endOfToday), ledgerEnd);
+  const ledger = await loadSpending(ctx, historyStart(endOfToday), ledgerEnd);
 
   return buildCommitments({
     endOfToday,
@@ -87,6 +91,6 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
     recurrings,
     ledger,
     ledgerEnd,
-    canViewIncome: ctx.permissions?.canViewIncomes() ?? true,
+    canViewIncome: canViewIncomes(ctx),
   });
 }
