@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { CategoryIcon } from "@/components/common";
+import { BackToCommitments } from "@/components/commitments/BackToCommitments";
+import { takeParam } from "@/components/commitments/deep-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -131,6 +133,13 @@ export default function RecurringPage() {
       setCategories(categoriesData);
       setOrigins(originsData);
       setSuggestions(Array.isArray(suggestionsData) ? suggestionsData : []);
+
+      const editingId = takeParam("editar");
+      const editing = expensesData.find(({ id }: RecurringExpense) => id === editingId);
+      if (editing) {
+        setEditingExpense(editing);
+        setIsFormOpen(true);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -428,6 +437,7 @@ export default function RecurringPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+          <BackToCommitments />
           <h1 className="page-title">Despesas recorrentes</h1>
           <p className="text-[13px] leading-[18px] text-muted-foreground">
             Gerencie suas despesas fixas mensais com valores variáveis

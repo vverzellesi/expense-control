@@ -71,6 +71,18 @@ flowchart TB
         TP --> FD["FilterDrawer"]
     end
 
+    subgraph COMMIT["Compromissos"]
+        CMP["CommitmentsPage"]
+        CMP --> CMH["CommitmentsHero"]
+        CMH --> MBC["MonthlyBars com showValues"]
+        CMP --> CML["CommitmentList: Todos, Fixas, Assinaturas, Parcelas"]
+        CML --> CMR["CommitmentRow"]
+        CMP --> CMA["CommitmentsAside: para conferir, por tipo, terminam primeiro"]
+        CMP --> CMN["CalculationNotes"]
+        CMP --> CMD["CommitmentDetail (DetailPanel)"]
+        CMP --> CMM["ManageMenu: /recurring e /installments"]
+    end
+
     subgraph INV["Investments"]
         IP["InvestmentsPage"]
         IP --> IC["InvestmentCard"]
@@ -172,7 +184,7 @@ Os destinos ficam em `src/components/navigation/destinations.ts`. Cada um lista 
 | Visão do mês | `/dashboard` | |
 | Explorar gastos | `/reports` | |
 | Transações | `/transactions` | |
-| Compromissos | `/recurring` | `/installments` |
+| Compromissos | `/compromissos` | `/recurring` e `/installments`, abertas por Gerenciar |
 | Cartões e faturas | `/cartoes` | `/bills` |
 | Planejamento | `/projection` | `/simulador` |
 | Investimentos | `/investments` | |
@@ -214,7 +226,7 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
 | `ComparisonList` | Lista com barras na mesma escala, no lugar da rosca | `items`, `previousLabel`, `differenceLabel`, `total`, `onSelect` |
 | `ComparisonBar` | Uma barra solta, com marca do período anterior | `value`, `max`, `previous` |
 | `CumulativeLineChart` | Acumulado de dois períodos | `current`, `previous`, `projected`, `days`, `inProgress`, `summary` |
-| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect` |
+| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect`, `showValues` |
 | `DetailPanel` | Detalhe à direita no computador e de baixo no celular | `open`, `onOpenChange`, `title`, `description`, `footer` |
 | `SegmentedControl` | Escolha única entre poucas opções | `label`, `options`, `value`, `onChange` |
 | `EmptyState` | Frase e próximo passo | `title`, `description`, `action` |

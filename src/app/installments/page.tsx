@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { CategoryIcon, ComparisonBar, MonthlyBars } from "@/components/common";
+import { BackToCommitments } from "@/components/commitments/BackToCommitments";
+import { takeParam } from "@/components/commitments/deep-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -82,6 +84,12 @@ export default function InstallmentsPage() {
       ]);
       setInstallments(installmentsData);
       setStandaloneInstallments(standaloneData);
+
+      const editingId = takeParam("editar");
+      const cancellingId = takeParam("cancelar");
+      const find = (id: string | null) => standaloneData.find((item: StandaloneInstallment) => item.id === id);
+      if (find(editingId)) openEditStandalone(find(editingId));
+      else if (find(cancellingId)) setCancellingStandalone(find(cancellingId));
     } catch (error) {
       console.error("Error fetching installments:", error);
     } finally {
@@ -254,6 +262,7 @@ export default function InstallmentsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+          <BackToCommitments />
           <h1 className="page-title">Parcelas</h1>
           <p className="text-[13px] leading-[18px] text-muted-foreground">Gerencie suas compras parceladas</p>
         </div>
