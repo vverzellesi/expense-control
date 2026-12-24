@@ -40,9 +40,9 @@ Pagamento de fatura
 50,00
 10 MAR 2026 Total de saídas - 1.500,00
 Débito em conta Pagamento de contas do Detran
-1.356,60
+1.250,00
 Resgate de empréstimo
-133,81
+120,00
 Tem alguma dúvida? Mande uma mensagem para nosso time de atendimento.
 Extrato gerado dia 02 de abril de 2026 às 13:56 1 de 1
 Nu Financeira S.A. - Sociedade de Credito, Financiamento e Investimento
@@ -90,8 +90,8 @@ CNPJ: 30.680.829/0001-43
     expect(tx[4].amount).toBe(100);       // Resgate RDB
     expect(tx[5].amount).toBe(-200);      // Aplicação RDB
     expect(tx[6].amount).toBe(-50);       // Pagamento de fatura
-    expect(tx[7].amount).toBe(-1356.6);   // Débito em conta
-    expect(tx[8].amount).toBe(133.81);    // Resgate de empréstimo
+    expect(tx[7].amount).toBe(-1250);   // Débito em conta
+    expect(tx[8].amount).toBe(120);    // Resgate de empréstimo
   });
 
   it("classifies income and expense correctly", () => {
@@ -147,7 +147,7 @@ CNPJ: 30.680.829/0001-43
   it("handles page breaks in multi-page statements", () => {
     const multiPageText = `
 NU PAGAMENTOS
-03 MAR 2026 Total de saídas - 118,89
+03 MAR 2026 Total de saídas - 110,00
 Tem alguma dúvida?
 Extrato gerado dia 02 de abril de 2026 às 13:56 1 de 2
 
@@ -157,7 +157,7 @@ CPF •••.123.456-•• Agência 0001 Conta
 01 DE MARÇO DE 2026 a 31 DE MARÇO DE 2026 VALORES EM R$
 Transferência enviada pelo Pix EMPRESA TELECOM - 12.345.678/0001-90 - CLARO PAY S.A. IP
 Agência: 1 Conta: 1234567-2
-118,89
+110,00
 04 MAR 2026 Total de entradas + 500,00
 Resgate RDB
 500,00
@@ -168,7 +168,7 @@ Resgate RDB
 
     // Transaction from page break should have date from page 1
     expect(result.transactions[0].date).toEqual(new Date(2026, 2, 3));
-    expect(result.transactions[0].amount).toBe(-118.89);
+    expect(result.transactions[0].amount).toBe(-110);
     expect(result.transactions[0].type).toBe("EXPENSE");
 
     // Transaction on page 2 with its own date
@@ -401,7 +401,7 @@ cartão físico em 2x
 CC) ao R$13,50 >
 cartão físico
 15 de abril
-torii
+quiosque
 ER e R$10,00 >
 cartão físico
 loja beta
@@ -430,7 +430,7 @@ cartão virtual`;
     const result = parseStatementText(ITAU_INVOICE_OCR_TEXT, 80);
     const descriptions = result.transactions.map((t) => t.description);
     expect(descriptions).toContain("99*");
-    expect(descriptions).toContain("torii");
+    expect(descriptions).toContain("quiosque");
     expect(descriptions).toContain("loja beta");
     expect(descriptions).toContain("conta teste");
   });
@@ -504,27 +504,28 @@ cartão físico`;
 });
 
 describe("C6 credit card invoice parsing (screenshot OCR)", () => {
-  // Real OCR output from C6 credit card screenshot
+  // Fictional fixture in the layout of Tesseract output for a C6 credit card screenshot.
+  // OCR noise is preserved, but all names, amounts and card digits are made up.
   const C6_CARD_OCR_TEXT = `08:51 SED
 
 < Fatura do cartão TER O)
 
 larço Abril Mai:
 14/03
-ED GAR R STO AMARO 272 R$ 8,00
-Cartão final 6604
+LOJA EX R CENTRO 100 R$ 9,00
+Cartão final 0000
 14/03
-TRENDMARKET R$ 4,37
-Cartão final 6604
+LOJAEXEMPLO R$ 6,20
+Cartão final 0000
 14/03
-MARCELOCRISTIANO R$ 16,00
-Cartão final 6604
+FULANODETAL R$ 15,00
+Cartão final 0000
 14/03
 SEM PARAR R$ 100,00
-Cartão final 6604
+Cartão final 0000
 13/03
 MERCADOEXEMPLO R$ 18,40
-Cartão final 6604
+Cartão final 0000
 Valor
 Vence em 20/04`;
 
@@ -535,17 +536,17 @@ Vence em 20/04`;
   it("does not detect C6 credit card for regular C6 bank statement", () => {
     const bankStatement = `C6 BANK
 Agência: 1 • Conta: 12345
-02/01 02/01 Saída PIX Pix enviado para VICTOR -R$ 156,00`;
+02/01 02/01 Saída PIX Pix enviado para FULANO -R$ 120,00`;
     expect(isC6CreditCardInvoice(bankStatement)).toBe(false);
   });
 
   it("detects C6 credit card even without header (e.g., last page)", () => {
     const lastPage = `01/04
-JUNDIAILLATORRE R$ 54,00
-Cartão final 6604
+PADARIAEXEMPLO R$ 47,00
+Cartão final 0000
 01/04
 OUTRA COMPRA R$ 30,00
-Cartão final 6604`;
+Cartão final 0000`;
     expect(isC6CreditCardInvoice(lastPage)).toBe(true);
   });
 
@@ -588,8 +589,8 @@ Cartão final 6604`;
     const result = parseStatementText(C6_CARD_OCR_TEXT, 88);
     const descriptions = result.transactions.map(t => t.description);
 
-    expect(descriptions).toContain("ED GAR R STO AMARO 272");
-    expect(descriptions).toContain("TRENDMARKET");
+    expect(descriptions).toContain("LOJA EX R CENTRO 100");
+    expect(descriptions).toContain("LOJAEXEMPLO");
     expect(descriptions).toContain("SEM PARAR");
     expect(descriptions).toContain("MERCADOEXEMPLO");
   });
@@ -609,44 +610,44 @@ Cartão final 6604`;
   it("skips transactions with garbled amounts (installments)", () => {
     const textWithGarbled = `Fatura do cartão
 24/03
-KALIMERA HORTIFRUIT R$ 117,54
-Cartão final 6604
+HORTA EXEMPLO R$ 98,10
+Cartão final 0000
 24/03
-ARZ CLINICA 5 R$ EA
-Cartão final 6604 arceia e
+ABC CLINICA 5 R$ EA
+Cartão final 0000 arceia e
 23/03
-PG *PP ALMADERMA - ERRA
-Cartão final 6604 arceia e`;
+PG *PP LOJADERMA - ERRA
+Cartão final 0000 arceia e`;
 
     const result = parseStatementText(textWithGarbled, 85);
-    // Only KALIMERA has valid amount; ARZ and PG have garbled amounts
+    // Only HORTA EXEMPLO has a valid amount; the other two have garbled amounts
     expect(result.transactions.length).toBe(1);
-    expect(result.transactions[0].description).toBe("KALIMERA HORTIFRUIT");
+    expect(result.transactions[0].description).toBe("HORTA EXEMPLO");
   });
 
   it("handles Em processamento items", () => {
     const textWithProcessing = `01/04
-JUNDIAILLATORRE R$ 54,00
-Cartão final 6604
+PADARIAEXEMPLO R$ 47,00
+Cartão final 0000
 DADO Em processamento
-KombozaVeg SAO JOS R$ 33,00
-Cartão final 6604`;
+LojaVerde CENTRO R$ 29,00
+Cartão final 0000`;
 
     const result = parseStatementText(textWithProcessing, 80);
-    // Only JUNDIAILLATORRE: KombozaVeg has garbled date (DADO)
+    // Only PADARIAEXEMPLO: the next item has a garbled date (DADO)
     expect(result.transactions.length).toBe(1);
-    expect(result.transactions[0].description).toBe("JUNDIAILLATORRE");
-    expect(result.transactions[0].amount).toBe(-54);
+    expect(result.transactions[0].description).toBe("PADARIAEXEMPLO");
+    expect(result.transactions[0].amount).toBe(-47);
   });
 
   it("deduplicates transactions with same date, description, and amount", () => {
     const textWithDupes = `Fatura do cartão
 14/03
 SEM PARAR R$ 100,00
-Cartão final 6604
+Cartão final 0000
 14/03
 SEM PARAR R$ 100,00
-Cartão final 6604`;
+Cartão final 0000`;
 
     const result = parseStatementText(textWithDupes, 88);
     expect(result.transactions.length).toBe(1);
@@ -702,7 +703,7 @@ Vencimento 10/04`;
   it("handles DD/MM dates with Layout B", () => {
     const text = `Fatura do cartão
 14/03
-PADARIA BELA VISTA
+PADARIA EXEMPLO
 R$ 12,50
 14/03
 DROGASIL FARMACIA
@@ -710,7 +711,7 @@ R$ 45,90`;
 
     const result = parseStatementText(text, 85);
     expect(result.transactions.length).toBe(2);
-    expect(result.transactions[0].description).toBe("PADARIA BELA VISTA");
+    expect(result.transactions[0].description).toBe("PADARIA EXEMPLO");
     expect(result.transactions[0].amount).toBe(-12.50);
   });
 
@@ -738,7 +739,7 @@ Cartão final 1234`;
 14 MAR
 COMPRA
 R$ 50,00
-R$ 10.901,75
+R$ 9.876,54
 Vencimento`;
 
     const result = parseStatementText(text, 85);

@@ -364,7 +364,7 @@ const CREDIT_CARD_LINE_DATE_PATTERN =
 
 // C6 Bank statement format patterns
 // C6 extracts have format: DD/MM DD/MM Tipo Descrição Valor
-// e.g., "02/01 02/01 Saída PIX Pix enviado para VICTOR -R$ 156,00"
+// e.g., "02/01 02/01 Saída PIX Pix enviado para FULANO -R$ 120,00"
 // e.g., "17/01 19/01 Outros gastos SEGURO CONTA C6 -R$ 20,00"
 const C6_STATEMENT_TYPES = [
   "Saída PIX",
@@ -383,7 +383,7 @@ const C6_LINE_PATTERN =
 /**
  * Extract transaction from C6 bank statement format
  * Format: DD/MM DD/MM Tipo Descrição Valor
- * e.g., "02/01 02/01 Saída PIX Pix enviado para VICTOR -R$ 156,00"
+ * e.g., "02/01 02/01 Saída PIX Pix enviado para FULANO -R$ 120,00"
  */
 function extractFromC6Line(
   line: string,
@@ -941,7 +941,7 @@ function parseDateOnlyLine(line: string): Date | null {
  * Layout A (C6): amount on the SAME line as description
  *   DD/MM
  *   DESCRIPTION R$ XX,XX
- *   Cartão final 6604
+ *   Cartão final 0000
  *
  * Layout B (Nubank, Inter, etc.): amount on a SEPARATE line
  *   DD MMM
@@ -1055,7 +1055,7 @@ export const extractC6CreditCardTransactions = extractCreditCardScreenshotTransa
 const NUBANK_INVOICE_HEADER_PATTERN =
   /FATURA\s+(\d{1,2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(\d{4})/i;
 
-// Purchase line: "04 MAR •••• 3746 Odp-Outlet D*Odptech - Parcela 2/2 R$ 31,78"
+// Purchase line: "04 MAR •••• 0000 Loja Exemplo - Parcela 2/2 R$ 30,00"
 // Captures: day, month, card4, description, amount (with optional minus sign)
 const NUBANK_INVOICE_PURCHASE_PATTERN =
   /^(\d{1,2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+[•·\*]{2,}\s*(\d{4})\s+(.+?)\s+([−\-]?\s*R\$\s*[\d.,]+)\s*$/i;

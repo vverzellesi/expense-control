@@ -90,7 +90,7 @@ git commit -m "feat(ai-parser): add AiUsage model for quota tracking"
 
 **Learnings Task 1.1:**
 - `npm run db:generate` rodou em 151ms gerando Prisma Client v5.22.0 sem erros. Todas as relations do User (incluindo `aiUsage AiUsage[]`) reconhecidas corretamente.
-- Nota: o worktree não tinha `.env` próprio. Criamos symlink para `/Users/victor/code/victor/expense-control/.env` (contém `DATABASE_URL` Neon).
+- Nota: o worktree não tinha `.env` próprio. Criamos symlink para `<repo>/.env` (contém `DATABASE_URL` Neon).
 
 ---
 
@@ -543,7 +543,7 @@ git commit -m "test(ai-parser): integration test for quota atomicity under concu
 **Learnings Task 1.4b:**
 - Todos os 3 testes passam (duration 6.01s — hit no banco real Neon).
 - **Atomicidade confirmada empiricamente**: 10 `tryReserve` concorrentes via `Promise.all` com limit=5 resultaram em exatamente 5 reservas bem-sucedidas e count final = 5. O `INSERT ... ON CONFLICT WHERE count < limit` do PostgreSQL enforça a quota corretamente sob concorrência.
-- **Workaround de resolução do Prisma Client**: O worktree herda `node_modules` do repo principal, que tem `.prisma/client` gerado do schema SEM `aiUsage`. A regeneração via `prisma generate` no worktree cria `<worktree>/node_modules/.prisma/client` com aiUsage, mas `@prisma/client` (no pkg do repo principal) faz `require('.prisma/client/default')` que resolve relativo ao próprio pkg — ou seja, ao `.prisma/client` DO REPO PRINCIPAL. Workaround: copiei os arquivos gerados do `.prisma/client` do worktree pra `/Users/victor/code/victor/expense-control/node_modules/.prisma/client`. Isso é transiente (se alguém rodar `prisma generate` no repo principal, será sobrescrito), mas resolve o problema pra validação agora. No PR final esse problema some porque o schema principal vai ser mergeado.
+- **Workaround de resolução do Prisma Client**: O worktree herda `node_modules` do repo principal, que tem `.prisma/client` gerado do schema SEM `aiUsage`. A regeneração via `prisma generate` no worktree cria `<worktree>/node_modules/.prisma/client` com aiUsage, mas `@prisma/client` (no pkg do repo principal) faz `require('.prisma/client/default')` que resolve relativo ao próprio pkg — ou seja, ao `.prisma/client` DO REPO PRINCIPAL. Workaround: copiei os arquivos gerados do `.prisma/client` do worktree pra `<repo>/node_modules/.prisma/client`. Isso é transiente (se alguém rodar `prisma generate` no repo principal, será sobrescrito), mas resolve o problema pra validação agora. No PR final esse problema some porque o schema principal vai ser mergeado.
 - `release` com count=0 confirmado idempotente (não desce pra negativo).
 
 ---

@@ -473,7 +473,7 @@ describe("FinancialHealthSection", () => {
 });
 ```
 
-**Verification**: `cd /Users/victor/code/victor/expense-control/.worktrees/financial-health && npx vitest run src/components/FinancialHealthSection.test.tsx`
+**Verification**: `cd <repo>/.worktrees/financial-health && npx vitest run src/components/FinancialHealthSection.test.tsx`
 
 **On Failure**:
 - Se tipo Transaction não encontrado: verificar import em `@/types` e campos obrigatórios
@@ -558,7 +558,7 @@ import { FinancialHealthSection } from "@/components/FinancialHealthSection";
    - `WeeklyBreakdown` type import — REMOVE if not used in interface
    - Keep `weeklySummary` and `weeklyBreakdown` in `SummaryData` interface (API still returns them; removing would misrepresent the API contract)
 
-**Verification**: `cd /Users/victor/code/victor/expense-control/.worktrees/financial-health && npm run build`
+**Verification**: `cd <repo>/.worktrees/financial-health && npm run build`
 
 **On Failure**:
 - Se linhas mudaram: localizar seções por comentários (`grep -n "Summary Cards\|Weekly Summary\|Weekly Breakdown" src/app/dashboard/page.tsx`)
@@ -622,7 +622,7 @@ Add test after existing tests (before closing `})`):
   })
 ```
 
-**Verification**: `cd /Users/victor/code/victor/expense-control/.worktrees/financial-health && npx vitest run src/app/dashboard/DashboardPage.test.tsx`
+**Verification**: `cd <repo>/.worktrees/financial-health && npx vitest run src/app/dashboard/DashboardPage.test.tsx`
 
 **On Failure**:
 - Se mock falha: verificar que o path do mock corresponde ao import no page.tsx
