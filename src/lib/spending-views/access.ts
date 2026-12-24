@@ -1,8 +1,9 @@
 import prisma from "@/lib/db";
 import type { AuthContext } from "@/lib/auth-utils";
-import { getMonthBoundaries } from "@/lib/date-utils";
+import { withCycles } from "@/lib/card-cycle-data";
 import { canViewIncomes, seesOnlyOwn, visibleTransactions } from "@/lib/space-access";
 import {
+  billCycle,
   buildSpendingLedger,
   findBillReferences,
   type BillEvent,
@@ -51,12 +52,13 @@ export async function loadVisibleSpending(
     select,
     orderBy: { date: "asc" },
   });
-  const origins = transactions.some((tx) => mentionsBill(tx.description))
+  const rows = transactions.some((tx) => mentionsBill(tx.description))
     ? await prisma.origin.findMany({
         where: { spaceId: ctx.spaceId, type: "CREDIT_CARD" },
-        select: { name: true, type: true, billingCycleDay: true },
+        select: { id: true, name: true, type: true, billingCycleDay: true, dueDateDay: true },
       })
     : [];
+  const origins = await withCycles(ctx, rows);
   const bills = findBillReferences(transactions, [], origins);
   const cardActivity =
     bills.length === 0
@@ -68,7 +70,7 @@ export async function loadVisibleSpending(
             date: {
               gte: new Date(
                 Math.min(
-                  ...bills.map((bill) => getMonthBoundaries(bill.billYear, bill.billMonth - 1)[0].getTime())
+                  ...bills.map((bill) => billCycle(bill, origins.find(card => card.name === bill.origin))[0].getTime())
                 )
               ),
               lte: end,

@@ -15,7 +15,7 @@
  */
 import { addMonthsClamped } from "@/lib/date-utils";
 import { summarizePurchase, type InstallmentPurchase, type Parcel } from "@/lib/installment-schedule";
-import { detailedBillCheck } from "@/lib/recurring-bills";
+import { detailedBillCheck, type RecurringCard } from "@/lib/recurring-bills";
 import { findBillReferences, isPendingCardEntry, type SpendingLedger, type SpendingTransaction } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
 import { classifyRecurring, isConsumptionBill } from "./classification";
@@ -70,7 +70,7 @@ export interface CommitmentsInput {
   /** Recorrentes ativas de despesa. */
   recurrings: CommitmentRecurring[];
   /** Nomes das origens que são cartão de crédito. */
-  cards: string[];
+  cards: RecurringCard[];
   /** De historyStart(endOfToday) até ledgerEnd, no mínimo o fim do mês seguinte. */
   ledger: SpendingLedger;
   ledgerEnd: Date;

@@ -136,6 +136,9 @@ erDiagram
     Origin {
         string id PK
         string name
+        int billingCycleDay
+        int dueDateDay
+        string spaceId FK
         string userId FK
     }
 
@@ -318,3 +321,9 @@ erDiagram
 ```
 
 Diagrama ER completo das 27 entidades Prisma. User é o hub central com relacionamentos 1:N para quase todas as entidades de domínio. Transaction é a entidade mais conectada, podendo pertencer a Category, Installment e RecurringExpense. O domínio de investimentos tem sua própria hierarquia (InvestmentCategory > Investment > InvestmentTransaction) com link para Transaction via linkedTransactionId. O domínio de espaços compartilhados introduz Space, SpaceMember e SpaceInvite. Space tem relacionamentos 1:N com a maioria das entidades de domínio (Transaction, Category, Origin, Budget, etc.) via spaceId opcional, permitindo que recursos existam tanto no contexto pessoal (spaceId null) quanto em um espaço compartilhado. A integração Open Finance (Pluggy) acrescenta PluggyAccountLink (conta da Pluggy ligada a um Origin pessoal do dono, com linhagem de reconexão), PluggyTransactionLink (destino de cada registro lido; vários ids históricos podem apontar para a mesma Transaction, e o vínculo sobrevive ao soft delete), PluggySyncRun (auditoria das execuções) e PluggySyncLease (exclusão mútua por usuário).
+
+### Vigência das regras do cartão
+
+`Origin` guarda os dias da última regra cadastrada. O histórico opcional fica em `Settings.value`, com a regra inicial em `base` e a lista ordenada `changes`. Cada mudança inclui `from` (mês de vencimento em AAAA-MM), `billingCycleDay` e `dueDateDay`.
+
+A chave pessoal é `card-cycle:personal:<originId>` e pertence ao titular. No espaço, a chave `card-cycle:space:<spaceId>:<originId>` pertence ao criador do espaço. Renomear o cartão mantém a chave. A cópia para um espaço recebe uma chave própria. A correção integral remove a chave e volta a usar uma única regra.

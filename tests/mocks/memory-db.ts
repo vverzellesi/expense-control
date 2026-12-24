@@ -79,6 +79,7 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
     };
     return {
       findFirst: async (query: { where?: Row }) => find(query)[0] ?? null,
+      findUniqueOrThrow: async ({ where }: { where: Row }) => single(where),
       findUnique: async (query: { where?: Row }) => find(query)[0] ?? null,
       findMany: async (query?: { where?: Row }) => find(query),
       count: async ({ where }: { where?: Row } = {}) => rows(where).length,

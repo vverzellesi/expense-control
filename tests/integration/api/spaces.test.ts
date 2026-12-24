@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/db', () => ({
   default: {
+    $transaction: vi.fn(),
     space: {
       findMany: vi.fn(),
       create: vi.fn(),
@@ -18,6 +19,8 @@ vi.mock('@/lib/db', () => ({
     investmentCategory: { findMany: vi.fn(), createMany: vi.fn() },
   },
 }))
+
+vi.mock('@/lib/space-context', () => ({ setActiveSpaceId: vi.fn() }))
 
 vi.mock('@/lib/auth-utils', () => ({
   getAuthenticatedUserId: vi.fn().mockResolvedValue('test-user-id'),
@@ -66,6 +69,7 @@ describe('POST /api/spaces', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('creates a space and adds creator as ADMIN', async () => {
+    vi.mocked(prisma.$transaction).mockImplementation(async work => work(prisma))
     mockPrisma.space.create.mockResolvedValue({
       id: 'space-new',
       name: 'Minha Familia',

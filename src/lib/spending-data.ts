@@ -1,8 +1,9 @@
 import prisma from "@/lib/db";
 import { mentionsBill } from "@/lib/card-bill";
-import { getBillCycle } from "@/lib/date-utils";
+import { withCycles } from "@/lib/card-cycle-data";
 import { canSeeTransaction, canViewIncomes, seesOnlyOwn, type AccessContext } from "@/lib/space-access";
 import {
+  billCycle,
   buildSpendingLedger,
   DEFAULT_CLOSING_DAY,
   findBillReferences,
@@ -111,10 +112,11 @@ export async function loadSpending(
     return visibleLedger(ctx, buildSpendingLedger({ transactions, billPayments }), transactions);
   }
 
-  const [origins, closingDaySetting] = await Promise.all([
-    prisma.origin.findMany({ where: { ...ctx.ownerFilter }, select: { name: true, type: true, billingCycleDay: true } }),
+  const [rows, closingDaySetting] = await Promise.all([
+    prisma.origin.findMany({ where: { ...ctx.ownerFilter }, select: { id: true, name: true, type: true, billingCycleDay: true, dueDateDay: true } }),
     prisma.settings.findUnique({ where: { key_userId: { key: "billClosingDay", userId: ctx.userId } } }),
   ]);
+  const origins = await withCycles(ctx, rows);
   const savedClosingDay = Number(closingDaySetting?.value);
   const defaultClosingDay =
     Number.isInteger(savedClosingDay) && savedClosingDay >= 1 && savedClosingDay <= 31 ? savedClosingDay : DEFAULT_CLOSING_DAY;
@@ -123,8 +125,7 @@ export async function loadSpending(
   const originNames = Array.from(new Set(references.map((reference) => reference.origin)));
 
   const cycles = references.map((reference) => {
-    const closingDay = origins.find((origin) => origin.name === reference.origin)?.billingCycleDay ?? defaultClosingDay;
-    return getBillCycle(reference.billYear, reference.billMonth, closingDay);
+    return billCycle(reference, origins.find((origin) => origin.name === reference.origin), defaultClosingDay);
   });
   const cardActivity = await prisma.transaction.findMany({
     where: {

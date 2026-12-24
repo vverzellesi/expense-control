@@ -17,7 +17,7 @@ const ticket: SpendingTransaction = {
 function calculate(transactions: SpendingTransaction[], recurrings = [rent]) {
   return buildCommitments({
     ledger: buildSpendingLedger({ transactions }), purchases: [], recurrings,
-    cards: ["Cartão Azul"], endOfToday: date(23), ledgerEnd: date(31, 13), canViewIncome: false,
+    cards: [{ name: "Cartão Azul", billingCycleDay: null, dueDateDay: null }], endOfToday: date(23), ledgerEnd: date(31, 13), canViewIncome: false,
   });
 }
 
@@ -121,4 +121,17 @@ describe("previsão de consumo", () => {
       { card: "Cartão Azul", amount: 307.01, date: "2026-12-27", confirmed: true },
     ]);
   });
+});
+
+it("projeta a recorrente na data de vencimento da nova regra", () => {
+  const next = { billingCycleDay: 7, dueDateDay: 28 };
+  const card = { name: "Cartão Lua", ...next, cycleHistory: {
+    base: { billingCycleDay: 16, dueDateDay: 23 }, changes: [{ ...next, from: "2026-12" }],
+  } };
+  const result = buildCommitments({
+    endOfToday: date(23), ledgerEnd: date(31, 13), canViewIncome: false, cards: [card], purchases: [],
+    ledger: buildSpendingLedger({ transactions: [{ ...ticket, origin: card.name, description: "Loja", date: date(2) }] }),
+    recurrings: [{ ...rent, description: "Fatura Lua", dayOfMonth: 20, defaultAmount: 300 }],
+  });
+  expect(result.forecast?.cashBills).toEqual([{ card: card.name, amount: 300, date: "2026-12-28" }]);
 });

@@ -74,16 +74,7 @@ export function addMonthsClamped(date: Date, months: number): Date {
  * Returns [start, end] of a credit card bill: the day after the previous closing
  * until the closing day of the given month.
  */
-export function getBillCycle(year: number, month: number, closingDay: number): [Date, Date] {
-  const closing = (monthNumber: number) => {
-    const lastDay = new Date(year, monthNumber, 0).getDate();
-    return Math.min(closingDay, lastDay);
-  };
-  return [
-    new Date(year, month - 2, closing(month - 1) + 1, 0, 0, 0, 0),
-    new Date(year, month - 1, closing(month), 23, 59, 59, 999),
-  ];
-}
+export { getBillCycle } from "./card-cycle";
 
 /** Extracts month (1-12) from a date in a timezone-safe way by normalizing to noon first. */
 export function getLocalMonth(date: Date | string): number {

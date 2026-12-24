@@ -69,6 +69,7 @@ vi.mock("@/lib/db", () => {
       return db[name].filter(row => matches(row, where))
         .sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))[0] ?? null;
     },
+    findUniqueOrThrow: async () => ({ createdBy: "criador" }),
     findUnique: async ({ where }: { where: { key_userId: Row } }) => {
       calls.push(name);
       return (db[name] ?? []).find((row) => matches(row, where.key_userId)) ?? null;
@@ -562,6 +563,24 @@ describe("custo", () => {
 });
 
 describe("dados do calendário", () => {
+  it("preserva o gasto de todos os meses anteriores à vigência", async () => {
+    const base = { billingCycleDay: 16, dueDateDay: 23 };
+    const card = { id: "lua", name: "Cartão Lua", type: "CREDIT_CARD", ...base, userId: "user-1" };
+    db.origin.push(card);
+    for (let m = 1; m <= 11; m++) {
+      add({ origin: card.name, amount: -55, date: noon(2026, m, 12) });
+      add({ description: "Fatura Lua", amount: -80, date: noon(2026, m, 23) });
+    }
+    const read = async () => Promise.all(Array.from({ length: 11 }, (_, i) => month(2026, i + 1)));
+    const before = await read();
+    expect(before[0].billEvidence).toMatchObject({ ignoredTotal: 55, undetailedTotal: 25 });
+    const next = { billingCycleDay: 7, dueDateDay: 11 };
+    Object.assign(card, next);
+    db.settings.push({ userId: "user-1", key: "card-cycle:personal:lua",
+      value: JSON.stringify({ base, changes: [{ ...next, from: "2026-12" }] }) });
+    expect(await read()).toEqual(before);
+  });
+
   it("não usa o lançamento futuro como última atualização do realizado ou como gasto do orçamento", async () => {
     const updatedAt = noon(2026, 12, 2);
     add({ date: noon(2026, 12, 1), amount: -15, updatedAt });

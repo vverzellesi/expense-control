@@ -8,7 +8,8 @@ import { SpacePermissions } from "@/lib/space-context";
 
 const db = vi.hoisted(() => ({
   transaction: { findMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
-  settings: { findUnique: vi.fn().mockResolvedValue(null) },
+  settings: { findUnique: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
+  space: { findUniqueOrThrow: vi.fn().mockResolvedValue({ createdBy: "criador" }) },
   origin: { findMany: vi.fn().mockResolvedValue([]) },
   budget: { findMany: vi.fn().mockResolvedValue([]) },
   billPayment: { findMany: vi.fn().mockResolvedValue([]) },
@@ -16,6 +17,7 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ default: db }));
 
 const request = () => new NextRequest("http://localhost/api/spending?month=11&year=2024");
+const card = { id: "c", name: "Exemplo", type: "CREDIT_CARD", billingCycleDay: 16, dueDateDay: 23 };
 const tx = {
   date: new Date(2024, 10, 20, 12),
   origin: "Conta PJ",
@@ -88,7 +90,7 @@ it.each(["ADMIN", "LIMITED"] as const)(
 );
 
 it("usa só os pagamentos do recorte e mantém constante o número de consultas", async () => {
-  db.origin.findMany.mockResolvedValue([{ name: "Exemplo", type: "CREDIT_CARD", billingCycleDay: 13 }]);
+  db.origin.findMany.mockResolvedValueOnce([card]);
   const payment = { ...tx, description: "Fatura Exemplo", categoryId: "contas" };
   db.transaction.findMany.mockReset().mockResolvedValueOnce([payment]).mockResolvedValue([]);
   const response = await explore(new NextRequest(
@@ -99,6 +101,10 @@ it("usa só os pagamentos do recorte e mantém constante o número de consultas"
     origin: { in: ["Conta PJ"] }, categoryId: { in: ["contas"] },
   });
   expect(db.transaction.findMany).toHaveBeenCalledTimes(2);
+  expect(db.settings.findMany).toHaveBeenCalledTimes(1);
+  expect(db.settings.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: { userId: "test-user-id", key: { in: ["card-cycle:personal:c"] } },
+  }));
   expect(data.series.at(-1)).toMatchObject({ hasAdjustment: false, hasUndetailedBills: true });
   expect(data.series.slice(0, -1).every((m: { hasUndetailedBills: boolean }) => !m.hasUndetailedBills)).toBe(true);
   expect(JSON.stringify(data.series)).not.toContain("Exemplo");
@@ -106,7 +112,7 @@ it("usa só os pagamentos do recorte e mantém constante o número de consultas"
 
 it("identifica a fatura do ano anterior sem expor detalhes no relatório", async () => {
   const { GET: annual } = await import("@/app/api/reports/annual/route");
-  db.origin.findMany.mockResolvedValue([{ name: "Exemplo", type: "CREDIT_CARD", billingCycleDay: 13 }]);
+  db.origin.findMany.mockResolvedValueOnce([card]);
   db.transaction.findMany.mockReset().mockResolvedValueOnce([{ ...tx, description: "Fatura Exemplo" }]).mockResolvedValue([]);
   const data = await (await annual(new NextRequest("http://localhost/api/reports/annual?year=2025"))).json();
   expect(data.months[10]).toMatchObject({ hasUndetailedBills: false, prevHasUndetailedBills: true, prevHasAdjustment: false });
@@ -121,6 +127,7 @@ it("não revela faturas ou renda de terceiros no histórico restrito", async () 
     permissions: new SpacePermissions("LIMITED"),
     ownerFilter: { spaceId: "s" },
   });
+  db.origin.findMany.mockResolvedValueOnce([card]);
   db.transaction.findMany.mockResolvedValue([
     { ...tx, createdByUserId: "outro", isPrivate: true, description: "Fatura Exemplo" },
     { ...tx, id: "b", type: "INCOME", amount: 321 },
@@ -129,5 +136,8 @@ it("não revela faturas ou renda de terceiros no histórico restrito", async () 
   expect(data.months[10]).toMatchObject({
     prevIncome: 0, prevExpense: 0, prevHasUndetailedBills: false, prevHasAdjustment: false,
   });
+  expect(db.settings.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: { userId: "criador", key: { in: ["card-cycle:space:s:c"] } },
+  }));
   expect(data.totals.prevIncome).toBe(0);
 });

@@ -1,3 +1,4 @@
+import { cyclePrefix } from "@/lib/card-cycle-data";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
@@ -9,6 +10,7 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const key = searchParams.get("key");
 
+    if (key?.startsWith(cyclePrefix)) return forbiddenResponse();
     if (key) {
       const setting = await prisma.settings.findUnique({
         where: {
@@ -24,6 +26,7 @@ export async function GET(request: NextRequest) {
     const settings = await prisma.settings.findMany({
       where: {
         userId: ctx.userId,
+        NOT: { key: { startsWith: cyclePrefix } },
       },
     });
     return NextResponse.json(settings);
@@ -49,13 +52,14 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { key, value } = body;
 
-    if (!key || value === undefined) {
+    if (typeof key !== "string" || !key || value === undefined) {
       return NextResponse.json(
         { error: "Chave e valor são obrigatórios" },
         { status: 400 }
       );
     }
 
+    if (key.startsWith(cyclePrefix)) return forbiddenResponse();
     const setting = await prisma.settings.upsert({
       where: {
         key_userId: {
@@ -97,6 +101,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    if (key.startsWith(cyclePrefix)) return forbiddenResponse();
     await prisma.settings.deleteMany({
       where: {
         key,

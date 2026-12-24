@@ -1,15 +1,16 @@
 import type { AuthContext } from "@/lib/auth-utils";
 import { forecastBills, type ForecastCycle } from "@/lib/bill-forecast";
 import { billedCards } from "@/lib/card-bill";
+import { ruleFor, type CycleCard } from "@/lib/card-cycle";
 import prisma from "@/lib/db";
 import { groupStandaloneParcels, type StandaloneParcel } from "@/lib/installment-schedule";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { isCardBillPayment } from "@/lib/pluggy/rules";
 import { isInSpace, visibleInstallments, visibleRecurring, visibleTransactions } from "@/lib/space-access";
-import { civilDay, consecutive, cycleDay, monthKey, projectedCycle, projectedDue } from "./statements";
+import { changedSince, civilDay, consecutive, cycleDay, monthKey, projectedCycle, projectedDue } from "./statements";
 import type { CardStatement, StatementItem } from "./types";
 
-type Card = { id: string; name: string; billingCycleDay: number | null; dueDateDay: number | null };
+type Card = CycleCard & { id: string; name: string };
 const month = (date: string) => date.slice(0, 7);
 const cents = (amount: number) => Math.round(Math.abs(amount) * 100);
 const newPurchase = (item: StatementItem) => item.kind === "purchase" && item.segment === "current" && !item.installment;
@@ -19,13 +20,13 @@ function horizon(card: Card, key: string, today: string, open: CardStatement | n
   const dates = history.filter(b => b.source === "bank").map(b => b.dueDate).sort();
   const latest = dates.at(-1);
   const changed = latest ? projectedDue(card, month(cycleDay(month(latest), 1, 1)), dates) : null;
-  const dueOnly = open ? !open.startDate || !open.closingDate : !!changed;
-  const anchor = open ? (dueOnly ? open.dueDate : null) : changed;
-  const day = anchor ? Number(anchor.slice(-2)) : card.dueDateDay;
+  const anchor = open ? (open.startDate && open.closingDate ? null : open.dueDate) : changed;
   for (let offset = 0; offset < 3; offset++) {
     const target = month(cycleDay(key, offset, 1));
     const current = open && month(open.dueDate) === target ? open : null;
-    const rule = current ?? (dueOnly ? null : projectedCycle(card, target));
+    const observed = anchor && !changedSince(card, anchor, target) ? anchor : null;
+    const day = observed ? Number(observed.slice(-2)) : ruleFor(card, target).dueDateDay;
+    const rule = current ?? (observed ? null : projectedCycle(card, target));
     const due = rule?.dueDate ?? (day && day >= 1 && day <= 31 ? cycleDay(target, 0, day) : null);
     if (!due || (!current && (rule?.closingDate ?? due) < today)) break;
     const cycle: ForecastCycle = {
@@ -50,11 +51,19 @@ function horizon(card: Card, key: string, today: string, open: CardStatement | n
 
 // A parcela n pertence ao vencimento observado. As próximas avançam por número,
 // inclusive quando o banco não informou a data de fechamento.
-type Anchor = { due: string; number: number; total: number; description: string; cents: number };
+type Parcel = { due: string; number: number; total: number; cents: number };
+type Anchor = Parcel & { description: string };
 
 function monthIndex(date: string) {
   const [year, number] = date.split("-").map(Number);
   return year * 12 + number;
+}
+
+export function matchesSchedule(last: Parcel, next: Parcel) {
+  const number = last.number + monthIndex(next.due) - monthIndex(last.due);
+  // Um centavo de arredondamento não invalida a parcela gravada.
+  return number > last.number && number === next.number && next.total === last.total &&
+    Math.abs(last.cents - next.cents) <= 1;
 }
 
 function completeSeries(cycles: ForecastCycle[], series: Anchor[]) {
@@ -134,6 +143,9 @@ export async function loadForecast(
         description: item.description, cents: item.cents }, item.installmentId);
     }
   }
+  // As faturas chegam da mais recente para a mais antiga. Um agendamento
+  // nunca substitui a referência observada, mesmo se vier primeiro na consulta.
+  const observed = new Map(Array.from(groups, ([id, series]) => [id, series[0]] as const));
   const payment = (description: string) => isCardBillPayment(description) || billedCards(description, cardNames, card.name).length;
   for (const row of scheduled) {
     const date = civilDay(row.date);
@@ -144,7 +156,10 @@ export async function loadForecast(
     const total = row.installment?.totalInstallments ?? row.totalInstallments;
     const amount = cents(row.amount);
     if (number && total) {
-      remember({ due: cycle.due, number, total, description: row.description, cents: amount }, row.installmentId ?? undefined);
+      const anchor = { due: cycle.due, number, total, description: row.description, cents: amount };
+      const last = row.installmentId && observed.get(row.installmentId);
+      if (last && !matchesSchedule(last, anchor)) continue;
+      remember(anchor, row.installmentId ?? undefined);
       cycle.entries.push({ date, description: stripInstallmentMarker(row.description), cents: amount,
         scheduled: true, installment: { number, total }, recurringId: row.recurringExpenseId ?? undefined });
     } else if (row.recurringExpenseId) {

@@ -2,7 +2,7 @@ import prisma from "@/lib/db";
 import type { AuthContext } from "@/lib/auth-utils";
 import { endOfBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, summarizePurchase } from "@/lib/installment-schedule";
-import { loadCardNames } from "@/lib/recurring-bills-data";
+import { loadRecurringCards } from "@/lib/recurring-bills-data";
 import {
   canViewIncomes,
   visibleInstallments,
@@ -74,7 +74,7 @@ export async function loadCommitments(ctx: AuthContext): Promise<CommitmentsResp
       },
       orderBy: { description: "asc" },
     }),
-    loadCardNames(scope),
+    loadRecurringCards(scope),
   ]);
 
   const local = (row: { id: string; pluggyLinks?: unknown[] }) => !shared || !row.pluggyLinks?.length;

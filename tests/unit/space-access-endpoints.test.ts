@@ -87,6 +87,7 @@ vi.mock("@/lib/db", () => {
     return {
       findMany: async (query?: { where?: Row }) => find(query),
       findFirst,
+      findUniqueOrThrow: async () => ({ createdBy: "criador" }),
       findUnique: async ({ where, ...rest }: { where: Row }) => {
         const compound = Object.entries(where).find(([field]) => field.endsWith("_userId"))?.[1] as Row | undefined;
         return findFirst({ where: compound ?? where, ...rest });

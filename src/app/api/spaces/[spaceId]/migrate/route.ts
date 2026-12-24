@@ -1,5 +1,6 @@
 // src/app/api/spaces/[spaceId]/migrate/route.ts
 import { NextResponse } from 'next/server'
+import { copyOrigins } from '@/lib/card-cycle-data'
 import prisma from '@/lib/db'
 import { getAuthenticatedUserId, handleApiError } from '@/lib/auth-utils'
 import { validateSpaceAccess } from '@/lib/space-context'
@@ -75,21 +76,7 @@ export async function POST(
       const existingOriginNames = new Set(existingSpaceOrigins.map((o) => o.name))
 
       const newOrigins = userOrigins.filter((o) => !existingOriginNames.has(o.name))
-      if (newOrigins.length > 0) {
-        await tx.origin.createMany({
-          data: newOrigins.map((o) => ({
-            name: o.name,
-            type: o.type,
-            creditLimit: o.creditLimit,
-            rotativoRateMonth: o.rotativoRateMonth,
-            parcelamentoRate: o.parcelamentoRate,
-            cetAnual: o.cetAnual,
-            billingCycleDay: o.billingCycleDay,
-            dueDateDay: o.dueDateDay,
-            spaceId,
-          })),
-        })
-      }
+      await copyOrigins(tx, userId, spaceId, newOrigins)
 
       // ========== 3. Copy missing category rules ==========
       // Re-fetch space categories to include newly created ones
@@ -171,7 +158,7 @@ export async function POST(
         newOrigins: newOrigins.length,
         newRules: newRules.length,
       }
-    })
+    }, { isolationLevel: 'RepeatableRead' })
 
     return NextResponse.json({
       message: 'Migração concluída',

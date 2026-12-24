@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clearCycle, InvalidCycle, updateCycle, withCycles } from "@/lib/card-cycle-data";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
 import { lockedTransactions } from "@/lib/space-access";
 import { Prisma } from "@prisma/client";
+
+const originOwner = (ctx: { userId: string; spaceId: string | null }) =>
+  ctx.spaceId ? { spaceId: ctx.spaceId } : { userId: ctx.userId, spaceId: null };
 
 const VALID_ORIGIN_TYPES = ["CREDIT_CARD", "DEBIT", "PIX", "OTHER"];
 
@@ -42,8 +46,8 @@ function validateOriginFields(fields: {
 
   for (const { name, value } of dayFields) {
     if (value != null) {
-      const num = typeof value === "number" ? value : Number(value);
-      if (isNaN(num) || !Number.isInteger(num) || num < 1 || num > 31) {
+      const num = typeof value === "string" ? Number(value) : value;
+      if (typeof num !== "number" || !Number.isInteger(num) || num < 1 || num > 31) {
         return `Campo ${name} deve ser um dia válido (1-31)`;
       }
     }
@@ -57,15 +61,13 @@ export async function GET() {
     const ctx = await getAuthContext();
 
     const origins = await prisma.origin.findMany({
-      where: {
-        ...ctx.ownerFilter,
-      },
+      where: originOwner(ctx),
       orderBy: {
         name: "asc",
       },
     });
 
-    return NextResponse.json(origins);
+    return NextResponse.json(await withCycles(ctx, origins));
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return unauthorizedResponse();
@@ -112,7 +114,7 @@ export async function POST(request: NextRequest) {
         cetAnual: cetAnual != null ? Number(cetAnual) : null,
         billingCycleDay: billingCycleDay != null ? Number(billingCycleDay) : null,
         dueDateDay: dueDateDay != null ? Number(dueDateDay) : null,
-        userId: ctx.userId,
+        userId: ctx.spaceId ? null : ctx.userId,
         spaceId: ctx.spaceId,
       },
     });
@@ -173,54 +175,51 @@ export async function PUT(request: NextRequest) {
 
     const trimmedName = name.trim();
 
-    // Fetch current origin to get old name
-    const currentOrigin = await prisma.origin.findUnique({
-      where: { id, ...ctx.ownerFilter },
-    });
+    const owner = originOwner(ctx);
+    return await prisma.$transaction(async (tx) => {
+      const current = await tx.origin.findUnique({ where: { id, ...owner } });
+      if (!current) return NextResponse.json({ error: "Origem não encontrada" }, { status: 404 });
 
-    if (!currentOrigin) {
-      return NextResponse.json(
-        { error: "Origem não encontrada" },
-        { status: 404 }
-      );
-    }
-
-    const oldName = currentOrigin.name;
-
-    // Renomear altera todos os lançamentos da origem, inclusive os que a pessoa não pode editar.
-    const locked = lockedTransactions(ctx);
-    if (locked && trimmedName !== oldName) {
-      const lockedCount = await prisma.transaction.count({ where: { ...ctx.ownerFilter, origin: oldName, ...locked } });
-      if (lockedCount > 0) return forbiddenResponse();
-    }
-
-    // Use transaction to update origin and all related transactions
-    const origin = await prisma.$transaction(async (tx) => {
+      const rename = trimmedName !== current.name;
+      const where = { origin: current.name, ...owner };
+      const locked = lockedTransactions(ctx);
+      if (rename && locked && await tx.transaction.count({ where: { ...where, ...locked } })) {
+        return forbiddenResponse();
+      }
+      const { rule, cycleHistory } = await updateCycle(tx, ctx, current, {
+        cycleFrom: body.cycleFrom,
+        correctCycle: body.correctCycle,
+        billingCycleDay: billingCycleDay == null ? billingCycleDay : Number(billingCycleDay),
+        dueDateDay: dueDateDay == null ? dueDateDay : Number(dueDateDay),
+      });
       const updated = await tx.origin.update({
-        where: { id, ...ctx.ownerFilter },
+        where: { id, ...owner },
         data: {
-          name: trimmedName,
-          ...(type !== undefined && { type }),
-          ...(creditLimit !== undefined && { creditLimit: creditLimit ?? null }),
-          ...(rotativoRateMonth !== undefined && { rotativoRateMonth: rotativoRateMonth ?? null }),
-          ...(parcelamentoRate !== undefined && { parcelamentoRate: parcelamentoRate ?? null }),
-          ...(cetAnual !== undefined && { cetAnual: cetAnual ?? null }),
-          ...(billingCycleDay !== undefined && { billingCycleDay: billingCycleDay ?? null }),
-          ...(dueDateDay !== undefined && { dueDateDay: dueDateDay ?? null }),
+          name: trimmedName, type, creditLimit, rotativoRateMonth, parcelamentoRate, cetAnual,
+          ...rule,
         },
       });
 
-      // Update all transactions with the old origin name
-      await tx.transaction.updateMany({
-        where: { origin: oldName, ...ctx.ownerFilter },
-        data: { origin: trimmedName },
-      });
+      if (rename) {
+        const data = { origin: trimmedName };
+        await tx.transaction.updateMany({ where, data });
+        await tx.installment.updateMany({ where, data });
+        await tx.recurringExpense.updateMany({ where, data });
+        // Pagamentos não têm spaceId e pertencem apenas à conta pessoal.
+        if (!ctx.spaceId) {
+          await tx.billPayment.updateMany({ where: { userId: ctx.userId, origin: current.name }, data });
+        }
+      }
 
-      return updated;
-    });
-
-    return NextResponse.json(origin);
+      return NextResponse.json({ ...updated, cycleHistory });
+    }, { isolationLevel: "Serializable" });
   } catch (error) {
+    if (error instanceof InvalidCycle) {
+      return NextResponse.json({ error: error.message || "Informe o vencimento inicial (AAAA-MM) ou corrija todo o histórico." }, { status: 400 });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return NextResponse.json({ error: "A origem mudou. Recarregue e tente novamente." }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "Unauthorized") {
       return unauthorizedResponse();
     }
@@ -260,7 +259,7 @@ export async function DELETE(request: NextRequest) {
 
     // Check if origin exists
     const origin = await prisma.origin.findUnique({
-      where: { id, ...ctx.ownerFilter },
+      where: { id, ...originOwner(ctx) },
     });
 
     if (!origin) {
@@ -270,8 +269,9 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    await prisma.origin.delete({
-      where: { id, ...ctx.ownerFilter },
+    await prisma.$transaction(async (tx) => {
+      await tx.origin.delete({ where: { id, ...originOwner(ctx) } });
+      await clearCycle(tx, ctx, id);
     });
 
     return NextResponse.json({ success: true });

@@ -6,6 +6,8 @@ import { loadPurchaseTrail } from "@/lib/card-statements/trail";
 const { db, auth } = vi.hoisted(() => ({
   auth: vi.fn(),
   db: {
+    settings: { findMany: vi.fn(async () => []) },
+    space: { findUniqueOrThrow: vi.fn(async () => ({ createdBy: "owner" })) },
     origin: { findMany: vi.fn() }, transaction: { findMany: vi.fn() },
     recurringExpense: { findMany: vi.fn(async () => []) },
     pluggyAccountLink: { findMany: vi.fn() }, pluggyTransactionLink: { findMany: vi.fn() },

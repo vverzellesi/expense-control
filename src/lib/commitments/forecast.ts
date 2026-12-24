@@ -1,3 +1,4 @@
+import { hasEffectiveChange, monthKey, ruleFor } from "@/lib/card-cycle";
 import { billedCards } from "@/lib/card-bill";
 import { isPendingCardEntry, type SpendingTransaction } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
@@ -117,10 +118,12 @@ export function forecastReviews(
 
 /** Só há estimativa se o cadastro identifica um cartão e não há pagamento registrado. */
 export function forecastCashBills(
-  { endOfToday, cards, ledger, recurrings }: CommitmentsInput,
+  { endOfToday, cards: origins, ledger, recurrings }: CommitmentsInput,
   detailedIds: Set<string>,
 ): CommitmentForecast["cashBills"] {
   const month = monthIndexOf(endOfToday);
+  const cards = origins.map(origin => origin.name);
+  const key = monthKey(endOfToday.getFullYear(), endOfToday.getMonth() + 1);
   type Bill = CommitmentForecast["cashBills"][number];
   const estimates = new Map<string, Bill>();
   const conflicts = new Set<string>();
@@ -131,7 +134,9 @@ export function forecastCashBills(
     if (billed.length !== 1) continue;
     const [card] = billed;
     cardById.set(item.id, card);
-    const date = toLocalDateString(dayInMonth(month, item.dayOfMonth));
+    const origin = origins.find(o => o.name === card);
+    const due = origin && hasEffectiveChange(origin, key) ? ruleFor(origin, key).dueDateDay : null;
+    const date = toLocalDateString(dayInMonth(month, due ?? item.dayOfMonth));
     const amount = fromCents(toCents(Math.abs(item.defaultAmount)));
     const existing = estimates.get(card);
     if (existing && (existing.amount !== amount || existing.date !== date)) conflicts.add(card);
