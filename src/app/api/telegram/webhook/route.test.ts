@@ -86,7 +86,10 @@ describe("Telegram webhook route", () => {
     const waitUntilArg = mockWaitUntil.mock.calls[0][0]
     await waitUntilArg // should not throw
 
-    expect(consoleSpy).toHaveBeenCalledWith("Telegram handler error:", error)
+    // O texto do erro pode trazer dados do lançamento: vai só o tipo.
+    expect(consoleSpy).toHaveBeenCalledTimes(1)
+    expect(String(consoleSpy.mock.calls[0])).toContain("Telegram")
+    expect(String(consoleSpy.mock.calls[0])).not.toContain("OCR timeout")
     consoleSpy.mockRestore()
   })
 

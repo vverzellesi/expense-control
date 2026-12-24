@@ -3,6 +3,7 @@ import { timingSafeEqual } from "crypto"
 import { waitUntil } from "@vercel/functions"
 import { handleUpdate } from "@/lib/telegram/bot"
 import type { TelegramUpdate } from "@/lib/telegram/client"
+import { logError } from "@/lib/telegram/log"
 
 export const maxDuration = 300
 
@@ -27,13 +28,13 @@ export async function POST(request: NextRequest) {
     // and retry the webhook repeatedly, creating duplicate progress messages.
     waitUntil(
       handleUpdate(update).catch(err =>
-        console.error("Telegram handler error:", err)
+        logError("falha no processamento", err)
       )
     )
 
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error("Telegram webhook error:", error)
+    logError("falha no webhook", error)
     return NextResponse.json({ ok: true })
   }
 }

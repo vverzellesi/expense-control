@@ -379,3 +379,37 @@ flowchart TD
 A fatura bancária exige associação única entre vínculo, contagem, débitos e créditos. A confirmação de pagamento exige o débito correspondente. O PDF é conferido no navegador. Nenhuma dessas consultas grava dados financeiros.
 
 Treze fluxos principais da aplicação. Transações com parcelas usam fan-out loop para criar N registros. Importação CSV faz detecção de banco, auto-categorização e linking com recorrentes. Investimentos usam transações atômicas (prisma.$transaction) para manter consistência entre cash-flow e portfolio. Os fluxos de espaços compartilhados (6-10) cobrem criação, convites, aceitação, alternância de contexto e verificação de permissões por role. A sincronização Pluggy (11) tem uma única função para as três entradas; em simulação não grava run, lease nem lançamento e não envia alerta. O cálculo de gastos (12) é compartilhado por todos os endpoints que mostram gasto.
+
+## Conversa com o Telegram
+
+```mermaid
+sequenceDiagram
+    participant P as Pessoa
+    participant W as /api/telegram/webhook
+    participant B as telegram/bot
+    participant I as telegram/intent
+    participant Q as telegram/queries
+    participant E as telegram/entry
+    participant D as Banco
+
+    P->>W: mensagem ou botão
+    W-->>P: 200 imediato
+    W->>B: handleUpdate (waitUntil)
+    B->>B: só conversa privada e com vínculo
+    alt pergunta
+        B->>I: interpretMessage
+        I-->>B: orçamento, gasto, fatura, vencimentos
+        B->>Q: consulta
+        Q->>D: spending-views, card-statements, commitments
+        Q-->>P: resposta com botões
+    else lançamento
+        B->>E: startEntry
+        E->>D: pendência de 30 minutos
+        E-->>P: confirmar, categoria ou cancelar
+        P->>E: confirmar
+        E->>D: apaga a pendência e grava, na mesma transação
+        E-->>P: registrado, com desfazer
+    end
+```
+
+O resumo diário é opcional e sai no fim de `/api/cron/pluggy-sync`.
