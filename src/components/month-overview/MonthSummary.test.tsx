@@ -1,3 +1,5 @@
+import { buildExplore } from "@/lib/spending-views/explore";
+import { getMonthBoundaries } from "@/lib/date-utils";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { buildSpendingLedger } from "@/lib/spending";
@@ -91,4 +93,102 @@ describe("resumo do calendário", () => {
       "/bills?month=12&year=2026&origin=Cart%C3%A3o%20A%20%26%20B"
     );
   });
+});
+
+it("divide o líquido até o mesmo dia sem duplicar parcelas fixas nem revelar renda", () => {
+  const transactions = [
+    { ...base, id: "1", description: "Loja", amount: -40.01, isInstallment: true, currentInstallment: 1 },
+    { ...base, id: "2", description: "Estorno da loja", type: "INCOME", amount: 10.01 },
+    { ...base, id: "3", description: "Curso", amount: -20, isFixed: true, isInstallment: true, currentInstallment: 2 },
+    { ...base, id: "4", description: "Internet", amount: -50, isFixed: true },
+    { ...base, id: "5", description: "Antes", amount: -15, date: new Date(2026, 10, 23, 12) },
+    { ...base, id: "6", description: "Depois", amount: -10, date: new Date(2026, 10, 24, 12) },
+    { ...base, id: "7", description: "Futuro", amount: -12, date: new Date(2026, 11, 24, 12) },
+  ];
+  const data = buildMonthOverview(
+    { ...buildSpendingLedger({ transactions }), incomes: null, billEvents: null },
+    [],
+    { year: 2026, month: 12, now: new Date("2026-12-23T18:00:00Z"), scope: "own" }
+  );
+  expect(data.totals.income).toBeNull();
+  expect(data.breakdown.map(part => [part.segment, part.current, part.difference])).toEqual([
+    ["current", 30, 15], ["fixed", 50, 50], ["inheritedInstallments", 20, 20],
+  ]);
+  expect(data.breakdown.reduce((sum, part) => sum + part.current, 0)).toBe(data.totals.expense);
+  render(<MonthDetails overview={data} />);
+  expect(screen.queryByRole("button", { name: /Encargos/ })).toBeNull();
+  const button = screen.getByRole("button", { name: /Compras novas/ });
+  expect(button).toHaveTextContent(/30%.*30,00.*\+.*15,00/);
+  fireEvent.click(button);
+  const panel = screen.getByRole("dialog", { name: "Compras novas" });
+  expect(panel).toHaveTextContent("40,01");
+  expect(panel).toHaveTextContent("− R$10,01");
+  expect(panel).not.toHaveTextContent(/Internet|Curso|Futuro/);
+});
+
+it("mantém os centavos e separa encargos do principal do mesmo lançamento", () => {
+  const rollover = { ...base, id: "saldo", description: "Saldo anterior", amount: -66.03 };
+  const ledger = buildSpendingLedger({
+    transactions: [rollover],
+    billPayments: [{
+      billMonth: 11, billYear: 2026, origin: base.origin, totalBillAmount: 100,
+      amountPaid: 40, amountCarried: 60, interestAmount: 6.03,
+      paymentType: "PARTIAL", carryoverTransactionId: rollover.id,
+    }],
+  });
+  const data = buildMonthOverview(ledger, [], { year: 2026, month: 12, now: new Date(2027, 0, 5) });
+  expect(data.totals.expense).toBe(66.03);
+  expect(data.breakdown.map(part => part.current)).toEqual([60, 6.03]);
+  for (const part of data.breakdown) {
+    const rows = data.details.expenses.filter(item => item.segment === part.segment);
+    expect(rows.reduce((sum, item) => sum + Math.round(item.amount * 100), 0)).toBe(Math.round(part.current * 100));
+  }
+  render(<MonthDetails overview={data} />);
+  fireEvent.click(screen.getByRole("button", { name: /Encargos/ }));
+  const panel = screen.getByRole("dialog");
+  expect(panel).toHaveTextContent(/Saldo anterior.*6,03/);
+  expect(panel).not.toHaveTextContent("60,00");
+});
+
+it("foca o ajuste quando a seção chega depois da navegação pelo histórico", () => {
+  history.replaceState(null, "", "#ajustes-fatura");
+  try {
+    render(<MonthDetails overview={overview(60)} />);
+    expect(screen.getByRole("region", { name: "Ajustes de fatura" })).toHaveFocus();
+  } finally {
+    history.replaceState(null, "", location.pathname);
+  }
+});
+
+it.each([60, 75])("confere a divisão e o histórico no mesmo corte com estorno e fatura de %i", (payment) => {
+  const now = new Date("2026-12-23T18:00:00Z");
+  const transactions = [
+    { ...base, id: "compra", description: "Loja", origin: "Cartão", amount: -60 },
+    { ...base, id: "pago", description: "Pagamento Fatura", origin: "Cartão", amount: -payment },
+    { ...base, id: "fixa", description: "Internet", amount: -20.45, isFixed: true },
+    { ...base, id: "estorno", description: "Estorno da loja", type: "INCOME", amount: 5.12 },
+    { ...base, id: "futuro", description: "Curso", amount: -90, date: new Date(2026, 11, 24, 12) },
+  ];
+  const ledger = buildSpendingLedger({
+    transactions, cardActivity: transactions,
+    origins: [{ name: "Cartão", type: "CREDIT_CARD", billingCycleDay: 13 }],
+  });
+  const month = buildMonthOverview(ledger, [], { year: 2026, month: 12, now });
+  const explore = buildExplore(ledger.expenses, {
+    now, period: getMonthBoundaries(2026, 12), seriesMonths: 12, level: "category",
+    filters: { categoryId: null, merchant: null, origins: [] }, billEvents: ledger.billEvents,
+  });
+  const cents = month.breakdown.reduce((sum, part) => sum + Math.round(part.current * 100), 0);
+  expect(cents).toBe(payment * 100 + 2045 - 512);
+  expect(month.totals.expense).toBe(cents / 100);
+  expect(explore.total).toBe(month.totals.expense);
+  expect(explore.comparison.current).toBe(month.totals.expense);
+  expect(explore.series.at(-1)).toMatchObject({
+    total: month.totals.expense, hasAdjustment: true, hasUndetailedBills: payment > 60,
+  });
+  render(<><MonthSummary overview={month} /><MonthDetails overview={month} /></>);
+  expect(screen.getByText("Divisão do gasto")).toBeVisible();
+  expect(screen.getByRole("link", { name: /Ajuste de fatura/ })).toHaveClass(
+    payment > 60 ? "text-warning" : "text-muted-foreground"
+  );
 });

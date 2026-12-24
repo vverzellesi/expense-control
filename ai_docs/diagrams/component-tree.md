@@ -127,6 +127,7 @@ flowchart TB
         ES --> SPH["SpendingHeader: trilha e mês"]
         ES --> SHR["SpendingHero"]
         SHR --> MB3["MonthlyBars"]
+        MB3 --> BM108["BillMarker"]
         ES --> CL5["ComparisonList"]
         ES --> SIT["SpendingItems"]
         ES --> TPA["TransactionPanel (DetailPanel)"]
@@ -141,6 +142,9 @@ flowchart TB
         OT --> MBar2["MonthlyBarChart"]
         RP --> AET["AnnualEvolutionTab"]
         AET --> ACC["AnnualComparisonChart"]
+        OT --> RBM108["ReportBillMarkers"]
+        AET --> RBM108
+        RBM108 --> BM108
         RP --> ORT["OriginsTab"]
         ORT --> CL3["ComparisonList"]
         RP --> IT["InstallmentsTab"]
@@ -281,7 +285,7 @@ Importe de `@/components/common`. Nenhum busca dados: valores chegam prontos por
 | `ComparisonList` | Lista com barras na mesma escala, no lugar da rosca | `items`, `previousLabel`, `differenceLabel`, `total`, `countLabel`, `sameLabel`, `showShare`, `onSelect` |
 | `ComparisonBar` | Uma barra solta, com marca do período anterior | `value`, `max`, `previous` |
 | `CumulativeLineChart` | Acumulado de dois períodos | `current`, `previous`, `projected`, `days`, `inProgress`, `summary` |
-| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect`, `showValues` |
+| `MonthlyBars` | Uma barra por mês, com o selecionado em verde | `months`, `selected`, `onSelect`, `showValues`, `renderMarker` |
 | `DetailPanel` | Detalhe à direita no computador e de baixo no celular | `open`, `onOpenChange`, `title`, `description`, `footer` |
 | `SegmentedControl` | Escolha única entre poucas opções | `label`, `options`, `value`, `onChange` |
 | `EmptyState` | Frase e próximo passo | `title`, `description`, `action` |

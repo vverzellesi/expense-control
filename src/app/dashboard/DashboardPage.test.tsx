@@ -41,6 +41,7 @@ function month(overrides: Record<string, unknown> = {}) {
   return {
     period: { month: 12, year: 2026, status: "current" },
     totals: { expense: 123456.78, expenseToDate: 123456.78, expenseScheduled: 6543.22, income: 200000, balance: 76543.22 },
+    breakdown: [],
     details: { expenses: [], incomes: [], futureExpenses: [], futureIncomes: [] },
     asOf: "2026-12-23T20:00:00Z",
     scope: "personal",
@@ -49,8 +50,6 @@ function month(overrides: Record<string, unknown> = {}) {
     extras: {
       savingsGoal: 1000,
       budgets: [{ categoryId: "c1", categoryName: "Moradia", budgetAmount: 100, spent: 50 }],
-      fixedExpensesTotal: 10,
-      installmentsTotal: 10,
     },
     comparison: {
       basis: "sameDay",

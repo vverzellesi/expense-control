@@ -1,4 +1,5 @@
 import { monthName, compareMonths, type ComparisonItem, type MonthValue } from "@/components/common";
+import type { BillFlags } from "./BillMarker";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import type {
   ExploreEntry,
@@ -21,7 +22,7 @@ export interface ExploreData {
   view: SpendingView;
   result: ExploreResult;
   /** Doze meses, com o mês em andamento até hoje. */
-  bars: MonthTotal[];
+  bars: (MonthTotal & BillFlags)[];
   /** Lançamentos do período, do mais recente ao mais antigo. Vazio na lista por categoria ou conta. */
   items: SpendingItem[];
   scheduledItems: SpendingItem[];
@@ -87,7 +88,7 @@ export async function loadExplore(
   return {
     view,
     result,
-    bars: (series ?? result).series.map(({ month, year, total }) => ({ month, year, value: total })),
+    bars: (series ?? result).series.map(({ total, ...month }) => ({ ...month, value: total })),
     items: itemsOf(detail),
     scheduledItems: itemsOf(detail, detail.scheduledRows ?? []),
     overall: overall?.comparison.current ?? null,
