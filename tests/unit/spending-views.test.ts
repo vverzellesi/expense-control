@@ -552,13 +552,14 @@ describe("agrupamento por conta", () => {
 });
 
 describe("custo", () => {
-  it("sem fatura no período faz cinco consultas na visão do mês incluindo meta e atualização e duas na exploração", async () => {
+  it("sem fatura no período faz cinco consultas na visão do mês incluindo meta e atualização e três na exploração", async () => {
     add();
     await month(2026, 11);
     expect([...calls].sort()).toEqual(["billPayment", "budget", "settings", "transaction", "transaction.latest"]);
     calls.length = 0;
     await explore({ month: "11", year: "2026" });
-    expect([...calls].sort()).toEqual(["billPayment", "transaction"]);
+    // A terceira é o primeiro lançamento, que diz se o período anterior está completo.
+    expect([...calls].sort()).toEqual(["billPayment", "transaction", "transaction.latest"]);
   });
 });
 

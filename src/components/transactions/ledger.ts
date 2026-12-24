@@ -1,3 +1,5 @@
+import { monthName } from "@/components/common/month";
+import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { parseDateLocal, toLocalDateString } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
@@ -10,9 +12,10 @@ export function dayOf({ date }: Pick<Transaction, "date">): string {
 export const isInstallment = (transaction: Transaction): boolean =>
   transaction.isInstallment || !!transaction.installmentId;
 
-/** Nome sem "(3/10)" quando a parcela já aparece ao lado. */
+/** Nome legível, sem "(3/10)" quando a parcela já aparece ao lado. O texto do banco fica no detalhe. */
 export function displayName(transaction: Transaction): string {
-  return isInstallment(transaction) ? stripInstallmentMarker(transaction.description) : transaction.description;
+  const description = isInstallment(transaction) ? stripInstallmentMarker(transaction.description) : transaction.description;
+  return merchantLabel(description) || description;
 }
 
 /** "3 de 10", ou null fora de uma compra parcelada. */
@@ -32,12 +35,24 @@ export function parseTags(tags: string | null | undefined): string[] {
   }
 }
 
-/** Saída sem categoria: a mesma regra do contador do menu. */
-export const needsReview = (transaction: Transaction): boolean =>
-  transaction.type === "EXPENSE" && !transaction.categoryId;
-
 /** Transferência não recebe categoria: ela fica fora dos totais. */
 export const canCategorize = (transaction: Transaction): boolean => transaction.type !== "TRANSFER";
+
+/**
+ * Compra provisória do cartão que o banco ainda não nomeou. Não dá para escolher a
+ * categoria antes de saber o que foi: ela fica pendente do banco. Sem nome e já
+ * confirmada, volta a pedir categoria, porque o nome pode nunca vir. pendingCard vem de
+ * /api/transactions, calculado com isPendingCardEntry.
+ */
+export const awaitsBankName = (transaction: Transaction & { pendingCard?: boolean }): boolean =>
+  !transaction.categoryId &&
+  canCategorize(transaction) &&
+  transaction.pendingCard === true &&
+  isUnnamedCardPurchase(transaction.description);
+
+/** Saída sem categoria que a pessoa consegue categorizar: a mesma regra do contador do menu. */
+export const needsReview = (transaction: Transaction): boolean =>
+  transaction.type === "EXPENSE" && !transaction.categoryId && !awaitsBankName(transaction);
 
 export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -108,6 +123,79 @@ export function groupByDay(transactions: Transaction[], today: Date, withMonth =
       expense: sumOf(items, "EXPENSE"),
       transactions: items.sort(newestFirst),
     }));
+}
+
+export interface MonthGroup {
+  /** AAAA-MM. */
+  key: string;
+  label: string;
+  /** Soma das saídas do mês. */
+  expense: number;
+  days: DayGroup[];
+}
+
+/** Meses do mais recente ao mais antigo, cada um com os seus dias. */
+export function groupByMonth(transactions: Transaction[], today: Date): MonthGroup[] {
+  const months = new Map<string, DayGroup[]>();
+  for (const group of groupByDay(transactions, today)) {
+    const key = group.day.slice(0, 7);
+    const days = months.get(key);
+    if (days) days.push(group);
+    else months.set(key, [group]);
+  }
+  return Array.from(months, ([key, days]) => ({
+    key,
+    label: capitalize(monthName({ month: Number(key.slice(5)) })) + " de " + key.slice(0, 4),
+    expense: days.reduce((cents, day) => cents + Math.round(day.expense * 100), 0) / 100,
+    days,
+  }));
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export interface HistoryMonth {
+  month: number;
+  year: number;
+  /** Saídas do mês, em reais. */
+  value: number;
+}
+
+export interface HistorySummary extends Totals {
+  count: number;
+  /** Do primeiro mês com lançamento até o mês de hoje, sem buracos. */
+  months: HistoryMonth[];
+  monthsWithExpense: number;
+  /** Saídas divididas pelos meses que tiveram saída. null sem saídas. */
+  averagePerMonth: number | null;
+}
+
+/** Resumo da busca no histórico: total, quantidade, média e uma barra por mês. */
+export function historySummary(transactions: Transaction[], today: Date): HistorySummary {
+  const totals = totalsOf(transactions);
+  const byMonth = new Map<string, number>();
+  let first: string | null = null;
+  for (const transaction of transactions) {
+    const key = dayOf(transaction).slice(0, 7);
+    if (!first || key < first) first = key;
+    if (transaction.type === "EXPENSE") byMonth.set(key, (byMonth.get(key) ?? 0) + toCents(transaction.amount));
+  }
+
+  const months: HistoryMonth[] = [];
+  if (first) {
+    const end = new Date(today.getFullYear(), today.getMonth(), 1);
+    for (let date = parseDateLocal(first + "-01"); date <= end; date = new Date(date.getFullYear(), date.getMonth() + 1, 1)) {
+      const key = toLocalDateString(date).slice(0, 7);
+      months.push({ month: date.getMonth() + 1, year: date.getFullYear(), value: (byMonth.get(key) ?? 0) / 100 });
+    }
+  }
+  const monthsWithExpense = Array.from(byMonth.values()).filter((cents) => cents > 0).length;
+  return {
+    ...totals,
+    count: transactions.length,
+    months,
+    monthsWithExpense,
+    averagePerMonth: monthsWithExpense > 0 ? Math.round((totals.expense / monthsWithExpense) * 100) / 100 : null,
+  };
 }
 
 export const merchantKey = ({ description }: Pick<Transaction, "description">): string =>

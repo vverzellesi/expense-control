@@ -88,25 +88,24 @@ it("distingue o ano anterior no comparativo e abre o mês correspondente", async
   expect(screen.getByRole("button", { name: /março de 2024.*duas vezes/i })).toHaveClass("text-muted-foreground");
 });
 
-it("abre a explicação sem mudar o mês da barra e omite os meses comuns", async () => {
+it("resume os ajustes numa linha abaixo das barras e abre os meses sob pedido", async () => {
   const period = { month: 2, year: 2024 };
   vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => buildExplore([], options) }));
   const data = await loadExplore(
-    { period, groupBy: "category", categoryId: null, merchant: null, transactionId: null },
+    { period, span: "month", groupBy: "category", categoryId: null, merchant: null, transactionId: null },
     period,
   );
   const select = vi.fn();
   render(<SpendingHero data={data} size="hero" facts={[]} barsLabel="Histórico" onSelectMonth={select} />);
-  expect(screen.queryByRole("button", { name: /dezembro de 2023.*fatura/i })).toBeNull();
-  const mark = screen.getByRole("button", { name: /fevereiro de 2024.*duas vezes.*estimada/i });
-  expect(mark).toHaveClass("text-warning");
-  fireEvent.focus(mark);
-  fireEvent.keyDown(mark, { key: "Tab" });
-  expect(screen.getByRole("link", { name: /Visão do mês/ })).toHaveFocus();
-  expect(screen.getByRole("link", { name: /Visão do mês/ })).toHaveAttribute(
-    "href",
-    "/dashboard?month=2&year=2024#ajustes-fatura",
-  );
+  // Nenhum ícone por barra: só a linha.
+  expect(screen.queryByRole("button", { name: /fatura de/i })).toBeNull();
+  expect(screen.getByText("2 meses têm ajuste de fatura, 1 com parte estimada")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "ver os ajustes de fatura" }));
+  const links = screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+  expect(links).toEqual([
+    ["Janeiro de 2024", "/dashboard?month=1&year=2024#ajustes-fatura"],
+    ["Fevereiro de 2024Com parte estimada", "/dashboard?month=2&year=2024#ajustes-fatura"],
+  ]);
   expect(select).not.toHaveBeenCalled();
 });
 

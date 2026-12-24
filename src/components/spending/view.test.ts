@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseView, seriesEnd, transactionsHref, viewHref } from "./view";
+import { parseView, seriesEnd, spanRange, transactionsHref, viewHref } from "./view";
 
 const today = { month: 12, year: 2026 };
 const parse = (query: string) => parseView(new URLSearchParams(query), today);
@@ -8,6 +8,7 @@ describe("endereço de Explorar gastos", () => {
   it("lê os parâmetros usados pelos links de outras telas", () => {
     expect(parse("month=3&year=2026&categoryId=cat-1&merchant=Mercado%20Aurora")).toEqual({
       period: { month: 3, year: 2026 },
+      span: "month",
       categoryId: "cat-1",
       merchant: "Mercado Aurora",
       groupBy: "category",
@@ -28,6 +29,30 @@ describe("endereço de Explorar gastos", () => {
   it.each(["category", "merchant", "origin"] as const)("preserva o agrupamento %s", (groupBy) => {
     const view = { ...parse("month=1&year=2026"), groupBy };
     expect(parse(viewHref(view).split("?")[1])).toEqual(view);
+  });
+
+  it.each(["month", "12m", "year"] as const)("preserva o recorte %s", (span) => {
+    const view = { ...parse("month=1&year=2026"), span };
+    expect(parse(viewHref(view).split("?")[1])).toEqual(view);
+    expect(viewHref(view).includes("span=")).toBe(span !== "month");
+  });
+
+  it("ignora recorte desconhecido", () => {
+    expect(parse("span=semana").span).toBe("month");
+  });
+
+  it("calcula o intervalo de cada recorte, com o ano em andamento até o mês atual", () => {
+    const march = { month: 3, year: 2026 };
+    expect(spanRange({ period: march, span: "month" }, today)).toEqual({ startDate: "2026-03-01", endDate: "2026-03-31" });
+    expect(spanRange({ period: march, span: "12m" }, today)).toEqual({ startDate: "2025-04-01", endDate: "2026-03-31" });
+    expect(spanRange({ period: { month: 2, year: 2024 }, span: "year" }, today)).toEqual({ startDate: "2024-01-01", endDate: "2024-12-31" });
+    expect(spanRange({ period: march, span: "year" }, { month: 5, year: 2026 })).toEqual({ startDate: "2026-01-01", endDate: "2026-05-31" });
+  });
+
+  it("monta o link de Transações com um intervalo", () => {
+    expect(transactionsHref({ startDate: "2025-04-01", endDate: "2026-03-31" }, { categoryId: "c1" })).toBe(
+      "/transactions?categoryId=c1&startDate=2025-04-01&endDate=2026-03-31"
+    );
   });
 
   it("monta o link de Transações com a conta e o mês", () => {

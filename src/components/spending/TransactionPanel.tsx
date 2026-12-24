@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { CategoryIcon, DetailPanel, List, ListRow, Money } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { UNCATEGORIZED_NAME } from "@/lib/constants";
+import { merchantLabel } from "@/lib/merchant-display";
 import { toLocalDateString } from "@/lib/utils";
 import type { Transaction } from "@/types";
 import { fullDate, itemKind, shortDate, type SpendingItem } from "./explore-data";
@@ -86,7 +87,7 @@ export function TransactionPanel({
   const merchant = item?.purchase.merchant;
   const others = merchant ? items.filter(({ id, purchase }) => id !== transactionId && purchase.merchant === merchant) : [];
   const kind = item?.purchase.kind === "refund" ? "Estorno" : transaction?.type === "INCOME" ? "Entrada" : "Saída";
-  const name = merchant ?? transaction?.description ?? "";
+  const name = merchantLabel(merchant ?? transaction?.description ?? "");
   const installment = transaction && installmentOf(transaction);
   const tags = transaction ? tagsOf(transaction) : [];
 
@@ -156,7 +157,7 @@ export function TransactionPanel({
                 <Money value={item.recordedAmount} />
               </Detail>
             )}
-            {merchant && transaction.description.toLowerCase() !== merchant.toLowerCase() && (
+            {transaction.description.toLowerCase() !== name.toLowerCase() && (
               <Detail label="Descrição">{transaction.description}</Detail>
             )}
             {tags.length > 0 && <Detail label="Tags">{tags.join(", ")}</Detail>}

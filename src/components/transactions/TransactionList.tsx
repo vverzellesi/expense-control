@@ -6,7 +6,16 @@ import { CategoryIcon, Money } from "@/components/common";
 import { UNCATEGORIZED_NAME } from "@/lib/constants";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
-import { canCategorize, displayName, groupByDay, installmentLabel, needsReview } from "./ledger";
+import {
+  awaitsBankName,
+  canCategorize,
+  displayName,
+  groupByDay,
+  groupByMonth,
+  installmentLabel,
+  needsReview,
+  type DayGroup,
+} from "./ledger";
 
 const ICON = "h-[17px] w-[17px] shrink-0 text-muted-foreground";
 
@@ -45,6 +54,8 @@ interface TransactionListProps extends RowActions {
   today: Date;
   /** Escreve o mês em cada dia, para intervalos com mais de um mês. */
   withMonth: boolean;
+  /** Separa a lista por mês, com o total de cada um. Usado na busca no histórico. */
+  byMonth?: boolean;
   canEdit: boolean;
   /** Na revisão, cada linha traz as categorias mais prováveis. */
   suggest?: (transaction: Transaction) => Category[];
@@ -80,40 +91,71 @@ export function focusRow(row: Element | null | undefined) {
   target?.focus();
 }
 
-export function TransactionList({ transactions, today, withMonth, canEdit, suggest, ...actions }: TransactionListProps) {
-  const days = useMemo(() => groupByDay(transactions, today, withMonth), [transactions, today, withMonth]);
+/** Âncora de cada mês na busca no histórico, para as barras levarem até ele. */
+export const monthAnchor = (key: string) => "mes-" + key;
+
+export function TransactionList({ transactions, today, withMonth, byMonth = false, canEdit, suggest, ...actions }: TransactionListProps) {
+  const days = useMemo(
+    () => (byMonth ? [] : groupByDay(transactions, today, withMonth)),
+    [byMonth, transactions, today, withMonth]
+  );
+  const months = useMemo(() => (byMonth ? groupByMonth(transactions, today) : []), [byMonth, transactions, today]);
+  const day = (group: DayGroup, Heading: "h2" | "h3") => (
+    <DaySection key={group.day} group={group} heading={Heading} canEdit={canEdit} suggest={suggest} actions={actions} />
+  );
 
   return (
     <div onKeyDown={handleListKeyDown}>
-      {days.map((group) => (
-        <section
-          key={group.day}
-          aria-label={group.label}
-          style={{ "--rows": group.transactions.length } as CSSProperties}
-          // Dias fora da tela não são desenhados. A altura estimada mantém a rolagem estável.
-          className={cn(
-            "-mx-2.5 px-2.5 pb-3 [content-visibility:auto]",
-            suggest
-              ? "[contain-intrinsic-size:auto_calc(var(--rows)*158px_+_48px)] xl:[contain-intrinsic-size:auto_calc(var(--rows)*56px_+_48px)]"
-              : "[contain-intrinsic-size:auto_calc(var(--rows)*60px_+_48px)] lg:[contain-intrinsic-size:auto_calc(var(--rows)*42px_+_48px)]"
-          )}
-        >
-          <h2 className="sticky top-14 z-20 flex h-9 items-center justify-between gap-3 bg-background text-[13px] font-medium text-muted-foreground md:static">
-            <span className="truncate">{group.label}</span>
-            {group.expense > 0 && <Money value={group.expense} currency={false} />}
-          </h2>
-          <ul>
-            {group.transactions.map((transaction) =>
-              suggest && canEdit && canCategorize(transaction) ? (
-                <ReviewRow key={transaction.id} transaction={transaction} suggestions={suggest(transaction)} {...actions} />
-              ) : (
-                <Row key={transaction.id} transaction={transaction} canEdit={canEdit} {...actions} />
-              )
-            )}
-          </ul>
-        </section>
-      ))}
+      {byMonth
+        ? months.map((month) => (
+            <section key={month.key} id={monthAnchor(month.key)} aria-label={month.label} className="scroll-mt-16 pb-4">
+              <h2 className="flex h-11 items-end justify-between gap-3 pb-2 text-sm font-medium">
+                <span className="truncate">{month.label}</span>
+                {month.expense > 0 && <Money value={month.expense} currency={false} />}
+              </h2>
+              {month.days.map((group) => day(group, "h3"))}
+            </section>
+          ))
+        : days.map((group) => day(group, "h2"))}
     </div>
+  );
+}
+
+interface DaySectionProps {
+  group: DayGroup;
+  heading: "h2" | "h3";
+  canEdit: boolean;
+  suggest?: (transaction: Transaction) => Category[];
+  actions: RowActions;
+}
+
+function DaySection({ group, heading: Heading, canEdit, suggest, actions }: DaySectionProps) {
+  return (
+    <section
+      aria-label={group.label}
+      style={{ "--rows": group.transactions.length } as CSSProperties}
+      // Dias fora da tela não são desenhados. A altura estimada mantém a rolagem estável.
+      className={cn(
+        "-mx-2.5 px-2.5 pb-3 [content-visibility:auto]",
+        suggest
+          ? "[contain-intrinsic-size:auto_calc(var(--rows)*158px_+_48px)] xl:[contain-intrinsic-size:auto_calc(var(--rows)*56px_+_48px)]"
+          : "[contain-intrinsic-size:auto_calc(var(--rows)*60px_+_48px)] lg:[contain-intrinsic-size:auto_calc(var(--rows)*42px_+_48px)]"
+      )}
+    >
+      <Heading className="sticky top-14 z-20 flex h-9 items-center justify-between gap-3 bg-background text-[13px] font-medium text-muted-foreground md:static">
+        <span className="truncate">{group.label}</span>
+        {group.expense > 0 && <Money value={group.expense} currency={false} />}
+      </Heading>
+      <ul>
+        {group.transactions.map((transaction) =>
+          suggest && canEdit && canCategorize(transaction) && !awaitsBankName(transaction) ? (
+            <ReviewRow key={transaction.id} transaction={transaction} suggestions={suggest(transaction)} {...actions} />
+          ) : (
+            <Row key={transaction.id} transaction={transaction} canEdit={canEdit} {...actions} />
+          )
+        )}
+      </ul>
+    </section>
   );
 }
 
@@ -130,7 +172,11 @@ function OpenButton({ transaction, onOpen, className }: Pick<RowActions, "onOpen
       aria-label={[
         name,
         installment && "parcela " + installment,
-        transaction.type === "TRANSFER" ? "transferência" : transaction.category?.name ?? UNCATEGORIZED_NAME,
+        transaction.type === "TRANSFER"
+          ? "transferência"
+          : awaitsBankName(transaction)
+            ? "categoria pendente do banco"
+            : transaction.category?.name ?? UNCATEGORIZED_NAME,
         transaction.origin,
         sign + formatCurrency(Math.abs(transaction.amount)),
       ].filter(Boolean).join(", ")}
@@ -152,7 +198,8 @@ interface RowProps extends RowActions {
 }
 
 const Row = memo(function Row({ transaction, canEdit, onOpen, onPick }: RowProps) {
-  const uncategorized = canCategorize(transaction) && !transaction.categoryId;
+  const pendingName = awaitsBankName(transaction);
+  const uncategorized = canCategorize(transaction) && !transaction.categoryId && !pendingName;
   const review = needsReview(transaction);
   const categoryClass = "col-start-2 row-start-2 text-xs leading-[18px] lg:col-start-3 lg:row-start-1 lg:text-[13px]";
   return (
@@ -178,7 +225,11 @@ const Row = memo(function Row({ transaction, canEdit, onOpen, onPick }: RowProps
         </button>
       ) : (
         <span className={cn(categoryClass, "truncate text-muted-foreground")}>
-          {transaction.type === "TRANSFER" ? "Transferência" : transaction.category?.name ?? UNCATEGORIZED_NAME}
+          {transaction.type === "TRANSFER"
+            ? "Transferência"
+            : pendingName
+              ? "Pendente do banco"
+              : transaction.category?.name ?? UNCATEGORIZED_NAME}
         </span>
       )}
       <span className="col-start-3 col-end-5 row-start-2 max-w-[40vw] justify-self-end truncate text-xs leading-[18px] text-muted-foreground lg:col-start-4 lg:row-start-1 lg:max-w-full lg:justify-self-start lg:text-[13px]">

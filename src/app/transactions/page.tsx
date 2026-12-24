@@ -3,12 +3,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { EmptyState, Money, monthName, PeriodPicker } from "@/components/common";
+import { EmptyState, Money, monthName, PeriodPicker, SegmentedControl, type MonthValue } from "@/components/common";
 import { TransactionForm } from "@/components/TransactionForm";
 import { CategoryPicker } from "@/components/transactions/CategoryPicker";
 import { FilterBar, FilterTags } from "@/components/transactions/FilterBar";
+import { HistorySummary } from "@/components/transactions/HistorySummary";
 import { MoreFilters } from "@/components/transactions/MoreFilters";
-import { focusRow, TransactionList } from "@/components/transactions/TransactionList";
+import { focusRow, monthAnchor, TransactionList } from "@/components/transactions/TransactionList";
 import { TransactionPanel } from "@/components/transactions/TransactionPanel";
 import {
   activeRange,
@@ -16,16 +17,18 @@ import {
   emptyFilters,
   lastMonths,
   parseFilters,
+  searchesHistory,
   toApiQuery,
   toPageQuery,
   type TransactionFilters,
 } from "@/components/transactions/filters";
 import {
+  awaitsBankName,
   createSuggester,
   dayOf,
   displayName,
+  historySummary,
   needsReview,
-  normalizeText,
   parseTags,
   similarTo,
   totalsOf,
@@ -47,6 +50,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/components/ui/use-toast";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
+import { searchMatcher } from "@/lib/transaction-search";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { Category, Origin, Transaction } from "@/types";
 
@@ -75,7 +79,8 @@ function TransactionsContent() {
     [today]
   );
 
-  const { items, loading, failed, reload, remove, saveCategory } = useTransactions(toApiQuery(filters));
+  const inHistory = searchesHistory(filters);
+  const { items, loading, failed, reload, remove, saveCategory } = useTransactions(toApiQuery(filters, today));
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [origins, setOrigins] = useState<Origin[]>([]);
@@ -115,25 +120,43 @@ function TransactionsContent() {
   }, [isNew]);
 
   const reviewing = filters.categoryId === UNCATEGORIZED_ID;
-  const visible = useMemo(() => {
-    const text = normalizeText(filters.search);
+  const matching = useMemo(() => {
+    const matches = searchMatcher(filters.search);
     return (items ?? []).filter(
       (item) =>
         // Acompanha na hora a troca de categoria feita nesta tela.
         (!filters.categoryId || (item.categoryId ?? UNCATEGORIZED_ID) === filters.categoryId) &&
-        (!text || normalizeText(item.description).includes(text))
+        matches(item.description)
     );
   }, [items, filters.categoryId, filters.search]);
+  // A revisão trata só do que dá para categorizar. Compra ainda sem nome espera o banco.
+  const visible = useMemo(
+    () => (reviewing ? matching.filter((item) => !awaitsBankName(item)) : matching),
+    [reviewing, matching]
+  );
+  const awaitingName = matching.length - visible.length;
   const latestVisible = useRef(visible);
   latestVisible.current = visible;
 
   const totals = useMemo(() => totalsOf(visible), [visible]);
+  const summary = useMemo(() => (inHistory ? historySummary(visible, today) : null), [inHistory, visible, today]);
+  const [barMonth, setBarMonth] = useState<MonthValue | null>(null);
+  useEffect(() => setBarMonth(null), [filters.search]);
   const reviewCount = useMemo(() => visible.filter(needsReview).length, [visible]);
   const tags = useMemo(() => Array.from(new Set((items ?? []).flatMap((item) => parseTags(item.tags)))), [items]);
   const filterTags = describeFilters(filters, categories.find(({ id }) => id === filters.categoryId)?.name);
   const moreCount = filterTags.filter(({ key }) => MORE_FILTERS.includes(key)).length;
   const range = activeRange(filters);
   const withMonth = range.startDate.slice(0, 7) !== range.endDate.slice(0, 7);
+  const onlyPeriod = filters.range
+    ? "Só de " + formatDate(filters.range.startDate) + " a " + formatDate(filters.range.endDate)
+    : "Só " + monthName(filters.month) + (filters.month.year === today.getFullYear() ? "" : " de " + filters.month.year);
+
+  function showMonth(month: MonthValue) {
+    setBarMonth(month);
+    const key = month.year + "-" + String(month.month).padStart(2, "0");
+    document.getElementById(monthAnchor(key))?.scrollIntoView({ block: "start" });
+  }
 
   // Histórico para sugerir categorias, buscado só na revisão.
   const [history, setHistory] = useState<Transaction[] | null>(null);
@@ -286,6 +309,19 @@ function TransactionsContent() {
     ? "de " + formatDate(filters.range.startDate) + " a " + formatDate(filters.range.endDate)
     : "em " + monthName(filters.month) + (filters.month.year === today.getFullYear() ? "" : " de " + filters.month.year);
 
+  const scopeControl = (className?: string) => (
+    <SegmentedControl
+      label="Onde buscar"
+      options={[
+        { value: "all", label: "Todo o histórico" },
+        { value: "period", label: onlyPeriod },
+      ]}
+      value={filters.scope}
+      onChange={(scope) => changeFilters({ scope })}
+      className={className}
+    />
+  );
+
   function renderList() {
     if (!items && loading) return <LoadingRows />;
     if (failed) {
@@ -303,6 +339,7 @@ function TransactionsContent() {
           transactions={visible}
           today={today}
           withMonth={withMonth}
+          byMonth={inHistory}
           canEdit={canEdit}
           suggest={suggest}
           onOpen={setSelectedId}
@@ -316,12 +353,24 @@ function TransactionsContent() {
       return (
         <EmptyState
           title="Tudo revisado"
-          description={"Nenhum lançamento sem categoria " + period + "."}
+          description={
+            "Nenhum lançamento sem categoria " + period + "." +
+            (awaitingName > 0 ? " " + awaitingNameText(awaitingName) : "")
+          }
           action={
             <Button variant="outline" onClick={() => changeFilters({ categoryId: "", type: "" })}>
               Ver todos os lançamentos
             </Button>
           }
+        />
+      );
+    }
+    if (inHistory) {
+      return (
+        <EmptyState
+          title={"Nada com “" + filters.search.trim() + "” em todo o histórico"}
+          description={filterTags.some(({ key }) => key !== "search") ? "Os outros filtros também valem na busca." : undefined}
+          action={<Button variant="outline" onClick={() => changeFilters({ search: "", scope: "all" })}>Limpar busca</Button>}
         />
       );
     }
@@ -350,7 +399,7 @@ function TransactionsContent() {
     <div>
       <header className="sticky top-0 z-30 -mx-5 -mt-4 flex h-14 items-center justify-between gap-4 bg-background px-5 md:static md:mx-0 md:mb-7 md:mt-0 md:h-8 md:px-0">
         <h1 className="page-title">Transações</h1>
-        {filters.range ? (
+        {inHistory ? null : filters.range ? (
           <button
             type="button"
             onClick={() => setShowMore(true)}
@@ -379,13 +428,18 @@ function TransactionsContent() {
         />
       </div>
 
+      {filters.search.trim() && !inHistory && scopeControl("mt-3")}
+
       <div
         className={cn(
           "flex flex-wrap items-center gap-x-6 gap-y-1.5 pb-1 pt-3.5 text-[13px] text-muted-foreground transition-opacity md:min-h-[60px] md:py-3 md:text-sm",
-          loading && items && "opacity-50"
+          inHistory && "pt-3 md:min-h-0 md:pt-3",
+          loading && items && !inHistory && "opacity-50"
         )}
       >
-        {!items ? (
+        {inHistory ? (
+          scopeControl()
+        ) : !items ? (
           !failed && <span aria-live="polite">Carregando lançamentos</span>
         ) : (
           !failed && (
@@ -425,9 +479,22 @@ function TransactionsContent() {
         </div>
       </div>
 
+      {inHistory && summary && !failed && visible.length > 0 && (
+        <HistorySummary
+          summary={summary}
+          term={filters.search.trim()}
+          showIncome={filters.type === "INCOME" || (summary.expense === 0 && summary.income > 0 && canViewIncomes)}
+          canViewIncomes={canViewIncomes}
+          selected={barMonth ?? summary.months[summary.months.length - 1]}
+          onSelectMonth={showMonth}
+          className={cn("pt-3 transition-opacity md:pt-4", loading && "opacity-50")}
+        />
+      )}
+
       {reviewing && canEdit && visible.length > 0 && (
         <p className="mb-2 text-[13px] text-muted-foreground max-md:hidden">
           Escolha com um clique, ou use as teclas 1 a 5 na linha em foco. As setas mudam de lançamento.
+          {awaitingName > 0 && " " + awaitingNameText(awaitingName)}
         </p>
       )}
 
@@ -537,6 +604,13 @@ function TransactionsContent() {
       </AlertDialog>
     </div>
   );
+}
+
+/** Compras ainda sem nome ficam fora da revisão até o banco confirmar. */
+function awaitingNameText(count: number): string {
+  return count === 1
+    ? "Uma compra no cartão ainda sem nome fica de fora até o banco confirmar."
+    : count + " compras no cartão ainda sem nome ficam de fora até o banco confirmar.";
 }
 
 function displayNameOf(items: Transaction[] | null, id?: string): string {

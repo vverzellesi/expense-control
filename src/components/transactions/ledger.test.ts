@@ -1,8 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Category, Transaction } from "@/types";
+
+vi.mock("@/lib/merchant-display", () => {
+  const isUnnamedCardPurchase = (description: string) => description.startsWith("Compra a Vista");
+  return {
+    isUnnamedCardPurchase,
+    merchantLabel: (description: string) =>
+      isUnnamedCardPurchase(description) ? "Compra no cartão, nome pendente" : description.replace(/ - SAO PAULO BR$/, ""),
+  };
+});
+
 import {
-  categoryPayload, createSuggester, dayLabel, dayOf, displayName, groupByDay, installmentLabel,
-  needsReview, normalizeText, parseTags, similarTo, totalsOf,
+  awaitsBankName, categoryPayload, createSuggester, dayLabel, dayOf, displayName, groupByDay, groupByMonth,
+  historySummary, installmentLabel, needsReview, normalizeText, parseTags, similarTo, totalsOf,
 } from "./ledger";
 
 let sequence = 0;
@@ -146,5 +156,57 @@ describe("revisão", () => {
       categoryId: "a", categoryTagId: null, isFixed: true, tags: '["casa"]', isInstallment: true,
       currentInstallment: 2, totalInstallments: 3, isPrivate: true,
     });
+  });
+});
+
+describe("nome legível e compras sem nome", () => {
+  it("mostra o nome legível e guarda a descrição do banco", () => {
+    const item = make({ description: "Padaria Aurora - SAO PAULO BR" });
+    expect(displayName(item)).toBe("Padaria Aurora");
+    expect(item.description).toBe("Padaria Aurora - SAO PAULO BR");
+  });
+
+  it("compra provisória sem nome espera o banco e não entra na revisão", () => {
+    const unnamed = { ...make({ description: "Compra a Vista sem Juros MasterCard" }), pendingCard: true };
+    expect(displayName(unnamed)).toBe("Compra no cartão, nome pendente");
+    expect(awaitsBankName(unnamed)).toBe(true);
+    expect(needsReview(unnamed)).toBe(false);
+    expect(awaitsBankName({ ...unnamed, categoryId: "mercado" })).toBe(false);
+    // Já confirmada e ainda sem nome: o nome pode nunca vir, então pede categoria.
+    const posted = { ...unnamed, pendingCard: false };
+    expect(awaitsBankName(posted)).toBe(false);
+    expect(needsReview(posted)).toBe(true);
+    expect(needsReview(make({}))).toBe(true);
+  });
+});
+
+describe("busca no histórico", () => {
+  const history = [
+    make({ amount: -30, date: "2026-03-05T15:00:00.000Z" }),
+    make({ amount: -20, date: "2026-03-01T15:00:00.000Z" }),
+    make({ amount: -0.1, date: "2025-12-20T15:00:00.000Z" }),
+    make({ amount: 5, type: "INCOME", date: "2025-11-02T15:00:00.000Z" }),
+  ];
+
+  it("agrupa por mês, do mais recente ao mais antigo, com o total de cada um", () => {
+    expect(groupByMonth(history, today).map(({ key, label, expense, days }) => [key, label, expense, days.length])).toEqual([
+      ["2026-03", "Março de 2026", 50, 2],
+      ["2025-12", "Dezembro de 2025", 0.1, 1],
+      ["2025-11", "Novembro de 2025", 0, 1],
+    ]);
+  });
+
+  it("resume total, quantidade, média por mês com gasto e meses sem buracos até hoje", () => {
+    const summary = historySummary(history, today);
+    expect(summary).toMatchObject({ expense: 50.1, income: 5, count: 4, monthsWithExpense: 2, averagePerMonth: 25.05 });
+    expect(summary.months.map(({ month, year, value }) => [month, year, value])).toEqual([
+      [11, 2025, 0], [12, 2025, 0.1], [1, 2026, 0], [2, 2026, 0], [3, 2026, 50],
+    ]);
+    // A soma das barras é o total.
+    expect(summary.months.reduce((sum, { value }) => sum + value, 0)).toBeCloseTo(summary.expense, 2);
+  });
+
+  it("sem lançamentos não tem meses nem média", () => {
+    expect(historySummary([], today)).toMatchObject({ count: 0, months: [], averagePerMonth: null });
   });
 });
