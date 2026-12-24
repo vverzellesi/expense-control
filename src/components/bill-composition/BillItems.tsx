@@ -6,8 +6,13 @@ import { CategoryIcon, DetailPanel, Money, SegmentedControl, monthName } from "@
 import { groupItems, itemType, type BillRow } from "@/lib/bill-composition";
 import type { CardStatement } from "@/lib/card-statements/types";
 import { displayDate, monthOf } from "@/components/card-statements/dates";
+import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { labels } from "./labels";
+
+// A parcela aparece na coluna própria. merchantLabel preserva textos digitados com minúsculas.
+const nameOf = (item: BillRow) =>
+  item.installment ? stripInstallmentMarker(merchantLabel(item.description)) : merchantLabel(item.description);
 
 /** Cada grupo abre com os maiores lançamentos. O resto fica a um toque. */
 export const GROUP_PREVIEW = 8;
@@ -24,7 +29,7 @@ function Row({ item, by, select }: { item: BillRow; by: "type" | "category"; sel
       >
         <CategoryIcon name={item.category} className="row-span-2 lg:row-span-1" />
         <span className="truncate self-end font-medium lg:self-center">
-          {item.installment ? stripInstallmentMarker(item.description) : item.description}
+          {nameOf(item)}
         </span>
         <span className="col-start-2 row-start-2 truncate self-start text-xs text-muted-foreground lg:col-auto lg:row-auto lg:self-center lg:text-[13px]">
           {by === "type" ? item.category || "Sem categoria" : labels[itemType(item)]}
@@ -59,6 +64,9 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
   return (
     <div className="space-y-5 text-sm">
       <Money size="detail" value={item.cents / 100} />
+      {isUnnamedCardPurchase(item.description) && item.pending && (
+        <p>O banco ainda não informou o nome do estabelecimento.</p>
+      )}
       <dl className="divide-y">
         {[
           ["Situação", status],
@@ -66,6 +74,7 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
           ["Categoria", item.category || "Sem categoria"],
           ["Data", item.date && displayDate(item.date) + " de " + year],
           ["Parcela", item.installment && item.installment.current + "/" + item.installment.total],
+          ["Descrição original", nameOf(item) !== item.description ? item.description : null],
         ].map(
           ([label, value]) =>
             value && (
@@ -186,11 +195,7 @@ export function BillItems({ bill, groups }: { bill: CardStatement; groups: Retur
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
-        title={
-          selected?.installment
-            ? stripInstallmentMarker(selected.description)
-            : (selected?.description ?? "Lançamento")
-        }
+        title={selected ? nameOf(selected) : "Lançamento"}
       >
         {selected && (
           <Detail item={selected} bill={bill} excluded={!!bill.excluded?.some((item) => item === selected)} />

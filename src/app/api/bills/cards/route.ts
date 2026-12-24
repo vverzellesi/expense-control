@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { loadCardLines } from "@/lib/card-statements/data";
 
+// Sem parâmetros na consulta, a rota não pode ser gerada no build.
+export const dynamic = "force-dynamic";
+
 /** Cartões na ordem de uso, com a fatura aberta de cada um. */
 export async function GET() {
   try {

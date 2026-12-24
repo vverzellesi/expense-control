@@ -46,3 +46,19 @@ it("abre cada grupo com os 8 maiores lançamentos e mostra o resto a pedido", ()
   fireEvent.click(screen.getByRole("button", { name: "Ver menos" }));
   expect(screen.getAllByText(/^Compra \d+$/)).toHaveLength(8);
 });
+
+it("mostra o nome legível na lista e a descrição original no detalhe", () => {
+  const items = [{ kind: "purchase" as const, id: "a", description: "PAYPAL *LOJA EXEMPLO SAO PAULO BRA", date: "2026-12-10",
+    cents: 500, segment: "current" as const, outsideCycle: false },
+  { kind: "purchase" as const, id: "b", description: "COMPRA A VISTA SEM JUROS MASTERCARD", date: "2026-12-11",
+    cents: 300, segment: "current" as const, outsideCycle: false, pending: true },
+  { kind: "installment" as const, id: "c", description: "Mesa de jantar 2/4", date: "2026-12-12", cents: 200,
+    segment: "inheritedInstallments" as const, installment: { current: 2, total: 4 }, outsideCycle: false }];
+  render(<StatementView data={{ ...data, statement: { ...statement, items, excluded: [], totalCents: 1000 } }} period={period} />);
+  expect(screen.getByText("Mesa de jantar")).toBeVisible();
+  fireEvent.click(screen.getByText("Loja Exemplo"));
+  expect(screen.getByText("PAYPAL *LOJA EXEMPLO SAO PAULO BRA")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+  fireEvent.click(screen.getByText("Compra no cartão sem nome"));
+  expect(screen.getByText("O banco ainda não informou o nome do estabelecimento.")).toBeVisible();
+});

@@ -6,6 +6,7 @@ import { Money } from "@/components/common/Money";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { displayDate, monthOf } from "@/components/card-statements/dates";
 import type { forecastBills } from "@/lib/bill-forecast";
+import { merchantLabel } from "@/lib/merchant-display";
 
 type ForecastProps = {
   cardId: string;
@@ -58,7 +59,7 @@ function LayerItems({ items }: Pick<Layer, "items">) {
       {items.map((item, index) => (
         <li key={index} className="flex items-center justify-between gap-3 py-1.5 text-sm">
           <div className="min-w-0">
-            <p className="break-words">{item.description}</p>
+            <p className="break-words">{merchantLabel(item.description)}</p>
             <p className="text-xs text-muted-foreground">
               {item.date && displayDate(item.date) + " · "}
               {item.estimated ? "Estimativa" : "Registrado"}
