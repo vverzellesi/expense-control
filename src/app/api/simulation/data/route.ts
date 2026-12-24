@@ -5,7 +5,7 @@ import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/spa
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
 import { futureIncome } from "@/lib/projection-estimate";
-import { expenseReferences, loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { expenseReferences, futureAmountIn, loadFutureAmounts, loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -62,10 +62,14 @@ export async function GET() {
       }
     }
 
+    // Mês atual pela cobrança mais recente. Meses seguintes pela regra comum com Compromissos.
+    const futureAmounts = await loadFutureAmounts(ctx, activeRecurring);
     const recurringWithLatestAmount = activeRecurring.map((recurring) => ({
       ...recurring,
       effectiveAmount:
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
+      future: futureAmounts.get(recurring.id)!,
+      futureAmount: futureAmounts.get(recurring.id)!.amount,
     }));
 
     const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
@@ -73,7 +77,7 @@ export async function GET() {
     const income = futureIncome(
       recurringWithLatestAmount
         .filter((r) => r.type === "INCOME")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0),
+        .reduce((sum, r) => sum + r.futureAmount, 0),
       history.fixedIncome
     );
 
@@ -102,9 +106,16 @@ export async function GET() {
         totalOf(monthInstallments) +
         monthProjected.reduce((sum, t) => sum + t.amount, 0);
 
-      const recurringExpensesTotal = recurringWithLatestAmount
-        .filter((r) => r.type === "EXPENSE")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0);
+      const recurringExpensesTotal =
+        Math.round(
+          recurringWithLatestAmount
+            .filter((r) => r.type === "EXPENSE")
+            .reduce(
+              (sum, r) =>
+                sum + (i === 0 ? Math.abs(r.effectiveAmount) : futureAmountIn(r.future, projYear * 12 + normalizedMonth - 1)),
+              0
+            ) * 100
+        ) / 100;
 
       months.push({
         month: normalizedMonth,

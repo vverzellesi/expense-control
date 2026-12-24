@@ -8,7 +8,8 @@ import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 import { futureIncome, installmentEnds } from "@/lib/projection-estimate";
-import { expenseReferences, loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { futureAmountNote } from "@/lib/commitments/recurring-amount";
+import { expenseReferences, futureAmountIn, loadFutureAmounts, loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import type {
   MonthProjection,
   ProjectionResponse,
@@ -88,10 +89,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Mês atual pela cobrança mais recente. Meses seguintes pela regra comum com Compromissos.
+    const futureAmounts = await loadFutureAmounts(ctx, activeRecurring);
     const recurringWithLatestAmount = activeRecurring.map((recurring) => ({
       ...recurring,
       effectiveAmount:
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
+      future: futureAmounts.get(recurring.id)!,
+      futureAmount: futureAmounts.get(recurring.id)!.amount,
     }));
 
     // Meses futuros: renda que se repete e gasto do dia a dia pela mediana dos meses fechados.
@@ -99,7 +104,7 @@ export async function GET(request: NextRequest) {
     const income = futureIncome(
       recurringWithLatestAmount
         .filter((r) => r.type === "INCOME")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0),
+        .reduce((sum, r) => sum + r.futureAmount, 0),
       history.fixedIncome
     );
     const dayToDay = history.dayToDay.amount ?? 0;
@@ -180,20 +185,27 @@ export async function GET(request: NextRequest) {
       // For current month: use only pending recurring (not yet charged)
       // For future months: use all recurring
       const recurringToUse = isCurrentMonth ? pendingRecurring : recurringWithLatestAmount;
+      const monthIndex = projYear * 12 + normalizedMonth - 1;
+      const amountOf = (r: (typeof recurringToUse)[number]) =>
+        isCurrentMonth ? Math.abs(r.effectiveAmount) : futureAmountIn(r.future, monthIndex);
+      // A nota só vale quando o mês usa a estimativa, e não uma cobrança já lançada.
+      const noteOf = (r: (typeof recurringToUse)[number]) =>
+        isCurrentMonth || r.future.scheduled.has(monthIndex) ? null : futureAmountNote(r.future.method);
 
       const recurringItems: ProjectionRecurringItem[] = recurringToUse.map((r) => ({
         description: r.description,
-        amount: Math.abs(r.effectiveAmount),
+        amount: amountOf(r),
         type: r.type as "INCOME" | "EXPENSE",
+        ...(noteOf(r) && { estimate: noteOf(r)! }),
       }));
 
-      const recurringExpensesPending = recurringToUse
+      const recurringExpensesPending = roundCents(recurringToUse
         .filter((r) => r.type === "EXPENSE")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0);
+        .reduce((sum, r) => sum + amountOf(r), 0));
 
-      const recurringIncomePending = recurringToUse
+      const recurringIncomePending = roundCents(recurringToUse
         .filter((r) => r.type === "INCOME")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0);
+        .reduce((sum, r) => sum + amountOf(r), 0));
 
       // For current month: actual + pending recurring
       // For future months: just projected recurring

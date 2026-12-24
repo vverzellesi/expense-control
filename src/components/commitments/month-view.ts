@@ -1,5 +1,6 @@
 import { compareMonths, monthName, shiftMonth, type MonthValue } from "@/components/common/month";
 import type { RecurringKind } from "@/lib/commitments/classification";
+import { futureAmountNote } from "@/lib/commitments/recurring-amount";
 import { merchantLabel } from "@/lib/merchant-display";
 import type {
   CommitmentMonth,
@@ -33,6 +34,8 @@ export interface MonthItem {
   amount: number;
   isPaid: boolean;
   confirmed?: boolean;
+  /** Meses futuros: por que o valor é uma estimativa, quando a recorrente varia. */
+  estimate?: string;
   /** Só em parcelas. */
   parcelNumber?: number;
   source: CommitmentSource;
@@ -81,8 +84,10 @@ export const formatAmount = (value: number) =>
 export function monthTotals(data: CommitmentsResponse, key: string): CommitmentMonth {
   const known = data.months.find(({ month }) => month === key);
   if (known) return known;
-  const fixed = data.totals.fixed.monthly;
-  const subscriptions = data.totals.subscriptions.monthly;
+  // Depois do mês corrente, as recorrentes valem pelo valor futuro, como na Projeção.
+  const future = (list: RecurringCommitment[]) => sumAmounts(list.map(({ futureAmount }) => futureAmount));
+  const fixed = key === data.currentMonth ? data.totals.fixed.monthly : future(data.fixed);
+  const subscriptions = key === data.currentMonth ? data.totals.subscriptions.monthly : future(data.subscriptions);
   return {
     month: key,
     label: key,
@@ -119,14 +124,15 @@ export function monthItems(data: CommitmentsResponse, key: string, today: string
         }));
         continue;
       }
-      const add = (date: string, isPaid: boolean) =>
+      const add = (date: string, isPaid: boolean, amount = item.monthlyAmount) =>
         items.push({
           key: `${item.id}-${date}`,
           kind,
           description: item.description,
           date,
-          amount: item.monthlyAmount,
+          amount,
           isPaid,
+          ...(key !== data.currentMonth && { estimate: futureAmountNote(item.futureMethod) ?? undefined }),
           source: { type: "recurring", item },
         });
       if (key === data.currentMonth) {
@@ -136,7 +142,8 @@ export function monthItems(data: CommitmentsResponse, key: string, today: string
         const day = Math.min(item.dayOfMonth, lastDayOf(parseMonth(key)));
         add(
           item.nextChargeDate.startsWith(key) ? item.nextChargeDate : `${key}-${String(day).padStart(2, "0")}`,
-          false
+          false,
+          item.futureAmount
         );
       }
     }
@@ -324,7 +331,8 @@ export function alertFor(item: MonthItem, data: CommitmentsResponse, today: stri
     if (duplicateFor(data, item.source.item.id)) return { text: "Possível duplicada", tone: "warning" };
   }
   if (!item.isPaid && days <= 2) {
-    return { text: days === 0 ? "Vence hoje" : days === 1 ? "Vence amanhã" : "Vence em 2 dias", tone: "warning" };
+    // Cobrança automática na maior parte dos casos: informa sem pedir ação.
+    return { text: days === 0 ? "Vence hoje" : days === 1 ? "Vence amanhã" : "Vence em 2 dias", tone: "muted" };
   }
   return null;
 }

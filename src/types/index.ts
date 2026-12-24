@@ -183,6 +183,8 @@ export interface ProjectionRecurringItem {
   description: string;
   amount: number;
   type: TransactionType;
+  /** Meses futuros: por que o valor é estimativa, quando a recorrente varia. */
+  estimate?: string;
 }
 
 export interface MonthProjection {

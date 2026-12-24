@@ -32,6 +32,7 @@ function recurring(id: string, overrides: Partial<RecurringCommitment> = {}): Re
   return {
     id, description: id, origin: "Conta Exemplo", categoryName: null, categoryColor: null, dayOfMonth: 10,
     monthlyAmount: 100, annualAmount: 1200, lastChargeDate: "2026-12-10", nextChargeDate: "2027-01-10",
+    futureAmount: overrides.monthlyAmount ?? 100, futureMethod: "last",
     classification: { kind: "fixed", reason: "UNKNOWN_SERVICE", message: "Tratada como conta fixa.", service: null },
     ...overrides,
   };
@@ -101,6 +102,16 @@ const increase = (recurringId: string, kind: "fixed" | "subscription", percentag
 });
 
 describe("regras do mês", () => {
+  it("nos meses futuros, a fixa que varia vale pela mediana e diz isso", () => {
+    const data = response({ fixed: [recurring("Aluguel"), recurring("Energia", { monthlyAmount: 200, futureAmount: 150, futureMethod: "median" })] });
+    const energia = (month: string) => monthItems(data, month, TODAY).find(({ description }) => description === "Energia")!;
+    expect(energia("2026-12")).toMatchObject({ amount: 200 });
+    expect(energia("2026-12").estimate).toBeUndefined();
+    expect(energia("2027-01")).toMatchObject({ amount: 150, estimate: "valor varia, estimativa pela mediana de 3 meses" });
+    // Depois da última parcela, o total do mês também usa o valor futuro.
+    expect(monthTotals(data, "2027-03")).toMatchObject({ fixed: 250, subscriptions: 100 });
+  });
+
   it("fecha com o total da API no mês corrente e nos futuros", () => {
     const data = response();
     for (const month of ["2026-12", "2027-01", "2027-02"]) {
@@ -163,7 +174,7 @@ describe("regras do mês", () => {
     expect(alert("Aluguel")).toBeNull();
     expect(alert("Sofá")).toBeNull();
     expect(alertFor(monthItems(response(), "2026-12", TODAY).find(({ description }) => description === "Revista")!, response(), TODAY))
-      .toEqual({ text: "Vence amanhã", tone: "warning" });
+      .toEqual({ text: "Vence amanhã", tone: "muted" });
   });
 
   it("calcula percentual, datas e o que falta", () => {

@@ -55,6 +55,7 @@ import { GET as insightProjection } from "@/app/api/insights/projection/route";
 import { GET as projection } from "@/app/api/projection/route";
 import { GET as pendingRecurring } from "@/app/api/recurring/pending/route";
 import { GET as simulationData } from "@/app/api/simulation/data/route";
+import { GET as commitments } from "@/app/api/commitments/route";
 import { GET as unusual } from "@/app/api/transactions/unusual/route";
 import { GET as transactionsRoute } from "@/app/api/transactions/route";
 import { GET as alerts } from "@/app/api/alerts/count/route";
@@ -319,6 +320,44 @@ describe("gasto igual em todos os endpoints", () => {
       const data = await get(simulationData);
       expect(data.averageIncome).toBe(5000);
       expect(data.months[1]).toMatchObject({ currentExpenses: 5600, dayToDayEstimate: 2500 });
+    });
+
+    it("fixa que varia: Projeção, Simulador e Compromissos usam o mesmo valor nos meses futuros", async () => {
+      db.recurringExpense.push({
+        id: "energia", description: "Energia Exemplo", defaultAmount: -90, dayOfMonth: 15, type: "EXPENSE", origin: "Conta Exemplo",
+        categoryId: null, category: null, isActive: true, autoGenerate: false, userId: "user-1", spaceId: null,
+      });
+      for (const [month, amount] of [[9, 100], [10, 100], [11, 200]]) {
+        add({ description: "Energia Exemplo", amount: -amount, date: noon(2026, month, 15), isFixed: true, recurringExpenseId: "energia" });
+      }
+      const data = await get(projection, "months=2");
+      const january = data.months[1];
+      expect(january.recurringItems).toContainEqual({
+        description: "Energia Exemplo", amount: 100, type: "EXPENSE", estimate: "valor varia, estimativa pela mediana de 3 meses",
+      });
+      // O mês corrente segue a última cobrança.
+      expect(data.months[0].recurringItems).toContainEqual({ description: "Energia Exemplo", amount: 200, type: "EXPENSE" });
+      expect(january.recurringExpenses).toBe(3100);
+
+      const response = await commitments();
+      expect(response.status).toBe(200);
+      const { months } = await response.json();
+      const committed = months.find((month: Row) => month.month === "2027-01");
+      expect((committed.fixed as number) + (committed.subscriptions as number)).toBe(january.recurringExpenses);
+      expect((await get(simulationData)).months[1].recurringExpenses).toBe(3100);
+
+      // Cobrança já lançada para janeiro vale no próprio mês, nas três telas.
+      add({ description: "Energia Exemplo", amount: -219, date: noon(2027, 1, 15), isFixed: true, recurringExpenseId: "energia" });
+      const withRecorded = (await get(projection, "months=3")).months;
+      expect(withRecorded[1].recurringItems).toContainEqual({ description: "Energia Exemplo", amount: 219, type: "EXPENSE" });
+      expect(withRecorded[1].recurringExpenses).toBe(3219);
+      expect(withRecorded[2].recurringExpenses).toBe(3100);
+      const recordedMonths = (await (await commitments()).json()).months;
+      for (const [index, key] of [[1, "2027-01"], [2, "2027-02"]] as const) {
+        const month = recordedMonths.find((item: Row) => item.month === key);
+        expect((month.fixed as number) + (month.subscriptions as number)).toBe(withRecorded[index].recurringExpenses);
+      }
+      expect((await get(simulationData)).months[1].recurringExpenses).toBe(3219);
     });
 
     it("o boleto sem vínculo de uma fixa cadastrada não conta de novo no dia a dia", async () => {

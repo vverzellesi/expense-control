@@ -81,7 +81,9 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
       key={item.key}
       date={shortDate(item.date)}
       title={merchantLabel(item.description)}
-      description={item.isPaid ? describe(item) : `${describe(item)} · ${item.confirmed ? "Confirmado" : "Previsto"}`}
+      description={
+        item.isPaid ? describe(item) : `${describe(item)} · ${item.estimate ?? (item.confirmed ? "Confirmado" : "Previsto")}`
+      }
       note={alertFor(item, data, today)}
       amount={item.amount}
       onClick={() => onSelect(item.source)}

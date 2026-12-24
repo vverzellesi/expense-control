@@ -191,11 +191,15 @@ function MonthDetail({ month, hasEstimate }: { month: MonthProjection; hasEstima
     <div className="space-y-4 text-[13px] md:text-sm">
       <DetailGroup title="Renda" total={month.totalIncome}>
         {incomes.length > 0
-          ? incomes.map((item, index) => <DetailLine key={index} label={merchantLabel(item.description)} value={item.amount} />)
+          ? incomes.map((item, index) => (
+              <DetailLine key={index} label={merchantLabel(item.description)} note={item.estimate} value={item.amount} />
+            ))
           : month.totalIncome > 0 && <DetailLine label="Mediana das receitas fixas" value={month.totalIncome} />}
       </DetailGroup>
       <DetailGroup title="Fixas" total={month.recurringExpenses}>
-        {fixed.map((item, index) => <DetailLine key={index} label={merchantLabel(item.description)} value={item.amount} />)}
+        {fixed.map((item, index) => (
+          <DetailLine key={index} label={merchantLabel(item.description)} note={item.estimate} value={item.amount} />
+        ))}
       </DetailGroup>
       {month.installments.length > 0 && (
         <DetailGroup title="Parcelas" total={month.installmentsTotal}>
@@ -225,10 +229,13 @@ function DetailGroup({ title, total, children }: { title: string; total: number;
   );
 }
 
-function DetailLine({ label, value }: { label: string; value: number }) {
+function DetailLine({ label, note, value }: { label: string; note?: string; value: number }) {
   return (
     <li className="flex justify-between gap-4">
-      <span className="min-w-0 truncate" title={label}>{label}</span>
+      <span className="min-w-0">
+        <span className="block truncate" title={label}>{label}</span>
+        {note && <span className="block text-xs">{note}</span>}
+      </span>
       <Money value={value} currency={false} />
     </li>
   );

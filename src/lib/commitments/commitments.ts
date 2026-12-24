@@ -22,6 +22,7 @@ import { classifyRecurring, isConsumptionBill } from "./classification";
 import { forecastCashBills, forecastReviews } from "./forecast";
 import { dayInMonth, fromCents, monthIndexOf, monthKey, monthLabel, sumAmounts, toCents } from "./months";
 import { findDuplicateSubscriptions, findPriceIncrease, type Charge } from "./price-history";
+import { futureRecurringAmount } from "./recurring-amount";
 import type {
   ChargeStatus,
   CommitmentIncome,
@@ -236,11 +237,14 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     pastChargesOf.set(recurring.id, past);
     const last = past[past.length - 1];
     const monthlyAmount = last?.amount ?? fromCents(toCents(Math.abs(recurring.defaultAmount)));
+    // Mês corrente pela última cobrança. Meses seguintes pela regra comum com a Projeção.
+    const future = futureRecurringAmount(past, recurring.defaultAmount);
 
     for (let month = currentMonth; month <= lastMonth; month++) {
       if (month === currentMonth && inReview.has(recurring.id)) continue;
       if (!hasChargeIn(recurring.id, month)) {
-        addToMonth(classification.kind, dayInMonth(month, recurring.dayOfMonth), monthlyAmount, false);
+        const amount = month === currentMonth ? monthlyAmount : future.amount;
+        addToMonth(classification.kind, dayInMonth(month, recurring.dayOfMonth), amount, false);
       }
     }
 
@@ -262,6 +266,8 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
       categoryColor: recurring.category?.color ?? null,
       dayOfMonth: recurring.dayOfMonth,
       monthlyAmount,
+      futureAmount: future.amount,
+      futureMethod: future.method,
       annualAmount: fromCents(toCents(monthlyAmount) * 12),
       charges: charges
         .filter(({ date }) => monthIndexOf(date) >= currentMonth && monthIndexOf(date) <= lastMonth)
