@@ -1,7 +1,6 @@
 import { monthName } from "@/components/common/month";
 import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
-import { isPendingCardEntry, type SpendingTransaction } from "@/lib/spending";
 import { parseDateLocal, toLocalDateString } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
 
@@ -42,13 +41,14 @@ export const canCategorize = (transaction: Transaction): boolean => transaction.
 /**
  * Compra provisória do cartão que o banco ainda não nomeou. Não dá para escolher a
  * categoria antes de saber o que foi: ela fica pendente do banco. Sem nome e já
- * confirmada, volta a pedir categoria, porque o nome pode nunca vir.
+ * confirmada, volta a pedir categoria, porque o nome pode nunca vir. pendingCard vem de
+ * /api/transactions, calculado com isPendingCardEntry.
  */
-export const awaitsBankName = (transaction: Transaction & Pick<SpendingTransaction, "pluggyLinks">): boolean =>
+export const awaitsBankName = (transaction: Transaction & { pendingCard?: boolean }): boolean =>
   !transaction.categoryId &&
   canCategorize(transaction) &&
-  isUnnamedCardPurchase(transaction.description) &&
-  isPendingCardEntry(transaction as unknown as SpendingTransaction);
+  transaction.pendingCard === true &&
+  isUnnamedCardPurchase(transaction.description);
 
 /** Saída sem categoria que a pessoa consegue categorizar: a mesma regra do contador do menu. */
 export const needsReview = (transaction: Transaction): boolean =>

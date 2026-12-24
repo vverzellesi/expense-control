@@ -362,7 +362,7 @@ describe("/transactions: busca no histórico", () => {
 describe("/transactions: compras ainda sem nome", () => {
   const unnamed = {
     ...base, id: "6", description: "Compra a Vista sem Juros MasterCard", amount: -42,
-    pluggyLinks: [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }],
+    pendingCard: true,
   };
 
   it("mostra como pendente do banco e não pede categoria", async () => {

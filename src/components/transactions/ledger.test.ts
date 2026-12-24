@@ -167,14 +167,13 @@ describe("nome legível e compras sem nome", () => {
   });
 
   it("compra provisória sem nome espera o banco e não entra na revisão", () => {
-    const pending = [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }];
-    const unnamed = { ...make({ description: "Compra a Vista sem Juros MasterCard" }), pluggyLinks: pending };
+    const unnamed = { ...make({ description: "Compra a Vista sem Juros MasterCard" }), pendingCard: true };
     expect(displayName(unnamed)).toBe("Compra no cartão, nome pendente");
     expect(awaitsBankName(unnamed)).toBe(true);
     expect(needsReview(unnamed)).toBe(false);
     expect(awaitsBankName({ ...unnamed, categoryId: "mercado" })).toBe(false);
     // Já confirmada e ainda sem nome: o nome pode nunca vir, então pede categoria.
-    const posted = { ...unnamed, pluggyLinks: [{ creditKind: null, sourceStatus: "POSTED", disposition: "created" }] };
+    const posted = { ...unnamed, pendingCard: false };
     expect(awaitsBankName(posted)).toBe(false);
     expect(needsReview(posted)).toBe(true);
     expect(needsReview(make({}))).toBe(true);

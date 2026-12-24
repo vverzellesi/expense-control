@@ -73,4 +73,13 @@ describe("GET /api/transactions com busca", () => {
   it("sem busca, segue o filtro de datas de sempre", async () => {
     expect(await ids("startDate=2026-12-01&endDate=2026-12-31")).toEqual(["outra", "recente"]);
   });
+
+  it("diz se a compra no cartão ainda é provisória, sem mandar os vínculos", async () => {
+    db.transaction[1].pluggyLinks = [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }];
+    db.transaction[2].pluggyLinks = [{ creditKind: null, sourceStatus: "POSTED", disposition: "created" }];
+    const response = await GET(new NextRequest("http://localhost/api/transactions?startDate=2026-12-01&endDate=2026-12-31"));
+    const rows: Row[] = await response.json();
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.pendingCard]))).toEqual({ recente: true, outra: false });
+    expect(rows.some((row) => "pluggyLinks" in row)).toBe(false);
+  });
 });

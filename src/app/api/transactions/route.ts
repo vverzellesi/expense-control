@@ -5,6 +5,7 @@ import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { signedAmount } from "@/lib/transaction-amount";
 import { transactionFilter } from "@/lib/transaction-filter";
 import { searchMatcher } from "@/lib/transaction-search";
+import { isPendingCardEntry, type SpendingTransaction } from "@/lib/spending";
 import { parseDateLocal } from "@/lib/utils";
 import { addMonthsClamped, parseDateBoundary } from "@/lib/date-utils";
 
@@ -51,7 +52,13 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(transactions);
+    // A tela só precisa saber se a compra no cartão ainda é provisória, não dos vínculos.
+    return NextResponse.json(
+      transactions.map(({ pluggyLinks, ...transaction }) => ({
+        ...transaction,
+        pendingCard: isPendingCardEntry({ ...transaction, pluggyLinks } as unknown as SpendingTransaction),
+      }))
+    );
   } catch (error) {
     return handleApiError(error, "buscar transações");
   }
