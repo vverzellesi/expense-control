@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { visibleRecurring, visibleTransactions } from "@/lib/space-access";
+import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
+import { futureIncome } from "@/lib/projection-estimate";
+import { expenseReferences, futureAmountIn, loadFutureAmounts, loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -18,27 +20,21 @@ export async function GET() {
     const ctx = await getAuthContext();
     const now = new Date();
 
-    // 1. Average income from last 3 months (only months with income)
-    const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1);
-    const [startOfCurrentMonth, currentMonthEnd] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
+    // 1. Mesma base da Projeção: gasto do dia a dia e renda que se repete
+    const [startOfCurrentMonth] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
     const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 12);
-    const ledger = await loadSpending(ctx, threeMonthsAgo, endDate);
-
-    const incomeByMonth = new Map<string, number>();
-    for (const { transaction, amount } of entriesBetween(ledger.incomes, threeMonthsAgo, currentMonthEnd)) {
-      const key = `${transaction.date.getFullYear()}-${transaction.date.getMonth()}`;
-      incomeByMonth.set(key, (incomeByMonth.get(key) || 0) + amount);
-    }
-    const monthlyIncomes = Array.from(incomeByMonth.values());
-    const averageIncome =
-      monthlyIncomes.length > 0
-        ? monthlyIncomes.reduce((sum, v) => sum + v, 0) / monthlyIncomes.length
-        : 0;
+    const ledger = await loadSpending(ctx, startOfCurrentMonth, endDate);
 
     // 2. Active recurring expenses with effective amounts
     const activeRecurring = await withoutDetailedBills(
       ctx,
-      await prisma.recurringExpense.findMany({ where: { ...visibleRecurring(ctx), isActive: true } })
+      await prisma.recurringExpense.findMany({
+        where: {
+          ...visibleRecurring(ctx),
+          isActive: true,
+          ...(!canViewIncomes(ctx) && { type: { not: "INCOME" } }),
+        },
+      })
     );
 
     // Busca o valor mais recente de cada recurring numa query só (evita N+1).
@@ -66,11 +62,24 @@ export async function GET() {
       }
     }
 
+    // Mês atual pela cobrança mais recente. Meses seguintes pela regra comum com Compromissos.
+    const futureAmounts = await loadFutureAmounts(ctx, activeRecurring);
     const recurringWithLatestAmount = activeRecurring.map((recurring) => ({
       ...recurring,
       effectiveAmount:
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
+      future: futureAmounts.get(recurring.id)!,
+      futureAmount: futureAmounts.get(recurring.id)!.amount,
     }));
+
+    const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
+    const dayToDay = history.dayToDay.amount ?? 0;
+    const income = futureIncome(
+      recurringWithLatestAmount
+        .filter((r) => r.type === "INCOME")
+        .reduce((sum, r) => sum + r.futureAmount, 0),
+      history.fixedIncome
+    );
 
     // 3. Parcelas dos próximos 12 meses: as gravadas e as avulsas ainda não gravadas
     const recordedInstallments = entriesBetween(ledger.expenses, startOfCurrentMonth, endDate).filter(
@@ -97,21 +106,33 @@ export async function GET() {
         totalOf(monthInstallments) +
         monthProjected.reduce((sum, t) => sum + t.amount, 0);
 
-      const recurringExpensesTotal = recurringWithLatestAmount
-        .filter((r) => r.type === "EXPENSE")
-        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0);
+      const recurringExpensesTotal =
+        Math.round(
+          recurringWithLatestAmount
+            .filter((r) => r.type === "EXPENSE")
+            .reduce(
+              (sum, r) =>
+                sum + (i === 0 ? Math.abs(r.effectiveAmount) : futureAmountIn(r.future, projYear * 12 + normalizedMonth - 1)),
+              0
+            ) * 100
+        ) / 100;
 
       months.push({
         month: normalizedMonth,
         year: projYear,
         label,
-        currentExpenses: recurringExpensesTotal + installmentsTotal,
+        currentExpenses: Math.round((recurringExpensesTotal + installmentsTotal + dayToDay) * 100) / 100,
         recurringExpenses: recurringExpensesTotal,
         installmentsTotal,
+        dayToDayEstimate: dayToDay,
       });
     }
 
-    return NextResponse.json({ averageIncome, months });
+    return NextResponse.json({
+      averageIncome: income.amount,
+      months,
+      estimate: { dayToDay: history.dayToDay, income },
+    });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return unauthorizedResponse();

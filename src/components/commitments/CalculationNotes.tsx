@@ -1,12 +1,16 @@
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Money } from "@/components/common";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
-import { monthInText } from "./month-view";
+import { dayMonth, EXPECTED_LABEL, monthInText, parseMonth } from "./month-view";
 
 /** Regras do cálculo, recolhidas. Explica o que ficou de fora e o que conta só uma vez. */
 export function CalculationNotes({ data }: { data: CommitmentsResponse }) {
-  const { excluded, unlinkedCharges, income } = data;
+  const { excluded, unlinkedCharges, income, forecast } = data;
   const inText = (key: string) => monthInText(key, data.currentMonth);
+  const { month, year } = parseMonth(data.currentMonth);
+  const query = `month=${month}&year=${year}`;
+  const cashBills = forecast?.cashBills ?? [];
 
   return (
     <details className="group/notes mt-8 border-t text-[13px] leading-[18px] text-muted-foreground">
@@ -18,7 +22,8 @@ export function CalculationNotes({ data }: { data: CommitmentsResponse }) {
         <p>
           O total soma contas fixas, assinaturas e parcelas do mês. Registrado significa que existe um
           lançamento com data até hoje. A data não comprova o pagamento. Para as previsões, usamos a última
-          cobrança vinculada ou o valor do cadastro. Possíveis duplicidades ficam na revisão, fora do total base.
+          cobrança vinculada ou o valor do cadastro. O que parece já pago fica em Para conferir, fora do valor que ainda
+          vence.
         </p>
         {income.monthlyAverage !== null && income.periodStart && income.periodEnd && (
           <p>
@@ -50,6 +55,32 @@ export function CalculationNotes({ data }: { data: CommitmentsResponse }) {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {cashBills.length > 0 && forecast && (
+          <div>
+            <p>Faturas de cartão a pagar neste mês. Ficam fora do total, porque as compras delas já contam.</p>
+            <ul className="mt-2">
+              {cashBills.map(({ card, date, amount, confirmed }, index) => (
+                <li key={`${card}-${index}`} className="border-t">
+                  <Link
+                    href={`/bills?${query}&origin=${encodeURIComponent(card)}`}
+                    className="flex min-h-11 items-center justify-between gap-4 rounded-sm hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:min-h-9"
+                  >
+                    <span className="min-w-0 truncate">
+                      {card} · {dayMonth(date)} · {confirmed ? "Confirmado" : date < forecast.asOf ? EXPECTED_LABEL : "Estimativa"}
+                    </span>
+                    <Money value={amount} currency={false} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              className="inline-flex min-h-11 items-center font-medium text-primary hover:underline md:min-h-9"
+              href={`/caixa?${query}`}
+            >
+              Ver fluxo de caixa
+            </Link>
           </div>
         )}
       </div>
