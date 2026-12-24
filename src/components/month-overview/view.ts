@@ -317,7 +317,7 @@ export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertVi
       case "unusual":
         return [{
           ...base,
-          title: merchantLabel(alert.merchant),
+          title: alert.label ?? merchantLabel(alert.merchant),
           description: `Compra de ${formatCurrency(alert.transaction.amount)}. ${alert.categoryName} costuma somar ${formatCurrency(alert.categoryAverage)} por mês`,
           impactLabel: "acima da média",
           href: spendingHref(period, { merchant: alert.merchant }),
@@ -326,7 +326,7 @@ export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertVi
         const days = Array.from(new Set(alert.transactions.map(({ date }) => date).sort())).map((date) => String(Number(date.slice(8))));
         return [{
           ...base,
-          title: merchantLabel(alert.merchant),
+          title: alert.label ?? merchantLabel(alert.merchant),
           description: `${alert.count} cobranças iguais de ${formatCurrency(alert.amount)}, ${days.length > 1 ? "dias" : "dia"} ${listDays(days)}`,
           impactLabel: "talvez repetido",
           href: spendingHref(period, { merchant: alert.merchant }),
@@ -373,9 +373,8 @@ export function checkViews(alerts: SpendingAlert[], period: MonthValue, commitme
  * Nomes de exibição de uma lista. Se dois itens diferentes ficam com o mesmo nome, cada um
  * leva o texto original para que dê para distinguir.
  */
-export function distinctLabels(names: string[]): Array<{ label: string; original?: string }> {
-  const labels = names.map(merchantLabel);
+export function distinctLabels(items: Array<{ label: string; original: string }>): Array<{ label: string; original?: string }> {
   const seen = new Map<string, number>();
-  labels.forEach((label) => seen.set(label, (seen.get(label) ?? 0) + 1));
-  return labels.map((label, index) => (seen.get(label)! > 1 ? { label, original: names[index] } : { label }));
+  items.forEach(({ label }) => seen.set(label, (seen.get(label) ?? 0) + 1));
+  return items.map(({ label, original }) => (seen.get(label)! > 1 ? { label, original } : { label }));
 }

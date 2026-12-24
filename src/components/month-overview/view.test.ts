@@ -231,8 +231,8 @@ it("descreve os alertas na ordem recebida, sem repetir os sem categoria", () => 
   const alerts: SpendingAlert[] = [
     { ...base, type: "overBudget", id: "o", impact: 60, budgetAmount: 100, spent: 160, unusualTransactions: [transaction] },
     { ...base, type: "uncategorized", id: "u", impact: 50, count: 2 },
-    { ...base, type: "duplicate", id: "d", impact: 40, amount: 40, count: 2, merchant: "Cinema", transactions: [{ ...transaction, date: "2026-12-12" }, transaction] },
-    { ...base, type: "unusual", id: "n", impact: 30, categoryAverage: 60, merchant: "Show", transaction },
+    { ...base, type: "duplicate", id: "d", impact: 40, amount: 40, count: 2, merchant: "Cinema", label: "Cinema", transactions: [{ ...transaction, date: "2026-12-12" }, transaction] },
+    { ...base, type: "unusual", id: "n", impact: 30, categoryAverage: 60, merchant: "Show", label: "Show", transaction },
   ];
   const views = alertViews(alerts, december);
   expect(views.map(({ title }) => title)).toEqual(["Lazer", "Cinema", "Show"]);
@@ -343,20 +343,25 @@ describe("vale conferir", () => {
 
 describe("nomes de exibição", () => {
   it("diferencia nomes que ficam iguais com o texto original", () => {
-    expect(distinctLabels(["PAYPAL *LOJA X LOS ANGELES USA", "LOJA X", "Padaria Central"])).toEqual([
-      { label: "Loja X", original: "PAYPAL *LOJA X LOS ANGELES USA" },
-      { label: "Loja X", original: "LOJA X" },
+    expect(distinctLabels([
+      { label: "Loja X", original: "paypal loja x" },
+      { label: "Loja X", original: "loja x" },
+      { label: "Padaria Central", original: "padaria central" },
+    ])).toEqual([
+      { label: "Loja X", original: "paypal loja x" },
+      { label: "Loja X", original: "loja x" },
       { label: "Padaria Central" },
     ]);
   });
 
-  it("mostra o nome limpo no alerta e mantém o texto original no link", () => {
-    const merchant = "PAYPAL *LOJA X LOS ANGELES USA";
+  it("mostra o nome do servidor no alerta e mantém a chave no link", () => {
+    const merchant = "loja exemplo los angeles";
     const [view] = alertViews([{
       type: "unusual", id: "u", impact: 10, categoryId: "c", categoryName: "Compras", categoryColor: "#000",
-      categoryAverage: 5, merchant, transaction: { id: "t", description: merchant, amount: 15, date: "2026-12-10", origin: "Cartão" },
+      categoryAverage: 5, merchant, label: "Loja Exemplo",
+      transaction: { id: "t", description: "PAYPAL *LOJA EXEMPLO LOS ANGELES USA", amount: 15, date: "2026-12-10", origin: "Cartão" },
     }], december);
-    expect(view.title).toBe("Loja X");
+    expect(view.title).toBe("Loja Exemplo");
     expect(view.href).toBe(spendingHref(december, { merchant }));
   });
 });

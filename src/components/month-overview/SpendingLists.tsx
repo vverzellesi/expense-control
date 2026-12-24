@@ -11,6 +11,7 @@ import {
   type MonthValue,
 } from "@/components/common";
 import { MONTH_LABELS, UNCATEGORIZED_ID } from "@/lib/constants";
+import { merchantLabel } from "@/lib/merchant-display";
 import type { ExploreGroupRow } from "@/lib/spending-views/explore";
 import type { MonthOverview } from "@/lib/spending-views/month";
 import { Block } from "./parts";
@@ -79,7 +80,7 @@ export function MerchantList({
   period,
   limit,
 }: {
-  rows: ExploreGroupRow[];
+  rows: Array<ExploreGroupRow & { label?: string }>;
   period: MonthValue;
   limit: number;
 }) {
@@ -87,7 +88,7 @@ export function MerchantList({
   if (visible.length === 0) {
     return <EmptyState className="border-t" title="Nenhum estabelecimento neste período" />;
   }
-  const labels = distinctLabels(visible.map(({ name }) => name));
+  const labels = distinctLabels(visible.map(({ name, label }) => ({ label: label ?? merchantLabel(name), original: name })));
   return (
     <List>
       {visible.map(({ key, name, count, total }, index) => (

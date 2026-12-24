@@ -38,7 +38,7 @@ function Fact({ label, value, children, href }: {
   return (
     <Link
       href={href}
-      className="group block min-h-11 min-w-0 border-t py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group block min-h-11 min-w-0 border-t py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:py-3"
     >
       <span className="flex items-baseline gap-x-2">
         <span className="min-w-0 flex-1 text-sm text-muted-foreground group-hover:text-foreground">{label}</span>
@@ -116,16 +116,19 @@ export function MonthEnd({ overview, commitments, today, cache, showBill }: {
 }) {
   const end = `${lastDayOf(today)}/${String(today.month).padStart(2, "0")}`;
   const dueLabel = "Ainda vence no mês";
-  const estimateLabel = `Gasto estimado até ${end}`;
+  const estimateLabel = `Mínimo até ${end}`;
   const due = commitments.data && dueThisMonth(commitments.data, today);
   const estimate = due && monthEndEstimate(overview, due);
-  const [nextDue] = due?.items.filter(({ date }) => date >= todayIso(today)) ?? [];
+  const upcoming = due?.items.filter(({ date }) => date >= todayIso(today)) ?? [];
+  const [nextDue] = upcoming;
   const notice = nextDue ? dueNotice(nextDue.date, today) : null;
-  const others = due ? due.items.length - (nextDue ? 1 : 0) : 0;
+  const others = upcoming.length - (nextDue ? 1 : 0);
+  // Laranja só para o que passou da data e não apareceu. O que vai vencer é cobrado sozinho.
+  const late = due?.items.filter(({ status }) => status === "missing").length ?? 0;
   const hasFuture = overview.details.futureExpenses.length > 0 || !!overview.details.futureIncomes?.length;
 
   return (
-    <section aria-labelledby="ate-o-fim-do-mes" className="border-b pb-2 pt-4 lg:pb-5 lg:pt-6">
+    <section aria-labelledby="ate-o-fim-do-mes" className="border-b pb-1.5 pt-3.5 lg:pb-5 lg:pt-6">
       <h2 id="ate-o-fim-do-mes" className="section-title mb-2">Até o fim do mês</h2>
       <div className="grid lg:grid-cols-3 lg:gap-x-10">
         {showBill && <BillFact today={today} cache={cache} />}
@@ -140,10 +143,18 @@ export function MonthEnd({ overview, commitments, today, cache, showBill }: {
               <>
                 {others > 0 && "Próximo: "}
                 {merchantLabel(nextDue.title)}, {dayMonth(nextDue.date)}
-                {notice && <>, <span className="font-medium text-warning">{notice}</span></>}.
+                {notice && `, ${notice}`}.
               </>
             )}
-            {others > 0 && ` ${nextDue ? "Mais " : ""}${plural(others, "compromisso", "compromissos")} até ${end}.`}
+            {others > 0 && ` Mais ${plural(others, "compromisso", "compromissos")} até ${end}.`}
+            {late > 0 && (
+              <>
+                {" "}
+                <span className="font-medium text-warning">
+                  {late === 1 ? "1 compromisso passou" : `${late} compromissos passaram`} da data sem lançamento.
+                </span>
+              </>
+            )}
           </Fact>
         )}
         {commitments.failed ? null : !estimate ? (
@@ -155,7 +166,7 @@ export function MonthEnd({ overview, commitments, today, cache, showBill }: {
             href={hasFuture ? "#lancamentos-futuros" : "#conferencia"}
           >
             {formatCurrency(estimate.toDate)} até hoje + {formatCurrency(estimate.scheduled)} já lançados +{" "}
-            {formatCurrency(estimate.commitments)} de compromissos sem lançamento.
+            {formatCurrency(estimate.commitments)} de compromissos. Compras novas não entram.
           </Fact>
         )}
       </div>

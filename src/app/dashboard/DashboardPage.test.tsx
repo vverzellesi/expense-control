@@ -176,9 +176,24 @@ describe("Visão do mês", () => {
     expect(due).toHaveAttribute("href", "/compromissos");
     expect(due).toHaveTextContent(/1\.000,00.*Internet, 28\/12/);
     // 123.456,78 até hoje + 6.543,22 já lançados + 1.000,00 previstos.
-    const estimate = within(block).getByRole("link", { name: /Gasto estimado até 31\/12/ });
+    const estimate = within(block).getByRole("link", { name: /Mínimo até 31\/12/ });
     expect(estimate).toHaveTextContent(/131\.000,00/);
     expect(estimate).toHaveTextContent(/123\.456,78 até hoje \+ R\$\s6\.543,22 já lançados \+ R\$\s1\.000,00 de compromissos/);
+    expect(estimate).toHaveTextContent(/Compras novas não entram\.$/);
+    expect(block).not.toHaveTextContent(/estimado/i);
+  });
+
+  it("deixa em cinza o que vai vencer e em laranja só o que passou da data sem lançamento", async () => {
+    const fixed = (id: string, description: string, nextChargeDate: string) =>
+      ({ id, description, nextChargeDate, monthlyAmount: 100, classification: { kind: "subscription" } });
+    replies["/api/commitments"] = () => ({
+      body: { ...commitments, fixed: [], subscriptions: [fixed("s1", "Streaming", "2026-12-24"), fixed("s2", "Academia", "2026-12-10")] },
+    });
+    await open();
+    const due = screen.getByRole("link", { name: /Ainda vence no mês/ });
+    expect(due).toHaveTextContent("Streaming, 24/12, vence amanhã.");
+    expect(within(due).getByText(/vence amanhã/)).not.toHaveClass("text-warning");
+    expect(within(due).getByText("1 compromisso passou da data sem lançamento.")).toHaveClass("text-warning");
   });
 
   it("usa a fatura do mês enquanto ela não vence", async () => {
@@ -216,6 +231,15 @@ describe("Visão do mês", () => {
     );
     // A cor cadastrada aparece só na tela Categorias.
     expect(container.innerHTML).not.toMatch(/ABCDEF/i);
+  });
+
+  it("mostra o nome do servidor nos estabelecimentos e filtra pela chave", async () => {
+    const key = "emporio exemplo campinas";
+    replies["/api/spending/month"] = () => ({ body: month({ merchants: [{ ...row(key, key, 80, 0), label: "Emporio Exemplo" }] }) });
+    await open();
+    const link = screen.getByRole("link", { name: /Emporio Exemplo/ });
+    expect(link).toHaveAttribute("href", "/gastos?month=12&year=2026&merchant=emporio+exemplo+campinas");
+    expect(link).not.toHaveTextContent(/campinas/i);
   });
 
   it("mostra as seis maiores categorias, mantém Sem categoria e abre as demais", async () => {
@@ -357,7 +381,7 @@ describe("estados", () => {
     await open();
     expect(screen.getByRole("link", { name: /Sobra até hoje/ })).toHaveTextContent("76.543,22");
     expect(screen.getByRole("alert")).toHaveTextContent("Ainda vence no mês");
-    expect(screen.queryByText(/Gasto estimado/)).toBeNull();
+    expect(screen.queryByText(/Mínimo até/)).toBeNull();
     expect(screen.getByRole("link", { name: /Fatura Cartão Azul/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Pão & Cia/ })).toBeInTheDocument();
   });
