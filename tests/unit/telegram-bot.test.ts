@@ -267,6 +267,14 @@ describe("gastos e lançamentos", () => {
     expect(plain()).toContain("Nos últimos 12 meses: R$ 53,50");
   });
 
+  it("fim de semana não é comparado com os dias úteis de antes", async () => {
+    add({ description: "Antes", amount: -50, date: noon(2026, 12, 18) });
+    add({ description: "Sábado", amount: -70, date: noon(2026, 12, 19) });
+    await say("quanto gastei no fim de semana");
+    expect(plain()).toContain("R$ 70,00 em 1 compra");
+    expect(plain()).not.toContain("a mais que");
+  });
+
   it("não confunde 99 com outro número", async () => {
     add({ description: "99 POP", amount: -18 });
     add({ description: "Loja 1999", amount: -500 });

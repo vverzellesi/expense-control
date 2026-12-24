@@ -421,7 +421,7 @@ export function spendingView({
   const month = monthOf(period)
   const reference = month ? previousMonthText(month, spending, now) : rangeText({ start: previousStart, end: previousEnd })
   const purchases = latestFirst(recorded)
-  const isSingleDay = toLocalDateString(period.start) === toLocalDateString(period.end)
+  const days = Math.round((period.end.getTime() - period.start.getTime()) / 86_400_000)
   const includesToday = period.end >= endOfBusinessToday(now)
 
   let groups: string[] = []
@@ -444,8 +444,8 @@ export function spendingView({
     text: lines(
       bold(`${title}, ${period.label}`),
       purchases.length === 0 ? "Nenhum gasto encontrado." : `${bold(money(total))} em ${plural(countPurchases(recorded), "compra", "compras")}`,
-      // De um dia para o outro a diferença não diz nada.
-      previous !== 0 && !isSingleDay && comparisonText(total, previous, reference),
+      // Menos de uma semana compara dias diferentes, como sábado e domingo com quinta e sexta.
+      previous !== 0 && days >= 7 && comparisonText(total, previous, reference),
       scheduled !== 0 && `Agendado: mais ${money(scheduled)}`,
       "",
       ...groups,
