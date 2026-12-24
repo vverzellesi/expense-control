@@ -142,14 +142,39 @@ export function merchantLabel(description: string): string {
 
   const withoutIntermediary = original.replace(INTERMEDIARY_PREFIX, "").trim();
   const withoutCnpj = withoutIntermediary.replace(LEADING_CNPJ, "");
-  const merged = mergeAsterisk(LETTER.test(withoutCnpj) ? withoutCnpj : withoutIntermediary);
-  const name = LETTER.test(merged) ? merged : original;
+  const stripped = LETTER.test(withoutCnpj) ? withoutCnpj : withoutIntermediary;
+  const name = LETTER.test(stripped) ? stripped : original;
 
-  // Escrito por alguém (tem minúsculas): fica como está.
-  if (LOWERCASE.test(name)) return name;
+  if (LOWERCASE.test(name)) {
+    // "Pix enviado para LOJA EXEMPLO": o prefixo do banco fica, o nome em maiúsculas é limpo.
+    const prefixed = KNOWN_PREFIX.exec(name);
+    if (prefixed && LETTER.test(prefixed[2]) && !LOWERCASE.test(prefixed[2])) return `${prefixed[1]} ${cleanRaw(prefixed[2])}`;
+    // Escrito por alguém (tem minúsculas): fica como está.
+    const merged = mergeAsterisk(name);
+    return LETTER.test(merged) ? merged : name;
+  }
+  return cleanRaw(name);
+}
 
-  // Cidade e país antes da parcela: o marcador costuma ficar entre o nome e a cidade.
-  const withoutLocation = removeLocation(name.split(" ")).join(" ");
-  const label = stripInstallmentMarker(withoutLocation).replace(/[\s\-–*]+$/, "");
+// Prefixos que o banco escreve em minúsculas antes de um nome em maiúsculas.
+const KNOWN_PREFIX = /^(Pix enviado para|Pix enviado a|Pix recebido de|Pagamento Boleto|Pagamento de boleto) (.+)$/i;
+
+// Parcela no fim, inclusive colada no asterisco: "LOJA BRA 3/6", "SEGU*09 DE 10".
+const TRAILING_INSTALLMENT = /[\s*\-–]*\(?\s*(?:PARC(?:ELA)?\.?\s*)?\d{1,2}\s*(?:[/\\]|\s+DE\s+)\s*\d{1,2}\s*\)?\s*$/i;
+const withoutTrailingInstallment = (text: string) => {
+  const stripped = text.replace(TRAILING_INSTALLMENT, "").trim();
+  return LETTER.test(stripped) ? stripped : text;
+};
+
+/** Descrição toda em maiúsculas, como vem da bandeira. */
+function cleanRaw(name: string): string {
+  // Parcela, depois cidade e país, depois parcela de novo: o marcador pode vir antes ou depois do país.
+  const withoutLocation = removeLocation(withoutTrailingInstallment(name).split(" ")).join(" ");
+  // Os lados do asterisco são comparados sem a cidade: "MERCADOLIVRE*MERCADOLI OSASCO BRA".
+  const merged = mergeAsterisk(withoutTrailingInstallment(withoutLocation));
+  const words = stripInstallmentMarker(merged).replace(/[\s\-–*]+$/, "").split(" ");
+  // "UBER UBER CASH": a primeira palavra repetida aparece uma vez.
+  if (words.length > 2 && compact(words[0]).length > 1 && compact(words[0]) === compact(words[1])) words.shift();
+  const label = words.join(" ");
   return titleCase((LETTER.test(label) ? label : name).split(" "));
 }

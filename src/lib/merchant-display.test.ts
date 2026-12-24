@@ -102,6 +102,45 @@ describe("merchantLabel", () => {
     expect(merchantLabel("IFD*12.345.678")).toBe("IFD*12.345.678");
   });
 
+  it.each([
+    ["ASAAS *LOJA EXEMPLO LTDA RIO DE JANEIR BRA 3/6", "Loja Exemplo Ltda"],
+    ["HTM*CURSO EXEMPLO CIDADEX BRA 2/6", "Curso Exemplo Cidadex"],
+    ["LOJA EXEMPLO SAO PAULO BRA PARC 03/10", "Loja Exemplo"],
+    ["LOJA EXEMPLO PARC 03/10 SAO PAULO BRA", "Loja Exemplo"],
+  ])("tira a parcela que vem antes ou depois do país: %s", (raw, label) => {
+    expect(merchantLabel(raw)).toBe(label);
+  });
+
+  it("compara os lados do asterisco depois de tirar cidade e país", () => {
+    expect(merchantLabel("MERCADOLIVRE*MERCADOLI OSASCO BRA")).toBe("Mercadolivre");
+  });
+
+  it("tira a parcela colada no asterisco", () => {
+    expect(merchantLabel("SEGURADORA SEGU*09 DE 10 SAO PAULO BRA")).toBe("Seguradora Segu");
+  });
+
+  it("mostra uma vez a primeira palavra repetida", () => {
+    expect(merchantLabel("UBER UBER CASH SAO PAULO BRA")).toBe("Uber Cash");
+    expect(merchantLabel("LOJA LOJA")).toBe("Loja Loja");
+  });
+
+  it.each([
+    ["Pix enviado para CLINICA EXEMPLO E SAUDE LTDA", "Pix enviado para Clinica Exemplo e Saude Ltda"],
+    ["Pix recebido de FULANA EXEMPLO", "Pix recebido de Fulana Exemplo"],
+    ["Pagamento Boleto BANCO EXEMPLO S.A.", "Pagamento Boleto Banco Exemplo S.A."],
+  ])("ajusta o nome em maiúsculas depois de um prefixo conhecido do banco: %s", (raw, label) => {
+    expect(merchantLabel(raw)).toBe(label);
+  });
+
+  it.each([
+    "Pix enviado para Ana",
+    "Pix enviado para a ANA da padaria",
+    "Transferência para FULANA EXEMPLO",
+    "Pagamento do CONDOMINIO",
+  ])("não mexe em texto com minúsculas fora dos prefixos conhecidos: %s", (text) => {
+    expect(merchantLabel(text)).toBe(text);
+  });
+
   it.each(["PAYPAL *", "IFD*", "PAYPAL *4029357733", "BRA", "SAO PAULO BRA", "12345"])("nunca devolve vazio: %j", (raw) => {
     expect(merchantLabel(raw).trim()).not.toBe("");
   });
