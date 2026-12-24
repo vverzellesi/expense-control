@@ -93,6 +93,13 @@ export interface ExploreResult {
     comparisonEndDate: string;
     previousStartDate: string;
     previousEndDate: string;
+    /**
+     * O período anterior inteiro está dentro do histórico. Sem isso a comparação
+     * mediria a falta de lançamentos, e não uma mudança de gasto.
+     */
+    comparable: boolean;
+    /** AAAA-MM-DD do primeiro lançamento do espaço. null sem lançamentos; ausente se desconhecido. */
+    dataStartDate?: string | null;
   };
   filters: ExploreFilters;
   /** Soma das linhas no intervalo comparado. */
@@ -221,6 +228,8 @@ function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
 export interface ExploreOptions {
   /** Eventos visíveis da mesma consulta, já filtrados por conta e categoria identificada. */
   billEvents?: BillEvent[] | null;
+  /** Data do primeiro lançamento visível, de qualquer tipo. Ausente, a comparação vale sempre. */
+  dataStart?: Date | null;
   period: DateRange;
   level: ExploreLevel;
   filters: ExploreFilters;
@@ -231,7 +240,7 @@ export interface ExploreOptions {
 /** loaded precisa cobrir exploreRange. Categoria e estabelecimento são filtrados aqui; origem, na consulta. */
 export function buildExplore(
   loaded: SpendingEntry[],
-  { billEvents, period, level, filters, seriesMonths, now = new Date() }: ExploreOptions
+  { billEvents, dataStart, period, level, filters, seriesMonths, now = new Date() }: ExploreOptions
 ): ExploreResult {
   // O evento não identifica o estabelecimento. Sem categoria também é um filtro
   // aplicado só aqui, depois da consulta, sem vínculo seguro com o pagamento.
@@ -245,6 +254,10 @@ export function buildExplore(
   const { current, pending, pendingCount, confirmed, scheduled, future } = calendarEntries(selected, period, window);
   const previous = entriesBetween(selected, ...window.previous);
   const [endYear, endMonth] = [period[1].getFullYear(), period[1].getMonth() + 1];
+  // O mês do primeiro lançamento conta como coberto: a importação raramente começa no dia 1.
+  const comparable =
+    dataStart === undefined ||
+    (dataStart !== null && new Date(dataStart.getFullYear(), dataStart.getMonth(), 1) <= window.previous[0]);
 
   return {
     level,
@@ -255,6 +268,8 @@ export function buildExplore(
       comparisonEndDate: toLocalDateString(window.current[1]),
       previousStartDate: toLocalDateString(window.previous[0]),
       previousEndDate: toLocalDateString(window.previous[1]),
+      comparable,
+      ...(dataStart !== undefined && { dataStartDate: dataStart && toLocalDateString(dataStart) }),
     },
     filters,
     total: totalOf(current),

@@ -1,18 +1,61 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
-import { PeriodPicker, type MonthValue } from "@/components/common";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { compareMonths, PeriodPicker, shiftMonth, type MonthValue } from "@/components/common";
+import { rangeName } from "./explore-data";
+import type { Span } from "./view";
 
 interface SpendingHeaderProps {
   title: string;
   /** Do nível mais alto ao que fica logo acima do título. */
   trail?: { label: string; href: string }[];
   period: MonthValue;
+  /** Mês, os 12 meses que terminam no mês ou o ano do mês. */
+  span?: Span;
   onPeriodChange: (period: MonthValue) => void;
   max?: MonthValue;
 }
 
-/** Trilha e mês. No celular, a trilha vira um botão de voltar e o topo fica preso. */
-export function SpendingHeader({ title, trail = [], period, onPeriodChange, max }: SpendingHeaderProps) {
+const navButton =
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 md:h-8 md:w-8";
+
+const earliest = (a: MonthValue, b?: MonthValue) => (b && compareMonths(a, b) > 0 ? b : a);
+
+/** Setas que andam de 12 em 12 meses ou de ano em ano, sem passar de hoje. */
+function SpanStepper({ period, span, onPeriodChange, max }: Required<Pick<SpendingHeaderProps, "period" | "onPeriodChange">> & { span: Exclude<Span, "month">; max?: MonthValue }) {
+  const yearly = span === "year";
+  const previous = yearly ? { month: period.month, year: period.year - 1 } : shiftMonth(period, -12);
+  const next = earliest(yearly ? { month: period.month, year: period.year + 1 } : shiftMonth(period, 12), max);
+  const atEnd = yearly ? !!max && period.year >= max.year : !!max && compareMonths(period, max) >= 0;
+  const label = yearly ? String(period.year) : rangeName(shiftMonth(period, -11), period);
+
+  return (
+    <div className="-mr-1.5 flex shrink-0 items-center md:-mr-2 md:gap-1">
+      <button
+        type="button"
+        aria-label={yearly ? "Ano anterior" : "12 meses anteriores"}
+        onClick={() => onPeriodChange(previous)}
+        className={navButton}
+      >
+        <ChevronLeft className="h-[18px] w-[18px]" />
+      </button>
+      <p className="whitespace-nowrap px-1 text-sm font-medium max-md:sr-only" aria-live="polite">
+        {label}
+      </p>
+      <button
+        type="button"
+        aria-label={yearly ? "Próximo ano" : "12 meses seguintes"}
+        disabled={atEnd}
+        onClick={() => onPeriodChange(next)}
+        className={navButton}
+      >
+        <ChevronRight className="h-[18px] w-[18px]" />
+      </button>
+    </div>
+  );
+}
+
+/** Trilha e período. No celular, a trilha vira um botão de voltar e o topo fica preso. */
+export function SpendingHeader({ title, trail = [], period, span = "month", onPeriodChange, max }: SpendingHeaderProps) {
   const parent = trail[trail.length - 1];
 
   return (
@@ -49,12 +92,16 @@ export function SpendingHeader({ title, trail = [], period, onPeriodChange, max 
           {title}
         </h1>
       </div>
-      <PeriodPicker
-        value={period}
-        onChange={onPeriodChange}
-        max={max}
-        className="-mr-1.5 ml-0 shrink-0 [&_.page-title]:text-sm [&_.page-title]:font-medium [&_.page-title]:tracking-normal max-md:[&>button]:hidden md:-mr-2 md:ml-0"
-      />
+      {span === "month" ? (
+        <PeriodPicker
+          value={period}
+          onChange={onPeriodChange}
+          max={max}
+          className="-mr-1.5 ml-0 shrink-0 [&_.page-title]:text-sm [&_.page-title]:font-medium [&_.page-title]:tracking-normal max-md:[&>button]:hidden md:-mr-2 md:ml-0"
+        />
+      ) : (
+        <SpanStepper period={period} span={span} onPeriodChange={onPeriodChange} max={max} />
+      )}
     </header>
   );
 }

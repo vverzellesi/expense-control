@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpendingEntry, SpendingTransaction } from "@/lib/spending";
 import { buildExplore, exploreRange, type ExploreLevel } from "@/lib/spending-views/explore";
@@ -38,8 +38,11 @@ function explore(params: URLSearchParams) {
   const { period } = parsePeriod(params, NOW);
   const seriesMonths = Number(params.get("seriesMonths"));
   const [start, end] = exploreRange(period!, seriesMonths, NOW);
+  // Como a rota: o primeiro lançamento do espaço diz se o período anterior está completo.
+  const dates = entries.map(({ transaction }) => transaction.date.getTime());
   return buildExplore(entries.filter(({ transaction: { date } }) => date >= start && date <= end), {
     period: period!, level: params.get("level") as ExploreLevel, seriesMonths, now: NOW,
+    dataStart: dates.length > 0 ? new Date(Math.min(...dates)) : null,
     filters: { categoryId: params.get("categoryId"), merchant: params.get("merchant"), origins: [] },
   });
 }
@@ -90,13 +93,61 @@ afterEach(() => {
 });
 
 describe("lista", () => {
+  it("em 12 meses, soma as barras e não compara com uma base parcial, dizendo por quê", async () => {
+    await open("month=12&year=2026&span=12m");
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    expect(text(summary)).toContain("Gasto de jan. de 2026 até hoje, 23 de dezembro");
+    // Novembro (290) mais dezembro até hoje (420): o lançamento do dia 28 fica de fora.
+    expect(text(summary)).toContain("R$710,00");
+    const bars = within(summary).getAllByRole("button", { name: /de 202[56]:/ });
+    expect(bars).toHaveLength(12);
+    const sum = bars.reduce((total, bar) => total + Number(bar.getAttribute("aria-label")!.split("R$")[1].replace(/\./g, "").replace(",", ".")), 0);
+    expect(sum).toBeCloseTo(710, 2);
+    expect(text(summary)).toContain(
+      "Sem comparação com os 12 meses anteriores, porque os lançamentos começam em novembro de 2026."
+    );
+    expect(text(summary)).toContain("Os lançamentos começam em novembro de 2026, então o total cobre 2 dos 12 meses.");
+    expect(text(summary)).toContain("Média mensal, 2 meses355,00");
+    // Sem base completa, a lista não mostra marca nem diferença.
+    expect(screen.queryByText("Contra anterior")).toBeNull();
+    expect(screen.getByText("jan. a dez. de 2026")).toBeInTheDocument();
+    fireEvent.click(within(summary).getByRole("button", { name: /novembro de 2026/ }));
+    expect(nav.push).toHaveBeenCalledWith("/gastos?month=11&year=2026", { scroll: false });
+  });
+
+  it("no ano com base completa, compara com o ano anterior até o mesmo dia", async () => {
+    entries.push(spend("y1", [1, 10], "Mercado Aurora", 100), spend("y2", [12, 20], "Mercado Aurora", 60));
+    entries.at(-2)!.transaction.date.setFullYear(2025);
+    entries.at(-1)!.transaction.date.setFullYear(2025);
+    await open("month=12&year=2026&span=year");
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    expect(text(summary)).toContain("Gasto em 2026 até hoje, 23 de dezembro");
+    expect(text(summary)).toContain("R$ 550,00 a mais que em 2025 até 23 de dezembro.");
+    expect(text(summary)).toContain("Média mensal59,17");
+    expect(screen.getByText("Contra 2025")).toBeInTheDocument();
+  });
+
+  it("troca o recorte pelo controle e anda de 12 em 12 meses", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "12 meses" }));
+    expect(nav.push).toHaveBeenLastCalledWith("/gastos?month=12&year=2026&span=12m", { scroll: false });
+    fireEvent.click(screen.getByRole("radio", { name: "Ano" }));
+    expect(nav.push).toHaveBeenLastCalledWith("/gastos?month=12&year=2026&span=year", { scroll: false });
+    cleanup();
+    await open("month=12&year=2026&span=12m");
+    expect(screen.getByRole("button", { name: "12 meses seguintes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "12 meses anteriores" }));
+    expect(nav.push).toHaveBeenLastCalledWith("/gastos?month=12&year=2025&span=12m", { scroll: false });
+  });
+
   it("mostra o gasto até hoje, a comparação justa e o que já está lançado para depois", async () => {
     await open();
     const summary = screen.getByRole("region", { name: "Resumo" });
     expect(text(summary)).toContain("Gasto até hoje, 23 de dezembro");
     expect(text(summary)).toContain("R$420,00");
     expect(text(summary)).toContain("R$ 220,00 a mais que em novembro até o dia 23.");
-    expect(text(summary)).toContain("Já lançado para depois de hoje25,00");
+    expect(text(summary)).toContain("R$ 25,00 já lançados para depois de hoje ficam de fora.");
+    expect(within(summary).getAllByRole("term").length).toBeLessThanOrEqual(4);
     expect(within(summary).getAllByRole("button")).toHaveLength(12);
   });
 
@@ -105,7 +156,8 @@ describe("lista", () => {
     await open("month=12&year=2026&categoryId=mercado");
     const summary = screen.getByRole("region", { name: "Resumo" });
     expect(text(summary)).toContain("R$350,00");
-    expect(summary).toHaveTextContent(/Confirmado.*170,00.*Provisório.*180,00/);
+    expect(text(summary)).toContain("Inclui R$ 180,00 em compras provisórias, que o banco ainda vai confirmar.");
+    expect(within(summary).queryByText(/^Confirmado|^Provisório/)).toBeNull();
     expect(summary).toHaveTextContent(/Lançamentos3/);
     expect(screen.getByRole("button", { name: /22 dez.*Provisório/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Lançamentos futuros" })).toBeInTheDocument();

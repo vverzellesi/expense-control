@@ -14,6 +14,8 @@ export interface TransactionFilters {
   /** Intervalo livre. Quando existe, vale no lugar do mês. */
   range: DateRange | null;
   search: string;
+  /** Com busca, "all" procura em todo o histórico até hoje e "period" só no mês ou intervalo. */
+  scope: "all" | "period";
   /** Id da categoria, UNCATEGORIZED_ID ou vazio. */
   categoryId: string;
   /** Nome da conta, como na API. */
@@ -51,6 +53,10 @@ export function lastMonths(count: number, today: Date): DateRange {
 
 export const activeRange = (filters: TransactionFilters): DateRange => filters.range ?? monthRange(filters.month);
 
+/** Busca com termo e sem pedir "Só dezembro": vale para todo o histórico. */
+export const searchesHistory = (filters: Pick<TransactionFilters, "search" | "scope">): boolean =>
+  filters.search.trim() !== "" && filters.scope !== "period";
+
 /** Um intervalo que cobre exatamente um mês vira aquele mês. */
 export function periodFromRange(range: DateRange): Pick<TransactionFilters, "month" | "range"> {
   const month = monthOf(parseDateLocal(range.endDate));
@@ -64,6 +70,7 @@ export function emptyFilters(today: Date): TransactionFilters {
     month: monthOf(today),
     range: null,
     search: "",
+    scope: "all",
     categoryId: "",
     origin: "",
     type: "",
@@ -110,6 +117,7 @@ export function parseFilters(params: URLSearchParams, today: Date): TransactionF
   return {
     ...filters,
     search: params.get("search") ?? "",
+    scope: params.get("scope") === "period" ? "period" : "all",
     categoryId: params.get("categoryId") ?? "",
     origin: params.get("origin") ?? "",
     isFixed: params.get("isFixed") === "true",
@@ -142,17 +150,23 @@ export function toPageQuery(filters: TransactionFilters, today: Date): string {
     params.set("month", String(filters.month.month));
     params.set("year", String(filters.month.year));
   }
-  if (filters.search) params.set("search", filters.search);
+  if (filters.search) {
+    params.set("search", filters.search);
+    if (filters.scope === "period") params.set("scope", "period");
+  }
   setCommonParams(params, filters);
   return params.toString();
 }
 
 /**
- * Consulta de /api/transactions. A busca fica de fora: ela roda na tela, porque a
- * da API diferencia maiúsculas e acentos.
+ * Consulta de /api/transactions. No histórico, a API faz a busca e corta em hoje,
+ * para não trazer todos os lançamentos. No mês, a lista já está na tela e a busca
+ * roda nela, sem nova consulta a cada letra.
  */
-export function toApiQuery(filters: TransactionFilters): string {
-  const params = new URLSearchParams({ ...activeRange(filters) });
+export function toApiQuery(filters: TransactionFilters, today: Date): string {
+  const params = searchesHistory(filters)
+    ? new URLSearchParams({ search: filters.search.trim(), until: toLocalDateString(today) })
+    : new URLSearchParams({ ...activeRange(filters) });
   setCommonParams(params, filters);
   return params.toString();
 }
@@ -167,11 +181,11 @@ export interface FilterTag {
 export function describeFilters(filters: TransactionFilters, categoryName?: string): FilterTag[] {
   const tags: FilterTag[] = [];
   const { range, minAmount: min, maxAmount: max } = filters;
-  if (range) {
+  if (range && !searchesHistory(filters)) {
     const label = formatDate(range.startDate) + " a " + formatDate(range.endDate);
     tags.push({ key: "range", label, clear: { range: null } });
   }
-  if (filters.search) tags.push({ key: "search", label: "“" + filters.search + "”", clear: { search: "" } });
+  if (filters.search) tags.push({ key: "search", label: "“" + filters.search + "”", clear: { search: "", scope: "all" } });
   if (filters.categoryId) {
     const label = filters.categoryId === UNCATEGORIZED_ID ? UNCATEGORIZED_NAME : categoryName ?? "Categoria";
     tags.push({ key: "categoryId", label, clear: { categoryId: "" } });

@@ -84,8 +84,10 @@ flowchart TB
         TP["TransactionsPage"]
         TP --> PPK["PeriodPicker"]
         TP --> FBR["FilterBar e FilterTags"]
+        TP --> SGC["SegmentedControl: Todo o histórico ou Só o mês"]
+        TP --> HSU["HistorySummary: total da busca e MonthlyBars"]
         TP --> MFL["MoreFilters (DetailPanel)"]
-        TP --> TLI["TransactionList"]
+        TP --> TLI["TransactionList: por dia, ou por mês na busca"]
         TP --> CPK["CategoryPicker"]
         TP --> TPN["TransactionPanel (DetailPanel)"]
         TP --> TF["TransactionForm"]
@@ -124,10 +126,11 @@ flowchart TB
 
     subgraph SPENDING["Explorar gastos"]
         ES["ExploreSpending"]
-        ES --> SPH["SpendingHeader: trilha e mês"]
+        ES --> SPH["SpendingHeader: trilha, mês ou setas de 12 meses e ano"]
+        ES --> SPN["SegmentedControl: Mês, 12 meses, Ano"]
         ES --> SHR["SpendingHero"]
         SHR --> MB3["MonthlyBars"]
-        MB3 --> BM108["BillMarker"]
+        SHR --> BN108["BillNotes: uma linha de ajustes de fatura"]
         ES --> CL5["ComparisonList"]
         ES --> SIT["SpendingItems"]
         ES --> TPA["TransactionPanel (DetailPanel)"]
@@ -320,19 +323,21 @@ Fica em `src/components/spending`. O endereço guarda todo o estado, lido por `p
 | Parâmetro | Efeito |
 |---|---|
 | `month` e `year` | Mês. Sem eles, o atual |
+| `span=12m` ou `span=year` | Os 12 meses que terminam no mês ou o ano do mês, até hoje. Sem ele, o mês |
 | `categoryId` | Detalhe da categoria. `uncategorized` para o que não tem categoria |
 | `merchant` | Detalhe do estabelecimento, com o nome normalizado da API. Combina com `categoryId` |
 | `level=merchant` | Lista agrupada por estabelecimento |
 | `transactionId` | Lançamento aberto no painel |
 
-No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
+No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. Em 12 meses e ano, as barras são os meses do recorte e somam o total. A comparação só aparece quando o primeiro lançamento do espaço vem antes do período anterior (`period.comparable` em `/api/spending/explore`); sem isso, a tela diz por quê. Os ajustes de fatura ficam numa linha abaixo das barras (`BillNotes`), e os relatórios continuam com `BillMarker`. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
 
 ## Transações
 
 A tela fica em `src/app/transactions/page.tsx` e os componentes em `src/components/transactions/`.
 
-- O estado dos filtros é o endereço. `filters.ts` lê e escreve `categoryId`, `type`, `origin`, `isFixed`, `isInstallment`, `month`, `year`, `startDate`, `endDate`, `search`, `tag`, `minAmount` e `maxAmount`. `new=true` abre o formulário.
-- A API aplica todos os filtros, menos `search`. A busca roda na tela para ignorar maiúsculas e acentos.
+- O estado dos filtros é o endereço. `filters.ts` lê e escreve `categoryId`, `type`, `origin`, `isFixed`, `isInstallment`, `month`, `year`, `startDate`, `endDate`, `search`, `scope`, `tag`, `minAmount` e `maxAmount`. `new=true` abre o formulário.
+- Com `search`, a busca cobre todo o histórico até hoje: a tela manda `search` e `until` para `GET /api/transactions`, que lê só id e descrição dos lançamentos visíveis, casa sem acento e sem maiúsculas, também pelo nome legível (`src/lib/transaction-search.ts`), e devolve só os que casaram. `scope=period` volta ao mês ou ao intervalo, onde a busca roda na lista já carregada.
+- Compra provisória do cartão sem nome (`awaitsBankName` em `ledger.ts`) aparece como pendente do banco e fica fora da revisão.
 - `categoryId=uncategorized` liga a revisão: cada linha traz as categorias mais prováveis, calculadas em `ledger.ts` a partir dos últimos três meses.
 - `useTransactions` troca a categoria na tela antes de gravar e desfaz se a gravação falhar.
 - Cada dia usa `content-visibility: auto`, então os dias fora da tela não são desenhados.

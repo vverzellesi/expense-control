@@ -28,14 +28,14 @@ import {
   categoryByMerchant,
   comparisonItems,
   dayAndMonth,
-  differenceLabel,
   earlierMonths,
   ExploreError,
   highestMonth,
   loadExplore,
   merchantSummary,
+  monthlyAverage,
+  periodLabels,
   previousAverage,
-  previousLabel,
   titleMonth,
   type ExploreData,
   type SpendingItem,
@@ -44,12 +44,17 @@ import { SpendingHeader } from "./SpendingHeader";
 import { SpendingHero, type Fact } from "./SpendingHero";
 import { SpendingItems } from "./SpendingItems";
 import { TransactionPanel } from "./TransactionPanel";
-import { parseView, transactionsHref, viewHref, type GroupBy, type SpendingView } from "./view";
+import { parseView, transactionsHref, viewHref, type GroupBy, type Span, type SpendingView } from "./view";
 
 const GROUPS = [
   { value: "category", label: "Categoria" },
   { value: "merchant", label: "Estabelecimento" },
   { value: "origin", label: "Conta" },
+] as const;
+const SPANS = [
+  { value: "month", label: "Mês" },
+  { value: "12m", label: "12 meses" },
+  { value: "year", label: "Ano" },
 ] as const;
 const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ value, label }) => [value, label])) as Record<GroupBy, string>;
 const VISIBLE_MERCHANTS = 10;
@@ -60,11 +65,29 @@ const linkClass =
 
 type State = { data: ExploreData | null; errorStatus: number | null; loading: boolean };
 
-function averageFact({ result }: ExploreData): Fact[] {
-  const average = previousAverage(result.series);
+function averageFact(data: ExploreData): Fact[] {
+  if (data.view.span !== "month") {
+    const average = monthlyAverage(data);
+    if (!average) return [];
+    const label = average.months === data.bars.length ? "Média mensal" : `Média mensal, ${average.months} meses`;
+    return [{ label, value: <Money value={average.value} currency={false} /> }];
+  }
+  const average = previousAverage(data.result.series);
   if (!average) return [];
   const label = average.months === 1 ? "Mês anterior" : `Média de ${average.months} meses`;
   return [{ label, value: <Money value={average.value} currency={false} /> }];
+}
+
+function highestFact({ bars }: ExploreData): Fact[] {
+  const highest = highestMonth(bars);
+  if (!highest) return [];
+  const value = (
+    <>
+      {monthName(highest)}
+      {bars.some(({ year }) => year !== highest.year) && ` de ${highest.year}`}, <Money value={highest.value} currency={false} />
+    </>
+  );
+  return [{ label: "Maior mês", value }];
 }
 
 export function ExploreSpending() {
@@ -82,12 +105,12 @@ export function ExploreSpending() {
   const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
   const openedHere = useRef(false);
 
-  const { period, categoryId, merchant, groupBy, transactionId } = view;
+  const { period, span, categoryId, merchant, groupBy, transactionId } = view;
   useEffect(() => {
     const controller = new AbortController();
     setState((current) => ({ ...current, errorStatus: null, loading: true }));
     loadExplore(
-      { period: { month: period.month, year: period.year }, categoryId, merchant, groupBy, transactionId: null },
+      { period: { month: period.month, year: period.year }, span, categoryId, merchant, groupBy, transactionId: null },
       today,
       controller.signal
     )
@@ -98,7 +121,7 @@ export function ExploreSpending() {
         setState({ data: null, errorStatus: error instanceof ExploreError ? error.status : 0, loading: false });
       });
     return () => controller.abort();
-  }, [period.month, period.year, categoryId, merchant, groupBy, today, version]);
+  }, [period.month, period.year, span, categoryId, merchant, groupBy, today, version]);
 
   useEffect(() => {
     fetch("/api/categories")
@@ -119,7 +142,15 @@ export function ExploreSpending() {
       : null;
 
   const go = (next: Partial<SpendingView>) => router.push(viewHref({ ...view, ...next }), { scroll: false });
-  const selectMonth = (next: MonthValue) => go({ period: next, transactionId: null });
+  const changePeriod = (next: MonthValue) => go({ period: next, transactionId: null });
+  // No recorte de 12 meses ou ano, a barra abre aquele mês.
+  const selectMonth = (next: MonthValue) => go({ period: next, span: "month", transactionId: null });
+  const changeSpan = (next: Span) => {
+    // O ano em andamento e os 12 meses terminam, no máximo, no mês atual.
+    const clamped = next !== "month" && (period.year > today.year || (period.year === today.year && period.month > today.month));
+    go({ span: next, period: clamped ? today : period, transactionId: null });
+  };
+  const periodName = data ? periodLabels(data).shortName : monthName(period);
   const reload = () => setVersion((value) => value + 1);
 
   function openTransaction(id: string) {
@@ -162,7 +193,7 @@ export function ExploreSpending() {
     setCorrection({
       entries: items.map(({ id, date }) => ({ id, date })),
       name: first.purchase.merchant,
-      monthLabel: monthName(period),
+      monthLabel: periodName,
       currentCategoryId: first.purchase.categoryId,
       keyword: ruleKeyword(first.description, first.purchase.kind === "refund"),
     });
@@ -172,7 +203,7 @@ export function ExploreSpending() {
     setCorrection({
       entries: [{ id: transaction.id, date: item?.date }],
       name: item?.purchase.merchant ?? transaction.description,
-      monthLabel: monthName(period),
+      monthLabel: periodName,
       currentCategoryId: transaction.categoryId,
       keyword: ruleKeyword(transaction.description, transaction.type === "INCOME"),
     });
@@ -189,9 +220,11 @@ export function ExploreSpending() {
         title={merchant ?? (categoryId ? categoryName : "Explorar gastos")}
         trail={trail}
         period={period}
-        onPeriodChange={selectMonth}
+        span={span}
+        onPeriodChange={changePeriod}
         max={today}
       />
+      <SegmentedControl label="Período" options={SPANS} value={span} onChange={changeSpan} className="mt-2 md:mt-6" />
 
       {state.errorStatus !== null ? (
         <div role="alert" className="pt-8">
@@ -257,7 +290,7 @@ export function ExploreSpending() {
         transactionId={transactionId}
         version={version}
         items={data ? [...data.items, ...data.scheduledItems] : []}
-        monthLabel={monthName(period)}
+        monthLabel={periodName}
         merchantHref={merchant ? null : (name) => viewHref({ ...view, merchant: name, transactionId: null })}
         canEdit={permissions.canEditTransactions}
         onOpen={openTransaction}
@@ -288,11 +321,16 @@ function LoadingSpending() {
   );
 }
 
-function EmptyMonth({ period }: { period: MonthValue }) {
+function EmptyMonth({ data }: { data: ExploreData }) {
+  const { view } = data;
+  const title =
+    view.span === "month"
+      ? `Nenhum gasto em ${monthName(view.period)} de ${view.period.year}`
+      : `Nenhum gasto ${periodLabels(data).inPeriod}`;
   return (
     <EmptyState
-      title={`Nenhum gasto em ${monthName(period)} de ${period.year}`}
-      description="Escolha outro mês nas barras ou traga os lançamentos que faltam."
+      title={title}
+      description={view.span === "month" ? "Escolha outro mês nas barras ou traga os lançamentos que faltam." : "Escolha outro período ou traga os lançamentos que faltam."}
       action={
         <Button asChild variant="outline" className="min-h-11 md:min-h-9">
           <Link href="/import">Importar lançamentos</Link>
@@ -310,13 +348,16 @@ interface LevelProps {
 type IconFor = (categoryId: string | undefined, name?: string) => React.ReactNode;
 
 interface SpendingComparisonProps extends Omit<ComparisonListProps, "previousLabel" | "differenceLabel" | "sameLabel"> {
-  result: ExploreData["result"];
+  data: ExploreData;
   /** Mostra os dez primeiros até a pessoa pedir o resto. */
   limited: boolean;
 }
 
-function SpendingComparison({ items, result, limited, ...props }: SpendingComparisonProps) {
+function SpendingComparison({ items, data, limited, ...props }: SpendingComparisonProps) {
   const [showAll, setShowAll] = useState(false);
+  const labels = periodLabels(data);
+  // Sem o período anterior completo, a marca e a diferença enganariam.
+  const comparable = data.result.period.comparable;
   const visible = limited && !showAll ? items.slice(0, VISIBLE_MERCHANTS) : items;
   const hidden = items.length - visible.length;
 
@@ -324,8 +365,8 @@ function SpendingComparison({ items, result, limited, ...props }: SpendingCompar
     <>
       <ComparisonList
         items={visible}
-        previousLabel={previousLabel(result.period)}
-        differenceLabel={differenceLabel(result.period)}
+        previousLabel={comparable ? labels.legend : undefined}
+        differenceLabel={labels.difference}
         sameLabel="igual"
         {...props}
       />
@@ -353,30 +394,14 @@ function SpendingList({
   iconFor: IconFor;
   onGroupBy: (value: SpendingView["groupBy"]) => void;
 }) {
-  const { result, bars, view, items } = data;
+  const { result, view, items } = data;
   const byMerchant = view.groupBy === "merchant";
   const merchantCategories = byMerchant ? categoryByMerchant(items) : null;
   const rows = comparisonItems(data).map((row) => {
     if (view.groupBy === "origin") return row;
     return { ...row, icon: merchantCategories ? iconFor(merchantCategories.get(row.id)) : iconFor(row.id, row.name) };
   });
-  const highest = highestMonth(bars);
-  const facts: Fact[] = [
-    ...averageFact(data),
-    ...(highest
-      ? [
-          {
-            label: "Maior mês",
-            value: (
-              <>
-                {monthName(highest)}, <Money value={highest.value} currency={false} />
-              </>
-            ),
-          },
-        ]
-      : []),
-    { label: "Lançamentos", value: result.count },
-  ];
+  const facts: Fact[] = [...averageFact(data), ...highestFact(data), { label: "Lançamentos", value: result.count }];
 
   return (
     <>
@@ -391,13 +416,13 @@ function SpendingList({
             key={view.groupBy}
             items={rows}
             limited={byMerchant}
-            result={result}
+            data={data}
             nameLabel={GROUP_LABELS[view.groupBy]}
             countLabel="Lançamentos"
             total={result.comparison.current}
           />
         ) : (
-          <EmptyMonth period={view.period} />
+          <EmptyMonth data={data} />
         )}
       </section>
       <div className="mt-6 border-t pt-2">
@@ -417,13 +442,15 @@ function CategoryDetail({
   onSelectMonth,
   onOpen,
 }: LevelProps & { categoryId: string; categoryName: string; onOpen: (id: string) => void }) {
-  const { result, items, overall, view } = data;
+  const { result, items, overall, view, range } = data;
+  const labels = periodLabels(data);
   const rows = comparisonItems(data);
   const change = biggestChange(result.rows as ExploreGroupRow[]);
   const share = overall && overall > 0 ? Math.round((result.comparison.current / overall) * 100) : null;
   const facts: Fact[] = [
     ...(share !== null ? [{ label: "Parte do total", value: `${share}%` }] : []),
     ...averageFact(data),
+    ...(view.span !== "month" ? highestFact(data) : []),
     { label: "Lançamentos", value: items.length },
   ];
   const needsReview = categoryId === UNCATEGORIZED_ID && items.length > 0;
@@ -436,7 +463,7 @@ function CategoryDetail({
         facts={facts}
         note={
           needsReview ? (
-            <Link href={transactionsHref(view.period, { categoryId: UNCATEGORIZED_ID })} className="font-medium text-warning hover:underline">
+            <Link href={transactionsHref(range ?? view.period, { categoryId: UNCATEGORIZED_ID })} className="font-medium text-warning hover:underline">
               Revisar em Transações
             </Link>
           ) : (
@@ -448,19 +475,19 @@ function CategoryDetail({
       />
       {rows.length === 0 && items.length === 0 ? (
         <div className="pt-5 md:pt-7">
-          <EmptyMonth period={view.period} />
+          <EmptyMonth data={data} />
         </div>
       ) : (
         <div className="grid gap-7 pt-5 md:pt-7 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-14">
           <section className="min-w-0">
             <h2 className="section-title mb-1.5 flex h-7 items-center">Estabelecimentos</h2>
-            <SpendingComparison items={rows} limited result={result} nameLabel="Estabelecimento" showShare={false} />
+            <SpendingComparison items={rows} limited data={data} nameLabel="Estabelecimento" showShare={false} />
           </section>
           <section className="min-w-0">
             <div className="mb-1.5 flex h-7 items-center justify-between gap-4">
               <h2 className="section-title">Lançamentos</h2>
               {items.length > VISIBLE_ITEMS && (
-                <Link href={transactionsHref(view.period, { categoryId })} className={linkClass}>
+                <Link href={transactionsHref(range ?? view.period, { categoryId })} className={linkClass}>
                   Ver os {items.length}
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -473,7 +500,7 @@ function CategoryDetail({
                 onOpen={onOpen}
               />
             ) : (
-              <p className="border-t py-3 text-muted-foreground">Nenhum lançamento em {monthName(view.period)}.</p>
+              <p className="border-t py-3 text-muted-foreground">Nenhum lançamento {labels.inPeriod}.</p>
             )}
           </section>
         </div>
@@ -498,11 +525,12 @@ function MerchantDetail({
   onCorrect: (items: SpendingItem[]) => void;
 }) {
   const { result, items, view } = data;
+  const labels = periodLabels(data);
   const { count, average, last } = merchantSummary(items);
   const categories = Array.from(
     new Map(items.map(({ purchase }) => [purchase.categoryId, purchase.categoryName])).entries()
   );
-  const earlier = earlierMonths(result);
+  const earlier = view.span === "month" ? earlierMonths(result) : [];
   const facts: Fact[] = [
     { label: "Compras", value: count },
     ...(average !== null ? [{ label: "Valor médio", value: <Money value={average} currency={false} /> }] : []),
@@ -523,13 +551,13 @@ function MerchantDetail({
         <section className="min-w-0">
           <h2 className="section-title mb-1.5 flex h-7 items-center">Lançamentos</h2>
           <div className="flex h-9 items-center justify-between gap-4 border-t text-[13px] font-medium text-muted-foreground">
-            <h3>{titleMonth(view.period)}</h3>
+            <h3>{labels.title}</h3>
             <Money value={result.total} currency={false} />
           </div>
           {items.length > 0 ? (
             <SpendingItems items={items} until={result.period.comparisonEndDate} showWeekday onOpen={onOpen} />
           ) : (
-            <p className="border-t py-3 text-muted-foreground">Nenhum lançamento neste mês.</p>
+            <p className="border-t py-3 text-muted-foreground">Nenhum lançamento {labels.inPeriod}.</p>
           )}
           {earlier.map(({ value, ...month }) => (
             <Link
@@ -561,7 +589,7 @@ function MerchantDetail({
                         {name}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {inCategory} {inCategory === 1 ? "lançamento" : "lançamentos"} em {monthName(view.period)}
+                        {inCategory} {inCategory === 1 ? "lançamento" : "lançamentos"} {labels.inPeriod}
                       </span>
                     </span>
                   </li>

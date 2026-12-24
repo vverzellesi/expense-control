@@ -1,4 +1,4 @@
-import { monthName, compareMonths, type ComparisonItem, type MonthValue } from "@/components/common";
+import { monthName, compareMonths, shiftMonth, type ComparisonItem, type MonthValue } from "@/components/common";
 import type { BillFlags } from "./BillMarker";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import type {
@@ -8,7 +8,7 @@ import type {
   ExplorePurchaseRow,
   ExploreResult,
 } from "@/lib/spending-views/explore";
-import { seriesEnd, transactionsHref, viewHref, type SpendingView } from "./view";
+import { seriesEnd, spanRange, transactionsHref, viewHref, type DayRange, type SpendingView } from "./view";
 
 export interface MonthTotal extends MonthValue {
   value: number;
@@ -21,8 +21,10 @@ export interface SpendingItem extends ExploreEntry {
 export interface ExploreData {
   view: SpendingView;
   result: ExploreResult;
-  /** Doze meses, com o mês em andamento até hoje. */
+  /** No mês, doze meses, com o mês em andamento até hoje. Em 12 meses e ano, os meses do recorte. */
   bars: (MonthTotal & BillFlags)[];
+  /** Primeiro e último dia do recorte de 12 meses ou ano. null no mês. */
+  range: DayRange | null;
   /** Lançamentos do período, do mais recente ao mais antigo. Vazio na lista por categoria ou conta. */
   items: SpendingItem[];
   scheduledItems: SpendingItem[];
@@ -37,7 +39,7 @@ export class ExploreError extends Error {
 }
 
 interface ExploreQuery {
-  period: MonthValue;
+  period: MonthValue | DayRange;
   level: ExploreLevel;
   seriesMonths: number;
   categoryId?: string | null;
@@ -45,12 +47,13 @@ interface ExploreQuery {
 }
 
 async function fetchExplore(query: ExploreQuery, signal?: AbortSignal): Promise<ExploreResult> {
-  const params = new URLSearchParams({
-    month: String(query.period.month),
-    year: String(query.period.year),
-    level: query.level,
-    seriesMonths: String(query.seriesMonths),
-  });
+  const params = new URLSearchParams(
+    "startDate" in query.period
+      ? { startDate: query.period.startDate, endDate: query.period.endDate }
+      : { month: String(query.period.month), year: String(query.period.year) }
+  );
+  params.set("level", query.level);
+  params.set("seriesMonths", String(query.seriesMonths));
   if (query.categoryId) params.set("categoryId", query.categoryId);
   if (query.merchant) params.set("merchant", query.merchant);
   const response = await fetch(`/api/spending/explore?${params}`, { signal });
@@ -70,13 +73,34 @@ export async function loadExplore(
   today: MonthValue,
   signal?: AbortSignal
 ): Promise<ExploreData> {
-  const { period, categoryId, merchant, groupBy } = view;
+  const { period, span, categoryId, merchant, groupBy } = view;
   const filters = { categoryId, merchant };
   const level = merchant ? "transaction" : categoryId ? "merchant" : groupBy;
-  const end = seriesEnd(period, today);
-  const endsHere = compareMonths(end, period) === 0;
   const needsItems = !merchant && (categoryId !== null || groupBy === "merchant");
 
+  if (span !== "month") {
+    // As barras são os próprios meses do recorte, então a soma delas é o total.
+    const range = spanRange(view, today);
+    const seriesMonths = compareMonths(monthOf(range.endDate), monthOf(range.startDate)) + 1;
+    const [result, purchases, overall] = await Promise.all([
+      fetchExplore({ period: range, level, seriesMonths, ...filters }, signal),
+      needsItems ? fetchExplore({ period: range, level: "transaction", seriesMonths: 0, ...filters }, signal) : null,
+      categoryId && !merchant ? fetchExplore({ period: range, level: "category", seriesMonths: 0 }, signal) : null,
+    ]);
+    const detail = purchases ?? result;
+    return {
+      view,
+      result,
+      range,
+      bars: result.series.map(({ total, ...month }) => ({ ...month, value: total })),
+      items: itemsOf(detail),
+      scheduledItems: itemsOf(detail, detail.scheduledRows ?? []),
+      overall: overall?.comparison.current ?? null,
+    };
+  }
+
+  const end = seriesEnd(period, today);
+  const endsHere = compareMonths(end, period) === 0;
   const [result, series, purchases, overall] = await Promise.all([
     // Sete meses bastam para a média dos seis anteriores quando as barras vêm à parte.
     fetchExplore({ period, level, seriesMonths: endsHere ? 12 : 7, ...filters }, signal),
@@ -88,6 +112,7 @@ export async function loadExplore(
   return {
     view,
     result,
+    range: null,
     bars: (series ?? result).series.map(({ total, ...month }) => ({ ...month, value: total })),
     items: itemsOf(detail),
     scheduledItems: itemsOf(detail, detail.scheduledRows ?? []),
@@ -112,6 +137,110 @@ export function totalLabel({ status, comparisonEndDate }: ExploreResult["period"
   const name = monthName(monthOf(comparisonEndDate));
   if (status === "current") return `Gasto até hoje, ${dayOf(comparisonEndDate)} de ${name}`;
   return status === "future" ? `Já lançado para ${name}` : `Gasto em ${name}`;
+}
+
+/** Os textos que mudam com o recorte: mês, 12 meses ou ano. */
+export interface PeriodLabels {
+  /** Acima do número principal. */
+  total: string;
+  /** Fecha "a mais que ...": "em novembro até o dia 23", "nos 12 meses anteriores", "em 2025". */
+  comparison: string;
+  /** Legenda da marca nas listas. */
+  legend: string;
+  /** Título da coluna de diferença. */
+  difference: string;
+  /** Fecha "Nenhum lançamento ...": "em dezembro", "nos 12 meses", "em 2026". */
+  inPeriod: string;
+  /** Usado depois de "em", como em "3 lançamentos em dezembro". */
+  shortName: string;
+  /** Cabeçalho da lista de lançamentos. */
+  title: string;
+  /** Fecha "Sem comparação com ...". */
+  previousName: string;
+}
+
+const abbreviation = (month: MonthValue) => monthName(month).slice(0, 3) + ".";
+
+/** "jan. a dez. de 2026" ou "fev. de 2025 a jan. de 2026". */
+export function rangeName(start: MonthValue, end: MonthValue): string {
+  return start.year === end.year
+    ? `${abbreviation(start)} a ${abbreviation(end)} de ${end.year}`
+    : `${abbreviation(start)} de ${start.year} a ${abbreviation(end)} de ${end.year}`;
+}
+
+export function periodLabels({ view, result }: Pick<ExploreData, "view" | "result">): PeriodLabels {
+  const { period } = result;
+  const current = period.status === "current";
+  const today = `${dayOf(period.comparisonEndDate)} de ${monthName(monthOf(period.comparisonEndDate))}`;
+  if (view.span === "12m") {
+    const [start, end] = [monthOf(period.startDate), monthOf(period.endDate)];
+    const before = monthOf(period.previousEndDate);
+    return {
+      total: current ? `Gasto de ${abbreviation(start)} de ${start.year} até hoje, ${today}` : `Gasto de ${rangeName(start, end)}`,
+      comparison: current
+        ? `nos 12 meses anteriores, até ${dayOf(period.previousEndDate)} de ${abbreviation(before)} de ${before.year}`
+        : "nos 12 meses anteriores",
+      legend: "12 meses anteriores",
+      difference: "Contra anterior",
+      inPeriod: "nos 12 meses",
+      shortName: "12 meses",
+      title: capitalize(rangeName(start, end)),
+      previousName: "os 12 meses anteriores",
+    };
+  }
+  if (view.span === "year") {
+    const year = Number(period.startDate.slice(0, 4));
+    const until = `${dayOf(period.previousEndDate)} de ${monthName(monthOf(period.previousEndDate))}`;
+    return {
+      total: current ? `Gasto em ${year} até hoje, ${today}` : `Gasto em ${year}`,
+      comparison: current ? `em ${year - 1} até ${until}` : `em ${year - 1}`,
+      legend: current ? `${year - 1} até ${dayOf(period.previousEndDate)} de ${abbreviation(monthOf(period.previousEndDate))}` : String(year - 1),
+      difference: `Contra ${year - 1}`,
+      inPeriod: `em ${year}`,
+      shortName: String(year),
+      title: String(year),
+      previousName: String(year - 1),
+    };
+  }
+  return {
+    total: totalLabel(period),
+    comparison: `em ${previousLabel(period)}`,
+    legend: previousLabel(period),
+    difference: differenceLabel(period),
+    inPeriod: `em ${monthName(view.period)}`,
+    shortName: monthName(view.period),
+    title: titleMonth(view.period),
+    previousName: monthName(shiftMonth(view.period, -1)),
+  };
+}
+
+/** Mês do primeiro lançamento, ou null quando a resposta não diz. */
+export function dataStartMonth({ period }: ExploreResult): MonthValue | null {
+  return period.dataStartDate ? monthOf(period.dataStartDate) : null;
+}
+
+/** Por que não há comparação, quando o período anterior não está todo no histórico. */
+export function noComparisonReason(data: Pick<ExploreData, "view" | "result">): string | null {
+  if (data.result.period.comparable) return null;
+  const start = dataStartMonth(data.result);
+  const { previousName } = periodLabels(data);
+  return start
+    ? `Sem comparação com ${previousName}, porque os lançamentos começam em ${monthName(start)} de ${start.year}.`
+    : `Sem lançamentos anteriores para comparar.`;
+}
+
+/** Meses do recorte que estão dentro do histórico. */
+export function coveredMonths({ result, bars }: Pick<ExploreData, "result" | "bars">): number {
+  const start = dataStartMonth(result);
+  return start ? bars.filter((bar) => compareMonths(bar, start) >= 0).length : bars.length;
+}
+
+/** Total do recorte dividido pelos meses cobertos pelo histórico. */
+export function monthlyAverage(data: Pick<ExploreData, "result" | "bars">): { value: number; months: number } | null {
+  const months = coveredMonths(data);
+  if (months === 0) return null;
+  const cents = data.bars.reduce((sum, bar) => sum + Math.round(bar.value * 100), 0);
+  return { value: Math.round(cents / months) / 100, months };
 }
 
 /** Média dos seis meses anteriores, sem contar os vazios antes do primeiro gasto. */

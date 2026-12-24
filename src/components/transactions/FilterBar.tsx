@@ -101,7 +101,7 @@ export function FilterBar({ filters, onChange, categories, origins, moreCount, o
           enterKeyHint="search"
           autoComplete="off"
           aria-label="Buscar lançamento"
-          placeholder="Buscar lançamento"
+          placeholder="Buscar em todo o histórico"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onKeyDown={(event) => {

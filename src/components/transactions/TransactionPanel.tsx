@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, parseDateLocal } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
-import { canCategorize, dayOf, displayName, installmentLabel, isInstallment, needsReview, parseTags, totalsOf } from "./ledger";
+import { awaitsBankName, canCategorize, dayOf, displayName, installmentLabel, isInstallment, needsReview, parseTags, totalsOf } from "./ledger";
 
 const KIND = { EXPENSE: "Saída", INCOME: "Entrada", TRANSFER: "Transferência" } as const;
 const SIMILAR_LIMIT = 8;
@@ -101,6 +101,12 @@ function OpenPanel({
         className={cn("block", type === "TRANSFER" && "text-muted-foreground")}
       />
       <p className="mt-0.5 break-words text-[15px] font-medium leading-5">{displayName(transaction)}</p>
+      {displayName(transaction) !== transaction.description && (
+        <p className="mt-0.5 break-words text-[13px] leading-[18px] text-muted-foreground">
+          <span className="sr-only">Descrição do banco: </span>
+          {transaction.description}
+        </p>
+      )}
 
       <dl className="mb-6 mt-4 text-sm">
         <Fact label="Data">
@@ -112,7 +118,11 @@ function OpenPanel({
           })}
         </Fact>
         <Fact label="Conta">{transaction.origin}</Fact>
-        {canCategorize(transaction) && (
+        {awaitsBankName(transaction) ? (
+          <Fact label="Categoria">
+            <span className="text-muted-foreground">Pendente do banco</span>
+          </Fact>
+        ) : canCategorize(transaction) && (
           <Fact label="Categoria">
             {canEdit ? (
               <Select

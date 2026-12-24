@@ -5,6 +5,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 const permissions = vi.hoisted(() => ({ canEditTransactions: true, canViewIncomes: true, loading: false }));
 vi.mock("@/lib/hooks/useSpacePermissions", () => ({ useSpacePermissions: () => permissions }));
 vi.mock("@/lib/hooks", () => ({ useScrollLock: () => {}, useMediaQuery: () => false }));
+vi.mock("@/lib/merchant-display", () => {
+  const isUnnamedCardPurchase = (description: string) => description.startsWith("Compra a Vista");
+  return {
+    isUnnamedCardPurchase,
+    merchantLabel: (description: string) => (isUnnamedCardPurchase(description) ? "Compra no cartão, nome pendente" : description),
+  };
+});
 
 // Como no Next, useSearchParams acompanha pushState, replaceState e o botão voltar.
 const address = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
@@ -315,5 +322,71 @@ describe("/transactions: painel", () => {
       fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
+  });
+});
+
+describe("/transactions: busca no histórico", () => {
+  const older = { ...base, id: "5", description: "Taxi Aeroporto", amount: -45, date: "2025-11-20T15:00:00.000Z" };
+
+  it("a partir de qualquer mês, mostra o total histórico sem trocar de mês", async () => {
+    const fetchMock = mockApi([taxi, older]);
+    open("month=3&year=2026");
+    await screen.findByText("Táxi");
+    fireEvent.change(screen.getByLabelText("Buscar lançamento"), { target: { value: "taxi" } });
+    await waitFor(() => expect(lastQuery(fetchMock)).toMatch(/^\/api\/transactions\?search=taxi&until=\d{4}-\d{2}-\d{2}$/));
+    const summary = await screen.findByRole("region", { name: "Resultado da busca" });
+    expect(summary).toHaveTextContent("Gasto com “taxi” em todo o histórico, até hoje");
+    expect(summary).toHaveTextContent(/R\$\s?75,00/);
+    expect(summary).toHaveTextContent(/2 lançamentos · média de R\$\s?37,50 por mês com gasto, em 2 meses · desde novembro de 2025/);
+    expect(screen.getByRole("heading", { name: /^Março de 2026/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Novembro de 2025/ })).toBeInTheDocument();
+    expect(window.location.search).toBe("?month=3&year=2026&search=taxi");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Só março" }));
+    await waitFor(() => expect(lastQuery(fetchMock)).toBe("/api/transactions?startDate=2026-03-01&endDate=2026-03-31"));
+    expect(window.location.search).toBe("?month=3&year=2026&search=taxi&scope=period");
+    expect(screen.queryByRole("region", { name: "Resultado da busca" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpar busca" }));
+    await waitFor(() => expect(window.location.search).toBe("?month=3&year=2026"));
+    expect(screen.queryByRole("radio", { name: "Todo o histórico" })).toBeNull();
+  });
+
+  it("explica quando nada casa no histórico", async () => {
+    mockApi([]);
+    open("month=3&year=2026&search=xyz");
+    expect(await screen.findByText("Nada com “xyz” em todo o histórico")).toBeInTheDocument();
+  });
+});
+
+describe("/transactions: compras ainda sem nome", () => {
+  const unnamed = {
+    ...base, id: "6", description: "Compra a Vista sem Juros MasterCard", amount: -42,
+    pluggyLinks: [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }],
+  };
+
+  it("mostra como pendente do banco e não pede categoria", async () => {
+    mockApi([bakery, unnamed]);
+    open();
+    expect(await screen.findByText("Compra no cartão, nome pendente")).toBeInTheDocument();
+    expect(row("6")).toHaveTextContent("Pendente do banco");
+    expect(within(row("6")!).queryByRole("button", { name: /Escolher categoria/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Revisar 1 sem categoria" })).toBeInTheDocument();
+  });
+
+  it("a revisão trata só do que dá para categorizar e diz o que ficou de fora", async () => {
+    mockApi([unnamed]);
+    open("categoryId=uncategorized&type=EXPENSE&month=3&year=2026");
+    expect(await screen.findByText("Tudo revisado")).toBeInTheDocument();
+    expect(screen.getByText(/Uma compra no cartão ainda sem nome fica de fora até o banco confirmar/)).toBeInTheDocument();
+  });
+
+  it("no detalhe, mostra a descrição do banco", async () => {
+    mockApi([unnamed]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Compra no cartão/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Compra a Vista sem Juros MasterCard");
+    expect(dialog).toHaveTextContent("Pendente do banco");
   });
 });

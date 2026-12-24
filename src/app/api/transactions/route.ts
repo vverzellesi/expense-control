@@ -1,21 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { getAuthContext, handleApiError } from "@/lib/auth-utils";
 import { signedAmount } from "@/lib/transaction-amount";
 import { transactionFilter } from "@/lib/transaction-filter";
+import { searchMatcher } from "@/lib/transaction-search";
 import { parseDateLocal } from "@/lib/utils";
-import { addMonthsClamped } from "@/lib/date-utils";
+import { addMonthsClamped, parseDateBoundary } from "@/lib/date-utils";
+
+/**
+ * Filtro da listagem. A busca roda aqui, e não no banco, para ignorar acentos e casar
+ * com o nome legível sem migração: primeiro só id e descrição dos lançamentos que a
+ * pessoa pode ver, depois os completos dos que casaram. until (AAAA-MM-DD) corta o
+ * que vem depois do dia, para a busca no histórico não somar parcelas futuras.
+ */
+async function listFilter(ctx: Awaited<ReturnType<typeof getAuthContext>>, searchParams: URLSearchParams) {
+  const params = new URLSearchParams(searchParams);
+  const search = params.get("search")?.trim() ?? "";
+  params.delete("search");
+  const where: Prisma.TransactionWhereInput = transactionFilter(ctx, params);
+
+  const until = params.get("until");
+  if (until && /^\d{4}-\d{2}-\d{2}$/.test(until)) {
+    const end = new Date(parseDateBoundary(until).setHours(23, 59, 59, 999));
+    where.AND = [...((where.AND as Prisma.TransactionWhereInput[]) ?? []), { date: { lte: end } }];
+  }
+  if (!search) return where;
+
+  const matches = searchMatcher(search);
+  const candidates = await prisma.transaction.findMany({ where, select: { id: true, description: true } });
+  const ids = candidates.filter(({ description }) => matches(description)).map(({ id }) => id);
+  return { AND: [where, { id: { in: ids } }] };
+}
 
 export async function GET(request: NextRequest) {
   try {
     const ctx = await getAuthContext();
     const transactions = await prisma.transaction.findMany({
-      where: transactionFilter(ctx, request.nextUrl.searchParams),
+      where: await listFilter(ctx, request.nextUrl.searchParams),
       include: {
         category: true,
         categoryTag: true,
         installment: true,
         recurringExpense: true,
+        // Diz se a compra no cartão ainda é provisória.
+        pluggyLinks: { select: { creditKind: true, disposition: true, sourceStatus: true } },
       },
       orderBy: {
         date: "desc",
