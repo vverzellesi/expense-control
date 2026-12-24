@@ -95,8 +95,8 @@ flowchart TB
         CMH --> MBC["MonthlyBars com showValues"]
         CMP --> CML["CommitmentList: Todos, Fixas, Assinaturas, Parcelas"]
         CML --> CMR["CommitmentRow"]
-        CMP --> CMA["CommitmentsAside: para conferir, por tipo, terminam primeiro"]
-        CMP --> CMN["CalculationNotes"]
+        CMP --> CMA["CommitmentsAside: para conferir (parece já pago primeiro, depois por impacto), por tipo, terminam primeiro"]
+        CMP --> CMN["CalculationNotes: regras e faturas no caixa"]
         CMP --> CMD["CommitmentDetail (DetailPanel)"]
         CMP --> CMM["ManageMenu: /recurring e /installments"]
     end
@@ -197,7 +197,11 @@ flowchart TB
 
     subgraph PROJ["Projection"]
         PP["ProjectionPage"]
-        PP --> PC["ProjectionChart"]
+        PP --> PH["Sobra estimada do próximo mês, com a conta em uma frase"]
+        PP --> PT["Mês a mês: renda, fixas, parcelas, dia a dia e sobra"]
+        PP --> PE["Parcelamentos que terminam"]
+        PP --> PA["Mês atual, com o que já foi lançado"]
+        PP --> PN["Como a conta é feita"]
     end
 ```
 

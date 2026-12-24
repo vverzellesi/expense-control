@@ -49,6 +49,12 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
             <span>{formatCurrency(data.installmentsTotal)}</span>
           </div>
         )}
+        {data.dayToDayEstimate > 0 && (
+          <div className="flex justify-between gap-4">
+            <span className="text-muted-foreground">Dia a dia, estimativa:</span>
+            <span>{formatCurrency(data.dayToDayEstimate)}</span>
+          </div>
+        )}
         {data.simulationExpenses > 0 && (
           <div className="flex justify-between gap-4">
             <span className="text-foreground font-medium">Esta simulação:</span>
@@ -79,6 +85,7 @@ export function ImpactChart({ baseline, averageIncome, simulatedMonths }: Impact
     isOverBudget: "isOverBudget" in m ? (m as SimulatedMonth).isOverBudget : false,
     recurringExpenses: m.recurringExpenses,
     installmentsTotal: m.installmentsTotal,
+    dayToDayEstimate: m.dayToDayEstimate,
     averageIncome,
   }));
 
@@ -115,7 +122,7 @@ export function ImpactChart({ baseline, averageIncome, simulatedMonths }: Impact
 
         <Bar
           dataKey="currentExpenses"
-          name="Despesas atuais"
+          name="Gastos previstos"
           stackId="expenses"
           fill="hsl(var(--chart-compare))"
           radius={simulatedMonths ? [0, 0, 0, 0] : [4, 4, 0, 0]}

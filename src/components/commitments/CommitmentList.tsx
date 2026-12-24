@@ -3,10 +3,12 @@ import { formatCurrency } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { EmptyState, Money, monthName } from "@/components/common";
 import type { CommitmentsResponse, InstallmentCommitment } from "@/lib/commitments/types";
+import { merchantLabel } from "@/lib/merchant-display";
 import { CommitmentRow, GroupHeader } from "./CommitmentRow";
 import {
   alertFor,
   duplicateFor,
+  EXPECTED_LABEL,
   formatAmount,
   groupByDue,
   increaseFor,
@@ -78,8 +80,10 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
     <CommitmentRow
       key={item.key}
       date={shortDate(item.date)}
-      title={item.description}
-      description={item.isPaid ? describe(item) : `${describe(item)} · ${item.confirmed ? "Confirmado" : "Previsto"}`}
+      title={merchantLabel(item.description)}
+      description={
+        item.isPaid ? describe(item) : `${describe(item)} · ${item.estimate ?? (item.confirmed ? "Confirmado" : "Previsto")}`
+      }
       note={alertFor(item, data, today)}
       amount={item.amount}
       onClick={() => onSelect(item.source)}
@@ -111,7 +115,7 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
   return (
     <>
       {allRecorded && <p className="border-t py-3 text-muted-foreground">Tudo o que vencia em {monthText} já foi registrado.</p>}
-      {group("Sem lançamento", groups.overdue)}
+      {group(EXPECTED_LABEL, groups.overdue)}
       {group("Próximos 7 dias", groups.nextDays)}
       {group("Resto do mês", groups.later, adjustment.due)}
       {(paidCount > 0 || adjustment.paid !== 0) && (
@@ -167,7 +171,7 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
 
   const noteFor = (item: MonthItem | undefined, id: string, annual: number, last: string | null): Note => {
     if (month === data.currentMonth && data.forecast?.reviews.some(({ recurringId }) => recurringId === id)) {
-      return { text: "Em revisão", tone: "warning" };
+      return { text: "Parece já pago", tone: "warning" };
     }
     const alert = item && alertFor(item, data, today);
     if (alert) return alert;
@@ -239,7 +243,7 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
                     onChange: () => setSelection(checked ? selection.filter((id) => id !== recurring.id) : [...selection, recurring.id]),
                   } : undefined}
                   date={item && shortDate(item.date)}
-                  title={recurring.description}
+                  title={merchantLabel(recurring.description)}
                   description={
                     isSubscription
                       ? `Mensal · próxima em ${shortDate(recurring.nextChargeDate)}`
@@ -280,7 +284,7 @@ function InstallmentList({ data, month, items, onSelect }: CommitmentListProps) 
     <CommitmentRow
       key={item.id}
       date={shortDate(parcel.date)}
-      title={item.description}
+      title={merchantLabel(item.description)}
       description={`Parcela ${parcel.number} de ${item.totalInstallments} · até ${monthInText(item.endMonth, data.currentMonth)}`}
       note={{
         text: remainingFrom(item, month) > 0 ? `Faltam ${formatAmount(remainingFrom(item, month))}` : "Última registrada",
@@ -330,7 +334,7 @@ function UnlinkedList({ items, kind, month, onSelect }: Pick<CommitmentListProps
           <CommitmentRow
             key={item.key}
             date={shortDate(item.date)}
-            title={item.description}
+            title={merchantLabel(item.description)}
             description={KIND_LABEL[item.kind]}
             amount={item.amount}
             onClick={() => onSelect(item.source)}

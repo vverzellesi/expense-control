@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/ui/section";
+import { Section, SectionContent, SectionDescription, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { SimulationForm } from "@/components/simulator/SimulationForm";
 import { SimulationChips } from "@/components/simulator/SimulationChips";
@@ -13,6 +13,19 @@ import { RegisterPurchaseDialog } from "@/components/simulator/RegisterPurchaseD
 import { SimulatorActions } from "@/components/simulator/SimulatorActions";
 import { useToast } from "@/components/ui/use-toast";
 import type { Category, Simulation, SimulationData } from "@/types";
+
+/** A mesma base da Projeção, em uma frase. */
+function baseDescription({ estimate }: SimulationData): string {
+  const income =
+    estimate.income.source === "recurring"
+      ? "a renda das receitas recorrentes"
+      : estimate.income.source === "fixed"
+        ? "a renda das receitas fixas"
+        : "renda zero, porque não há receita que se repete";
+  return estimate.dayToDay.amount === null
+    ? `Fixas e parcelas contra ${income}. Ainda não há meses fechados suficientes para estimar o dia a dia, então ele fica de fora.`
+    : `Fixas, parcelas e dia a dia estimado contra ${income}, a mesma base da Projeção.`;
+}
 
 export default function SimuladorPage() {
   const [simulationData, setSimulationData] = useState<SimulationData | null>(null);
@@ -250,6 +263,9 @@ export default function SimuladorPage() {
       <Section>
         <SectionHeader>
           <SectionTitle>Impacto no fluxo mensal</SectionTitle>
+          {simulationData?.estimate && (
+            <SectionDescription>{baseDescription(simulationData)}</SectionDescription>
+          )}
         </SectionHeader>
         <SectionContent>
           {simulationData && (

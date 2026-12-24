@@ -27,7 +27,6 @@ export function CommitmentsHero({ data, month, onMonthChange }: CommitmentsHeroP
   const isCurrent = key === data.currentMonth;
   const totals = monthTotals(data, key);
   const name = monthName(month);
-  const review = isCurrent && data.forecast?.reviews.length ? data.forecast : null;
   const share = incomeShare(data, totals.total);
   const current = parseMonth(data.currentMonth);
   const difference = sumAmounts([totals.total, -monthTotals(data, data.currentMonth).total]);
@@ -39,16 +38,11 @@ export function CommitmentsHero({ data, month, onMonthChange }: CommitmentsHeroP
     >
       <div className="min-w-0">
         <p className="text-muted-foreground">
-          {isCurrent ? `Previsto até ${lastDayOf(month)} de ${name}` : `Já comprometido em ${name}`}
+          {isCurrent ? `Ainda vence até ${lastDayOf(month)} de ${name}` : `Já comprometido em ${name}`}
         </p>
         <p className="mb-1.5 mt-0.5 md:mb-2.5 md:mt-1">
           <Money value={isCurrent ? sumAmounts([totals.total, -totals.charged]) : totals.total} size="hero" />
         </p>
-        {review && (
-          <p className="mb-2 text-sm text-warning">
-            Com {review.reviews.length === 1 ? "o item" : "os itens"} em revisão, a previsão chega a <Money value={review.maximum} />.
-          </p>
-        )}
         <p className="text-pretty leading-[21px] text-muted-foreground">
           {share !== null && totals.total > 0 && (
             <>

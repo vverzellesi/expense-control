@@ -37,7 +37,7 @@ export function ImpactSummaryCards({ result, averageIncome }: ImpactSummaryCards
       >
         {tightest ? tightest.label : EMPTY}
       </Stat>
-      <Stat label="Comprometimento da renda" hint="da renda média mensal">
+      <Stat label="Comprometimento da renda" hint="da renda prevista por mês">
         {simulation ? (
           <>
             <span className="font-normal text-muted-foreground">

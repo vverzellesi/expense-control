@@ -1,5 +1,6 @@
 import type { Classification, RecurringKind } from "./classification";
 import type { DuplicateSubscription, PriceChange } from "./price-history";
+import type { FutureAmountMethod } from "./recurring-amount";
 
 /**
  * Resposta de GET /api/commitments. Valores em reais, positivos. Datas AAAA-MM-DD e meses
@@ -104,6 +105,9 @@ export interface RecurringCommitment {
   dayOfMonth: number;
   /** Última cobrança até hoje ou, sem cobrança em 12 meses, o valor do cadastro. */
   monthlyAmount: number;
+  /** Valor nos meses seguintes ao corrente (recurring-amount.ts). */
+  futureAmount: number;
+  futureMethod: FutureAmountMethod;
   annualAmount: number;
   lastChargeDate: string | null;
   /** Lançamentos vinculados a partir do mês corrente, com indicação dos já listados como parcelas. */
