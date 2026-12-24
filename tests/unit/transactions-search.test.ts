@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import type { Row } from "../../../../tests/mocks/memory-db";
+import type { Row } from "../mocks/memory-db";
 
 const { db, context } = vi.hoisted(() => ({
   db: {} as Record<string, Record<string, unknown>[]>,
@@ -8,7 +8,7 @@ const { db, context } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", async () => ({
-  default: (await import("../../../../tests/mocks/memory-db")).createMemoryPrisma(db),
+  default: (await import("../mocks/memory-db")).createMemoryPrisma(db),
 }));
 vi.mock("@/lib/auth-utils", async () => {
   const { SpacePermissions } = await import("@/lib/space-context");
@@ -25,7 +25,7 @@ vi.mock("@/lib/auth-utils", async () => {
   };
 });
 
-import { GET } from "./route";
+import { GET } from "@/app/api/transactions/route";
 
 const noon = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12);
 

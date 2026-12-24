@@ -1,6 +1,7 @@
 import { monthName, compareMonths, shiftMonth, type ComparisonItem, type MonthValue } from "@/components/common";
 import type { BillFlags } from "./BillMarker";
 import { UNCATEGORIZED_ID } from "@/lib/constants";
+import { merchantLabel } from "@/lib/merchant-display";
 import type {
   ExploreEntry,
   ExploreGroupRow,
@@ -291,9 +292,10 @@ export function categoryByMerchant(items: SpendingItem[]): Map<string, string> {
 }
 
 /** Linhas até hoje, com "Sem categoria" por último e levando à revisão. */
-export function comparisonItems({ view, result }: ExploreData): (ComparisonItem & { count: number })[] {
+export function comparisonItems({ view, result, range }: ExploreData): (ComparisonItem & { count: number })[] {
   const isCategory = result.level === "category";
-  return (result.rows as ExploreGroupRow[])
+  const scope = range ?? view.period;
+  const rows = (result.rows as ExploreGroupRow[])
     .filter(({ key, comparison, total }) => {
       if (isCategory && key === UNCATEGORIZED_ID) return total !== 0;
       return comparison.current !== 0 || comparison.previous !== 0;
@@ -304,10 +306,15 @@ export function comparisonItems({ view, result }: ExploreData): (ComparisonItem 
         b.comparison.current - a.comparison.current ||
         b.comparison.previous - a.comparison.previous
     )
-    .map(({ key, name, count, comparison }) => {
+  // Nome legível só para mostrar. Se dois estabelecimentos ficarem com o mesmo nome, eles
+  // mostram o nome de antes, para continuarem diferentes na lista.
+  const labelOf = (name: string) => (result.level === "merchant" ? merchantLabel(name) : name);
+  const labelCount = new Map<string, number>();
+  for (const { name } of rows) labelCount.set(labelOf(name), (labelCount.get(labelOf(name)) ?? 0) + 1);
+  return rows.map(({ key, name, count, comparison }) => {
       const item = {
         id: key,
-        name,
+        name: labelCount.get(labelOf(name))! > 1 ? name : labelOf(name),
         count,
         value: comparison.current,
         previous: comparison.previous === 0 ? null : comparison.previous,
@@ -317,10 +324,10 @@ export function comparisonItems({ view, result }: ExploreData): (ComparisonItem 
           ...item,
           previous: null,
           note: count > 0 ? `Revisar ${count} ${count === 1 ? "lançamento" : "lançamentos"}` : "Revisar lançamentos",
-          href: transactionsHref(view.period, { categoryId: UNCATEGORIZED_ID }),
+          href: transactionsHref(scope, { categoryId: UNCATEGORIZED_ID }),
         };
       }
-      if (result.level === "origin") return { ...item, href: transactionsHref(view.period, { origin: key }) };
+      if (result.level === "origin") return { ...item, href: transactionsHref(scope, { origin: key }) };
       return { ...item, href: viewHref({ ...view, [isCategory ? "categoryId" : "merchant"]: key, transactionId: null }) };
     });
 }

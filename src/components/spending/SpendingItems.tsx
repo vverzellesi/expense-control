@@ -1,4 +1,5 @@
 import { List, ListRow, Money } from "@/components/common";
+import { merchantLabel } from "@/lib/merchant-display";
 import { itemKind, shortDate, weekday, type SpendingItem } from "./explore-data";
 
 interface SpendingItemsProps {
@@ -17,7 +18,7 @@ export function SpendingItems({ items, showWeekday, until, onOpen }: SpendingIte
         <ListRow
           key={item.id}
           leading={shortDate(item.date)}
-          title={showWeekday ? weekday(item.date) : item.purchase.merchant}
+          title={showWeekday ? weekday(item.date) : merchantLabel(item.purchase.merchant)}
           description={[item.date > until && "Depois de hoje", item.pending && "Provisório", itemKind(item), item.purchase.origin]
             .filter(Boolean)
             .join(" · ")}

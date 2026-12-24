@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
 import { getBusinessToday } from "@/lib/date-utils";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
+import { merchantLabel } from "@/lib/merchant-display";
 import type { ExploreGroupRow } from "@/lib/spending-views/explore";
 import { cn } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
@@ -192,7 +193,7 @@ export function ExploreSpending() {
     const [first] = items;
     setCorrection({
       entries: items.map(({ id, date }) => ({ id, date })),
-      name: first.purchase.merchant,
+      name: merchantLabel(first.purchase.merchant),
       monthLabel: periodName,
       currentCategoryId: first.purchase.categoryId,
       keyword: ruleKeyword(first.description, first.purchase.kind === "refund"),
@@ -202,7 +203,7 @@ export function ExploreSpending() {
   function correctTransaction(transaction: Transaction, item: SpendingItem | undefined) {
     setCorrection({
       entries: [{ id: transaction.id, date: item?.date }],
-      name: item?.purchase.merchant ?? transaction.description,
+      name: merchantLabel(item?.purchase.merchant ?? transaction.description),
       monthLabel: periodName,
       currentCategoryId: transaction.categoryId,
       keyword: ruleKeyword(transaction.description, transaction.type === "INCOME"),
@@ -217,7 +218,7 @@ export function ExploreSpending() {
   return (
     <>
       <SpendingHeader
-        title={merchant ?? (categoryId ? categoryName : "Explorar gastos")}
+        title={merchant ? merchantLabel(merchant) : categoryId ? categoryName : "Explorar gastos"}
         trail={trail}
         period={period}
         span={span}
@@ -544,7 +545,7 @@ function MerchantDetail({
         data={data}
         size="detail"
         facts={facts}
-        barsLabel={`Gasto por mês em ${merchant}`}
+        barsLabel={`Gasto por mês em ${merchantLabel(merchant)}`}
         onSelectMonth={onSelectMonth}
       />
       <div className="grid gap-7 pt-5 md:pt-7 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-14">
