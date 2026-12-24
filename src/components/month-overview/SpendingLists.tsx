@@ -16,6 +16,7 @@ import type { MonthOverview } from "@/lib/spending-views/month";
 import { Block } from "./parts";
 import {
   categoryRows,
+  distinctLabels,
   previousLabel,
   reviewHref,
   spendingHref,
@@ -86,14 +87,15 @@ export function MerchantList({
   if (visible.length === 0) {
     return <EmptyState className="border-t" title="Nenhum estabelecimento neste período" />;
   }
+  const labels = distinctLabels(visible.map(({ name }) => name));
   return (
     <List>
-      {visible.map(({ key, name, count, total }) => (
+      {visible.map(({ key, name, count, total }, index) => (
         <ListRow
           key={key}
           href={spendingHref(period, { merchant: key })}
-          title={<span title={name}>{name}</span>}
-          description={plural(count, "lançamento", "lançamentos")}
+          title={<span title={name}>{labels[index].label}</span>}
+          description={[plural(count, "lançamento", "lançamentos"), labels[index].original].filter(Boolean).join(" · ")}
           value={<Money value={total} currency={false} />}
         />
       ))}

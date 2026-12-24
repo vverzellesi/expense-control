@@ -3,6 +3,7 @@ import { compareMonths, monthName, shiftMonth, type MonthValue } from "@/compone
 import type { CardStatementsResponse } from "@/lib/card-statements/types";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 import { MONTH_LABELS, UNCATEGORIZED_ID } from "@/lib/constants";
+import { merchantLabel } from "@/lib/merchant-display";
 import type { SpendingAlert } from "@/lib/spending-views/alerts";
 import type { ExploreGroupRow } from "@/lib/spending-views/explore";
 import type { CalendarOverview, MonthOverview } from "@/lib/spending-views/month";
@@ -316,7 +317,7 @@ export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertVi
       case "unusual":
         return [{
           ...base,
-          title: alert.merchant,
+          title: merchantLabel(alert.merchant),
           description: `Compra de ${formatCurrency(alert.transaction.amount)}. ${alert.categoryName} costuma somar ${formatCurrency(alert.categoryAverage)} por mês`,
           impactLabel: "acima da média",
           href: spendingHref(period, { merchant: alert.merchant }),
@@ -325,7 +326,7 @@ export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertVi
         const days = Array.from(new Set(alert.transactions.map(({ date }) => date).sort())).map((date) => String(Number(date.slice(8))));
         return [{
           ...base,
-          title: alert.merchant,
+          title: merchantLabel(alert.merchant),
           description: `${alert.count} cobranças iguais de ${formatCurrency(alert.amount)}, ${days.length > 1 ? "dias" : "dia"} ${listDays(days)}`,
           impactLabel: "talvez repetido",
           href: spendingHref(period, { merchant: alert.merchant }),
@@ -347,7 +348,7 @@ export function commitmentReviewViews(commitments: CommitmentsResponse | undefin
   const recurring = [...commitments.fixed, ...commitments.subscriptions];
   return reviews.map(({ recurringId, amount, method, recordedDate, recordedAmount }) => {
     const item = recurring.find(({ id }) => id === recurringId);
-    const title = item?.description ?? "Compromisso";
+    const title = item ? merchantLabel(item.description) : "Compromisso";
     const paid = method === "boleto" ? "boleto" : "lançamento";
     return {
       id: "review:" + recurringId,
@@ -366,4 +367,15 @@ export function checkViews(alerts: SpendingAlert[], period: MonthValue, commitme
   return [...alertViews(alerts, period), ...commitmentReviewViews(commitments)].sort(
     (a, b) => b.impact - a.impact || a.id.localeCompare(b.id)
   );
+}
+
+/**
+ * Nomes de exibição de uma lista. Se dois itens diferentes ficam com o mesmo nome, cada um
+ * leva o texto original para que dê para distinguir.
+ */
+export function distinctLabels(names: string[]): Array<{ label: string; original?: string }> {
+  const labels = names.map(merchantLabel);
+  const seen = new Map<string, number>();
+  labels.forEach((label) => seen.set(label, (seen.get(label) ?? 0) + 1));
+  return labels.map((label, index) => (seen.get(label)! > 1 ? { label, original: names[index] } : { label }));
 }

@@ -9,6 +9,7 @@ import {
   chartSeries,
   checkViews,
   companySplit,
+  distinctLabels,
   dueNotice,
   dueThisMonth,
   exploreUrl,
@@ -337,5 +338,25 @@ describe("vale conferir", () => {
     expect(views[1]).toMatchObject({ title: "Aluguel", impactLabel: "talvez já pago", href: "/compromissos", categoryName: "Moradia" });
     expect(views[1].description.replace(/\u00a0/g, " ")).toBe("Pode ser o boleto de R$ 2.400,00 de 05/12, já no gasto");
     expect(checkViews([budget(100)], december, undefined)).toHaveLength(1);
+  });
+});
+
+describe("nomes de exibição", () => {
+  it("diferencia nomes que ficam iguais com o texto original", () => {
+    expect(distinctLabels(["PAYPAL *LOJA X LOS ANGELES USA", "LOJA X", "Padaria Central"])).toEqual([
+      { label: "Loja X", original: "PAYPAL *LOJA X LOS ANGELES USA" },
+      { label: "Loja X", original: "LOJA X" },
+      { label: "Padaria Central" },
+    ]);
+  });
+
+  it("mostra o nome limpo no alerta e mantém o texto original no link", () => {
+    const merchant = "PAYPAL *LOJA X LOS ANGELES USA";
+    const [view] = alertViews([{
+      type: "unusual", id: "u", impact: 10, categoryId: "c", categoryName: "Compras", categoryColor: "#000",
+      categoryAverage: 5, merchant, transaction: { id: "t", description: merchant, amount: 15, date: "2026-12-10", origin: "Cartão" },
+    }], december);
+    expect(view.title).toBe("Loja X");
+    expect(view.href).toBe(spendingHref(december, { merchant }));
   });
 });

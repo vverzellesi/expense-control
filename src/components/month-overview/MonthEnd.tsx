@@ -7,6 +7,7 @@ import { Money } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { useApi, type ApiCache, type ApiState } from "@/hooks/useApi";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
+import { merchantLabel } from "@/lib/merchant-display";
 import type { CalendarOverview } from "@/lib/spending-views/month";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -138,7 +139,7 @@ export function MonthEnd({ overview, commitments, today, cache, showBill }: {
             {nextDue && (
               <>
                 {others > 0 && "Próximo: "}
-                {nextDue.title}, {dayMonth(nextDue.date)}
+                {merchantLabel(nextDue.title)}, {dayMonth(nextDue.date)}
                 {notice && <>, <span className="font-medium text-warning">{notice}</span></>}.
               </>
             )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { labels as segmentLabels } from "@/components/bill-composition/labels";
 import { DetailPanel, List, ListRow, Money, monthName } from "@/components/common";
+import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import type { BillEvidence, SpendingSegment } from "@/lib/spending";
 import type { CalendarOverview, MonthItem } from "@/lib/spending-views/month";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -14,25 +15,33 @@ import { monthQuery, shortDay, spendingHref } from "./view";
 
 const labels = { refund: "Estorno", interest: "Juros e encargos", income: "Receita", expense: "Gasto" };
 
-function Items({ items, showAll }: { items: MonthItem[]; showAll?: boolean }) {
+/**
+ * Lançamentos com o nome de exibição. Data, tipo e conta diferenciam nomes iguais.
+ * Com showOriginal, a descrição do banco aparece quando o nome de exibição é outro.
+ */
+function Items({ items, showAll, showOriginal }: { items: MonthItem[]; showAll?: boolean; showOriginal?: boolean }) {
   const rows = [...items]
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map((item) => (
-      <ListRow
-        key={item.id + item.kind}
-        title={<span title={item.description}>{item.description}</span>}
-        leading={shortDay(item.date)}
-        description={[
-          item.pending && "Provisório",
-          item.installmentNumber && `Parcela ${item.installmentNumber}`,
-          labels[item.kind],
-          item.origin,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        value={<Money value={item.amount} />}
-      />
-    ));
+    .map((item) => {
+      const label = merchantLabel(item.description);
+      return (
+        <ListRow
+          key={item.id + item.kind}
+          title={<span title={item.description}>{label}</span>}
+          leading={shortDay(item.date)}
+          description={[
+            item.pending && (isUnnamedCardPurchase(item.description) ? "Provisório, nome aguardando o banco" : "Provisório"),
+            item.installmentNumber && `Parcela ${item.installmentNumber}`,
+            labels[item.kind],
+            item.origin,
+            showOriginal && label !== item.description && item.description,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          value={<Money value={item.amount} />}
+        />
+      );
+    });
   if (!rows.length) return <p className="border-t py-3 text-muted-foreground">Sem lançamentos no período.</p>;
   if (showAll || rows.length <= 5) return <List>{rows}</List>;
   return (
@@ -159,7 +168,7 @@ export function MonthDetails({ overview }: { overview: CalendarOverview }) {
             {selected && (
               <>
                 <Money size="detail" value={part?.current ?? totals.expense} className="mb-4 block" />
-                <Items showAll items={part ? items.filter(item => item.segment === part.segment) : items} />
+                <Items showAll showOriginal items={part ? items.filter(item => item.segment === part.segment) : items} />
               </>
             )}
           </DetailPanel>
@@ -252,11 +261,11 @@ export function MonthCheck({ overview }: { overview: CalendarOverview }) {
                   <h3 className="font-medium">Confirmado e provisório</h3>
                   <section id="gastos-confirmados" tabIndex={-1} aria-label="Gastos confirmados" className="scroll-mt-6">
                     <Amount label="Confirmado pelo banco" amount={totals.expenseConfirmed} />
-                    <Items items={confirmed} />
+                    <Items showOriginal items={confirmed} />
                   </section>
                   <section id="gastos-provisorios" tabIndex={-1} aria-label="Gastos provisórios" className="scroll-mt-6">
                     <Amount label="Provisório, já incluído no gasto" amount={totals.expensePending} />
-                    <Items items={pending} />
+                    <Items showOriginal items={pending} />
                   </section>
                 </div>
               )}
@@ -283,13 +292,13 @@ export function MonthCheck({ overview }: { overview: CalendarOverview }) {
                   {futureExpenses.length > 0 && (
                     <>
                       <Amount label="Gastos futuros" amount={totals.expenseScheduled} />
-                      <Items items={futureExpenses} />
+                      <Items showOriginal items={futureExpenses} />
                     </>
                   )}
                   {!!futureIncomes?.length && totals.incomeScheduled !== null && (
                     <>
                       <Amount label="Receitas futuras" amount={totals.incomeScheduled} />
-                      <Items items={futureIncomes} />
+                      <Items showOriginal items={futureIncomes} />
                     </>
                   )}
                 </section>

@@ -205,3 +205,24 @@ it.each([60, 75])("confere a divisão e o histórico no mesmo corte com estorno 
     payment > 60 ? "text-warning" : "text-muted-foreground"
   );
 });
+
+it("mostra o nome limpo, a descrição do banco na conferência e só espera o banco na compra provisória", () => {
+  const unnamed = "Compra a Vista sem Juros MasterCard";
+  const transactions = [
+    { ...base, id: "a", description: unnamed, amount: -30, pluggyLinks: [{ creditKind: null, sourceStatus: "PENDING", disposition: "created" }] },
+    { ...base, id: "b", description: unnamed, amount: -20, date: new Date(2026, 11, 11, 12) },
+    { ...base, id: "c", description: "PAYPAL *LOJA X LOS ANGELES USA", amount: -10, date: new Date(2026, 11, 12, 12) },
+  ];
+  const data = buildMonthOverview(buildSpendingLedger({ transactions }), [], {
+    year: 2026, month: 12, now: new Date("2026-12-23T18:00:00Z"),
+  });
+  render(<MonthCheck overview={data} />);
+  openCheck();
+  const pending = screen.getByRole("region", { name: "Gastos provisórios" });
+  expect(pending).toHaveTextContent("Compra no cartão sem nome");
+  expect(pending).toHaveTextContent("Provisório, nome aguardando o banco");
+  const confirmed = screen.getByRole("region", { name: "Gastos confirmados" });
+  expect(confirmed).toHaveTextContent(/Compra no cartão sem nome.*Compra a Vista sem Juros MasterCard/);
+  expect(confirmed).not.toHaveTextContent("aguardando o banco");
+  expect(confirmed).toHaveTextContent(/Loja X.*PAYPAL \*LOJA X LOS ANGELES USA/);
+});
