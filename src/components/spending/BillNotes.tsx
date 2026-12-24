@@ -20,18 +20,19 @@ export function BillNotes({ months }: { months: (MonthValue & BillFlags)[] }) {
 
   return (
     <Popover>
-      <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted-foreground md:mt-2">
-        <span>
-          {summary}
-          {estimated > 0 && (marked.length === 1 ? ", com parte estimada" : `, ${estimated} com parte estimada`)}
+      <p className="mt-3 text-[13px] leading-[18px] text-muted-foreground md:mt-2.5">
+        {summary}
+        {estimated > 0 && (marked.length === 1 ? ", com parte estimada" : `, ${estimated} com parte estimada`)}{" "}
+        {/* O ponto e o "ver" quebram juntos. A área de toque passa de 44 px sem afastar a linha. */}
+        <span className="whitespace-nowrap">
+          <span aria-hidden="true">· </span>
+          <PopoverTrigger
+            aria-label="ver os ajustes de fatura"
+            className="relative rounded-sm font-medium text-foreground underline-offset-4 after:absolute after:-inset-x-3 after:-inset-y-3.5 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:after:-inset-y-1.5"
+          >
+            ver
+          </PopoverTrigger>
         </span>
-        <span aria-hidden="true">·</span>
-        <PopoverTrigger
-          aria-label="ver os ajustes de fatura"
-          className="-mx-1 inline-flex min-h-11 items-center rounded-sm px-1 font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-7"
-        >
-          ver
-        </PopoverTrigger>
       </p>
       <PopoverContent
         aria-label="Ajustes de fatura"

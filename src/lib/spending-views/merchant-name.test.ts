@@ -60,13 +60,12 @@ describe("nomes que continuam diferentes depois do corte", () => {
         { label: "Unimed Seguros Saude Planos Medico", original: "b" },
         { label: "Padaria", original: "padaria" },
       ],
-      24
+      18
     );
     expect(same1).toEqual({ shown: "Loja X", full: "Loja X", original: "paypal loja x" });
     expect(same2.original).toBe("loja x");
-    expect(long1.shown).not.toBe(long2.shown);
-    expect(long1.shown.length).toBeLessThanOrEqual(24);
-    expect(long1.shown.endsWith("Odonto")).toBe(true);
+    expect(long1.shown).toBe("Unimed … Odonto");
+    expect(long2.shown).toBe("Unimed … Medico");
     expect(long1.full).toBe("Unimed Seguros Saude Planos Odonto");
     expect(short).toEqual({ shown: "Padaria", full: "Padaria" });
   });

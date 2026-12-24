@@ -18,7 +18,7 @@ describe("contagem a revisar", () => {
     const both = reviewNote({ reviewable: 6, awaiting: 5 });
     expect(both.canReview).toBe(true);
     expect(show(both.note)).toBe("Revisar 6 lançamentos · 5 aguardando o banco");
-    expect(screen.getByText(/5 aguardando o banco/)).toHaveClass("text-muted-foreground");
+    expect(screen.getByText(/5 aguardando o banco/).closest(".text-muted-foreground")).not.toBeNull();
 
     const waiting = reviewNote({ reviewable: 0, awaiting: 2 });
     expect(waiting.canReview).toBe(false);

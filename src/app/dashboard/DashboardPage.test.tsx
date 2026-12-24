@@ -233,7 +233,7 @@ describe("Visão do mês", () => {
     // A mesma contagem do menu: o que ainda espera o nome do banco fica à parte, em cinza.
     const review = screen.getByRole("link", { name: /Revisar 2 lançamentos · 1 aguardando o banco/ });
     expect(review.getAttribute("href")).toContain("/transactions?categoryId=uncategorized");
-    expect(within(review).getByText(/1 aguardando o banco/)).toHaveClass("text-muted-foreground");
+    expect(within(review).getByText(/1 aguardando o banco/).closest(".text-muted-foreground")).not.toBeNull();
     // A cor cadastrada aparece só na tela Categorias.
     expect(container.innerHTML).not.toMatch(/ABCDEF/i);
   });

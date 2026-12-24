@@ -155,7 +155,7 @@ export function ComparisonList({
               </span>
               <span className="comparison-bar">
                 {item.note ? (
-                  <span className="block truncate text-[13px] font-medium leading-[18px] text-warning">
+                  <span className="block text-pretty text-[13px] font-medium leading-[18px] text-warning">
                     {item.note}
                   </span>
                 ) : (

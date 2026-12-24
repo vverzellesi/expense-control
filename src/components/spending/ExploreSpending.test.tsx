@@ -189,7 +189,7 @@ describe("lista", () => {
     await open();
     const row = () => screen.getAllByRole("link").find((link) => /Sem categoria/.test(text(link)))!;
     await waitFor(() => expect(row()).toHaveTextContent("Revisar 6 lançamentos · 5 aguardando o banco"));
-    expect(within(row()).getByText(/5 aguardando o banco/)).toHaveClass("text-muted-foreground");
+    expect(within(row()).getByText(/5 aguardando o banco/).closest(".text-muted-foreground")).not.toBeNull();
   });
 
   it("só com compras esperando o banco, não pede revisão", async () => {

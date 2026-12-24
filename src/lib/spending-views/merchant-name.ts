@@ -39,8 +39,8 @@ export function merchantNames(...lists: SpendingEntry[][]): Map<string, string> 
   return new Map(Array.from(largest, ([key, { transaction }]) => [key, merchantName(transaction.description)]));
 }
 
-/** Caracteres que cabem na coluna de nome das listas de estabelecimento sem corte. */
-export const VISIBLE_NAME_CHARS = 24;
+/** Caracteres que cabem na coluna mais estreita de nome das listas de estabelecimento. */
+export const VISIBLE_NAME_CHARS = 18;
 
 export interface DisplayName {
   /** O que a linha mostra. */
@@ -53,8 +53,8 @@ export interface DisplayName {
 
 /**
  * Nomes de uma lista que continuam diferentes depois do corte. Nome igual a outro leva o texto
- * original ao lado. Nome longo que começa igual a outro mostra o começo e o fim, com reticências
- * no meio, porque é no fim que eles se diferenciam.
+ * original ao lado. Nomes longos que começam iguais mostram a primeira palavra e o que os
+ * diferencia, como "Unimed … Odonto" e "Unimed … Medico".
  */
 export function displayNames(items: Array<{ label: string; original: string }>, max = VISIBLE_NAME_CHARS): DisplayName[] {
   const fold = (text: string) => text.toLocaleLowerCase("pt-BR");
@@ -62,11 +62,15 @@ export function displayNames(items: Array<{ label: string; original: string }>, 
   items.forEach(({ label }) => exact.set(fold(label), (exact.get(fold(label)) ?? 0) + 1));
   return items.map(({ label, original }) => {
     if (exact.get(fold(label))! > 1) return { shown: label, full: label, original };
+    if (label.length <= max) return { shown: label, full: label };
     const head = fold(label.slice(0, max));
-    const collides =
-      label.length > max && items.some((other) => fold(other.label) !== fold(label) && fold(other.label.slice(0, max)) === head);
-    if (!collides) return { shown: label, full: label };
-    const tail = label.slice(-(Math.floor(max / 2) - 1)).trimStart();
-    return { shown: `${label.slice(0, max - tail.length - 1).trimEnd()}…${tail}`, full: label };
+    const others = items.filter((other) => fold(other.label) !== fold(label) && fold(other.label.slice(0, max)) === head);
+    if (others.length === 0) return { shown: label, full: label };
+    // Palavras iguais no começo de todos os nomes que colidem.
+    const words = label.split(" ");
+    let same = 0;
+    while (same < words.length - 1 && others.every((other) => fold(other.label.split(" ")[same] ?? "") === fold(words[same]))) same++;
+    const rest = words.slice(Math.max(same, 1)).join(" ");
+    return { shown: same > 0 ? `${words[0]} … ${rest}` : label, full: label };
   });
 }

@@ -73,7 +73,12 @@ export function reviewNote(counts: ReviewCounts | null): { note?: ReactNode; can
     note: (
       <>
         Revisar {plural(reviewable, "lançamento", "lançamentos")}
-        {awaiting > 0 && <span className="font-normal text-muted-foreground"> · {waiting}</span>}
+        {awaiting > 0 && (
+          <span className="font-normal text-muted-foreground">
+            {" · "}
+            <span className="whitespace-nowrap">{waiting}</span>
+          </span>
+        )}
       </>
     ),
     canReview: true,
