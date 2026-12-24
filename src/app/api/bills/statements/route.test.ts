@@ -8,7 +8,7 @@ const { db, auth } = vi.hoisted(() => ({
   db: {
     settings: { findMany: vi.fn(async () => []) },
     space: { findUniqueOrThrow: vi.fn(async () => ({ createdBy: "owner" })) },
-    origin: { findMany: vi.fn() }, transaction: { findMany: vi.fn() },
+    origin: { findMany: vi.fn() }, transaction: { findMany: vi.fn(), groupBy: vi.fn(async (_args: { _sum?: unknown; where?: unknown }) => [] as unknown[]) },
     recurringExpense: { findMany: vi.fn(async () => []) },
     pluggyAccountLink: { findMany: vi.fn() }, pluggyTransactionLink: { findMany: vi.fn() },
     pluggySyncRun: { findMany: vi.fn() },
@@ -39,6 +39,7 @@ beforeEach(() => {
   auth.mockResolvedValue(ctx);
   db.origin.findMany.mockResolvedValue([card]);
   db.transaction.findMany.mockResolvedValue([]);
+  db.transaction.groupBy.mockResolvedValue([]);
   db.pluggyAccountLink.findMany.mockResolvedValue([account]);
   db.pluggyTransactionLink.findMany.mockResolvedValue([link]);
   db.pluggySyncRun.findMany.mockResolvedValue([{ startedAt: sync, checks: { accounts: [
@@ -54,10 +55,26 @@ describe("Consulta de faturas", () => {
     auth.mockRejectedValueOnce(new Error("Unauthorized")).mockRejectedValueOnce(new Error("Forbidden"));
     expect((await request()).status).toBe(401);
     expect((await request()).status).toBe(403);
-    for (const query of ["", "month=13&year=2026", "year=2026&month=1x", "month=1&year=26", "month=1&month=2&year=2026"]) {
+    for (const query of ["month=1", "year=2026", "month=13&year=2026", "year=2026&month=1x", "month=1&year=26",
+      "month=1&month=2&year=2026", "origin="]) {
       expect((await request(query)).status).toBe(400);
     }
     expect(db.origin.findMany).not.toHaveBeenCalled();
+  });
+
+  it("sem mês abre a fatura aberta do cartão em uso, e não o primeiro da lista", async () => {
+    db.origin.findMany.mockResolvedValue([{ ...card, id: "vazio", name: "Aurora" }, card]);
+    db.transaction.groupBy.mockImplementation(async (args: { _sum?: unknown }) => args._sum
+      ? [{ origin: card.name, _sum: { amount: -12.34 } }]
+      : [{ origin: card.name, _max: { date } }]);
+    const data = await (await request("")).json();
+    // A fatura de dezembro venceu no dia 10. A aberta é a de janeiro.
+    expect(data).toMatchObject({ origin: card.name, cards: [card.name, "Aurora"], period: { month: 1, year: 2027 } });
+    expect(db.transaction.groupBy.mock.calls[0][0].where).toMatchObject({
+      userId: "u", spaceId: null, type: "EXPENSE", deletedAt: null, origin: { in: ["Aurora", card.name] },
+    });
+    // Com mês no endereço, a consulta continua sendo a do vencimento pedido.
+    expect((await (await request("month=12&year=2026")).json()).period).toEqual({ month: 12, year: 2026 });
   });
 
   it("só seleciona cartão do titular, sem expor identificadores bancários", async () => {

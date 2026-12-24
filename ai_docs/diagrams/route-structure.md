@@ -34,6 +34,7 @@ flowchart TB
         INV["/investments"]
         INV_ID["/investments/[id]"]
         BILLS["/bills"]
+        CARTOES["/cartoes · redireciona"] --> BILLS
         GASTOS["/gastos"]
         REPORTS["/reports (Outros relatórios)"]
         PROJ["/projection"]
@@ -80,6 +81,7 @@ flowchart TB
     subgraph BILL_API["API Faturas"]
         B1["/api/bills GET · compatibilidade"]
         BS["/api/bills/statements GET"]
+        BCARDS["/api/bills/cards GET · cartões em uso e fatura aberta"]
         TR["/api/purchase-trail GET"]
         CF["/api/cash-flow GET"]
         B2["/api/bill-payments GET POST"]

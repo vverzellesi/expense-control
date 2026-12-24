@@ -6,8 +6,16 @@ import { CategoryIcon, DetailPanel, Money, SegmentedControl, monthName } from "@
 import { groupItems, itemType, type BillRow } from "@/lib/bill-composition";
 import type { CardStatement } from "@/lib/card-statements/types";
 import { displayDate, monthOf } from "@/components/card-statements/dates";
+import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { labels } from "./labels";
+
+// A parcela aparece na coluna própria. merchantLabel preserva textos digitados com minúsculas.
+const nameOf = (item: BillRow) =>
+  item.installment ? stripInstallmentMarker(merchantLabel(item.description)) : merchantLabel(item.description);
+
+/** Cada grupo abre com os maiores lançamentos. O resto fica a um toque. */
+export const GROUP_PREVIEW = 8;
 
 function Row({ item, by, select }: { item: BillRow; by: "type" | "category"; select: () => void }) {
   const date = item.date && Number(item.date.slice(-2)) + " " + monthOf(item.date).slice(0, 3);
@@ -21,7 +29,7 @@ function Row({ item, by, select }: { item: BillRow; by: "type" | "category"; sel
       >
         <CategoryIcon name={item.category} className="row-span-2 lg:row-span-1" />
         <span className="truncate self-end font-medium lg:self-center">
-          {item.installment ? stripInstallmentMarker(item.description) : item.description}
+          {nameOf(item)}
         </span>
         <span className="col-start-2 row-start-2 truncate self-start text-xs text-muted-foreground lg:col-auto lg:row-auto lg:self-center lg:text-[13px]">
           {by === "type" ? item.category || "Sem categoria" : labels[itemType(item)]}
@@ -56,6 +64,9 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
   return (
     <div className="space-y-5 text-sm">
       <Money size="detail" value={item.cents / 100} />
+      {isUnnamedCardPurchase(item.description) && item.pending && (
+        <p>O banco ainda não informou o nome do estabelecimento.</p>
+      )}
       <dl className="divide-y">
         {[
           ["Situação", status],
@@ -63,6 +74,7 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
           ["Categoria", item.category || "Sem categoria"],
           ["Data", item.date && displayDate(item.date) + " de " + year],
           ["Parcela", item.installment && item.installment.current + "/" + item.installment.total],
+          ["Descrição original", nameOf(item) !== item.description ? item.description : null],
         ].map(
           ([label, value]) =>
             value && (
@@ -118,6 +130,7 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
 export function BillItems({ bill, groups }: { bill: CardStatement; groups: ReturnType<typeof groupItems> }) {
   const [by, setBy] = useState<"type" | "category">("type");
   const [selected, setSelected] = useState<BillRow | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const rows = by === "type" ? groups : groupItems(bill, by);
   const row = (item: BillRow, index: number) => (
     <Row key={item.id ?? index} item={item} by={by} select={() => setSelected(item)} />
@@ -136,15 +149,36 @@ export function BillItems({ bill, groups }: { bill: CardStatement; groups: Retur
           ]}
         />
       </div>
-      {rows.map(({ key, items, cents }) => (
-        <div key={key} className="mt-4">
-          <h3 className="flex justify-between gap-3 pb-2 text-[13px] font-medium text-muted-foreground">
-            <span className="truncate">{by === "type" ? labels[itemType(items[0])] : key}</span>
-            {items.length > 1 && <Money value={cents / 100} />}
-          </h3>
-          <ul>{items.map(row)}</ul>
-        </div>
-      ))}
+      {rows.map(({ key, items, cents }) => {
+        const id = by + ":" + key;
+        const all = expanded.has(id) || items.length <= GROUP_PREVIEW;
+        const name = by === "type" ? labels[itemType(items[0])] : key;
+        return (
+          <div key={key} className="mt-4">
+            <h3 className="flex justify-between gap-3 pb-2 text-[13px] font-medium text-muted-foreground">
+              <span className="truncate">{name}</span>
+              {items.length > 1 && <Money value={cents / 100} />}
+            </h3>
+            {/* Os itens já vêm do maior para o menor valor. */}
+            <ul>{(all ? items : items.slice(0, GROUP_PREVIEW)).map(row)}</ul>
+            {items.length > GROUP_PREVIEW && (
+              <button
+                type="button"
+                aria-expanded={all}
+                onClick={() => setExpanded((current) => {
+                  const next = new Set(current);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })}
+                className="flex min-h-11 w-full items-center border-t text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {all ? "Ver menos" : `Ver todos (${items.length})`}
+              </button>
+            )}
+          </div>
+        );
+      })}
       {!!bill.excluded?.length && (
         <details className="mt-4">
           <summary className="cursor-pointer py-3 font-medium text-primary">
@@ -161,11 +195,7 @@ export function BillItems({ bill, groups }: { bill: CardStatement; groups: Retur
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
-        title={
-          selected?.installment
-            ? stripInstallmentMarker(selected.description)
-            : (selected?.description ?? "Lançamento")
-        }
+        title={selected ? nameOf(selected) : "Lançamento"}
       >
         {selected && (
           <Detail item={selected} bill={bill} excluded={!!bill.excluded?.some((item) => item === selected)} />

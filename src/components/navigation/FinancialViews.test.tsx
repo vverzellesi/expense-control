@@ -29,4 +29,18 @@ describe("Visões financeiras", () => {
       expect(screen.getByText("Mês calendário").closest("a")).toHaveAttribute("href", "/dashboard?month=12&year=2026");
     } finally { vi.useRealTimers(); }
   });
+
+  it("no mês corrente, Faturas abre a fatura aberta em um toque", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+      route.path = "/dashboard";
+      for (const query of ["month=12&year=2026", ""]) {
+        route.query = query;
+        const { unmount } = render(<FinancialViews />);
+        expect(screen.getByText("Faturas").closest("a")).toHaveAttribute("href", "/bills");
+        unmount();
+      }
+    } finally { vi.useRealTimers(); }
+  });
 });
