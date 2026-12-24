@@ -24,7 +24,8 @@ function identity(description: string) {
 // competências distintas, além da mesma conta, categoria e faixa de valor.
 const RENT_VARIATION_PERCENT = 7;
 const RENT_HISTORY_MONTHS = 3;
-const near = (amount: number, reference: number) =>
+/** Valor até 7% longe do de referência. Também usado pela Projeção para achar o boleto de uma fixa. */
+export const near = (amount: number, reference: number) =>
   Math.abs(amount - reference) * 100 <= reference * RENT_VARIATION_PERCENT;
 
 function rentHistory(row: Row, recurring: CommitmentRecurring, cents: number, history: Row[]): string | null {

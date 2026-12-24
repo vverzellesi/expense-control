@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ProjectionPage from "@/app/projection/page";
 import type { MonthProjection, ProjectionEstimate, ProjectionResponse } from "@/types";
-import { balanceSentence, dayToDayNote, endText, incomeNote } from "./view";
+import { balanceSentence, dayToDayNote, endText, incomeNote, lookalikeNote } from "./view";
 
 const space = (value: string | null | undefined) => value?.replace(/\s/g, " ");
 
@@ -20,7 +20,7 @@ function month(overrides: Partial<MonthProjection> = {}): MonthProjection {
 
 const months = [6, 7, 8, 9, 10, 11].map((m) => ({ year: 2026, month: m, amount: 2500 }));
 const estimate = (overrides: Partial<ProjectionEstimate["dayToDay"]> = {}): ProjectionEstimate => ({
-  dayToDay: { amount: 2500, months, minimumMonths: 3, ...overrides },
+  dayToDay: { amount: 2500, months, minimumMonths: 3, excluded: [], ...overrides },
   income: { amount: 5000, source: "recurring", months: [] },
 });
 const december = { year: 2026, month: 12 };
@@ -51,6 +51,16 @@ describe("frases da projeção", () => {
       "Termina em dezembro de 2027, libera em janeiro de 2028"
     );
   });
+
+  it("diz quantos lançamentos saíram do dia a dia por parecerem uma fixa, com nome e valor", () => {
+    const lookalike = (month: number, amount: number, recurringDescription = "ALUGUEL EXEMPLO") => ({
+      recurringId: recurringDescription, recurringDescription, description: "PAGAMENTO BOLETO", year: 2026, month, amount,
+    });
+    expect(lookalikeNote(estimate(), december)).toBeNull();
+    expect(space(lookalikeNote(estimate({ excluded: [lookalike(10, 2990), lookalike(11, 3010), lookalike(11, 450, "Condomínio Exemplo")] }), december))).toBe(
+      "3 lançamentos ficaram fora do dia a dia por parecerem o pagamento de uma conta fixa já cadastrada: Aluguel Exemplo (de R$ 2.990,00 a R$ 3.010,00 em 2 meses) e Condomínio Exemplo (R$ 450,00 em novembro)."
+    );
+  });
 });
 
 describe("/projection", () => {
@@ -75,7 +85,8 @@ describe("/projection", () => {
     render(<ProjectionPage />);
     const hero = await screen.findByRole("region", { name: "Sobra estimada em janeiro" });
     expect(space(hero.textContent)).toContain("Sobra estimada em janeiro− R$600,00");
-    expect(space(hero.textContent)).toContain("Faltam R$ 600,00: os gastos previstos passam a renda.");
+    expect(space(hero.textContent)).toContain("Os gastos previstos passam a renda.");
+    expect(space(hero.textContent)?.match(/600,00/g)).toHaveLength(1);
     expect(global.fetch).toHaveBeenCalledWith("/api/projection?months=7");
 
     const table = screen.getByRole("table");

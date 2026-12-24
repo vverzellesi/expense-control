@@ -3,11 +3,11 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { EmptyState, List, ListRow, Money, SegmentedControl, monthName, type MonthValue } from "@/components/common";
-import { balanceSentence, dayToDayNote, endText, incomeNote, monthText } from "@/components/projection/view";
+import { balanceSentence, dayToDayNote, endText, incomeNote, lookalikeNote, monthText } from "@/components/projection/view";
 import { Button } from "@/components/ui/button";
 import { merchantLabel } from "@/lib/merchant-display";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { MonthProjection, ProjectionResponse } from "@/types";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -95,9 +95,7 @@ function Hero({ data, month, current }: { data: ProjectionResponse; month: Month
         <Money value={month.projectedBalance} size="hero" />
       </p>
       {month.isNegative && (
-        <p className="mb-2 font-medium text-warning">
-          Faltam {formatCurrency(-month.projectedBalance)}: os gastos previstos passam a renda.
-        </p>
+        <p className="mb-2 font-medium text-warning">Os gastos previstos passam a renda.</p>
       )}
       <p className="text-pretty leading-[21px] text-muted-foreground">{balanceSentence(month, data.estimate)}</p>
       <p className="mt-3 text-pretty text-[13px] leading-[18px] text-muted-foreground">{dayToDayNote(data.estimate, current)}</p>
@@ -291,6 +289,7 @@ function Fact({ label, value, strong }: { label: string; value: number; strong?:
 
 function Notes({ data, current }: { data: ProjectionResponse; current: MonthValue }) {
   const { dayToDay } = data.estimate;
+  const lookalikes = lookalikeNote(data.estimate, current);
   return (
     <details className="group/notes mt-8 border-t text-[13px] leading-[18px] text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
@@ -317,6 +316,7 @@ function Notes({ data, current }: { data: ProjectionResponse; current: MonthValu
           O dia a dia não inclui fixas, parcelas de compras anteriores nem juros. A primeira parcela de uma compra nova entra,
           porque é gasto novo daquele mês.
         </p>
+        {lookalikes && <p>{lookalikes}</p>}
         <p>{incomeNote(data.estimate)}</p>
       </div>
     </details>

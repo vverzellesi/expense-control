@@ -5,7 +5,7 @@ import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/spa
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
 import { futureIncome } from "@/lib/projection-estimate";
-import { loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { expenseReferences, loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -23,11 +23,7 @@ export async function GET() {
     // 1. Mesma base da Projeção: gasto do dia a dia e renda que se repete
     const [startOfCurrentMonth] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
     const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 12);
-    const [ledger, history] = await Promise.all([
-      loadSpending(ctx, startOfCurrentMonth, endDate),
-      loadHistoryEstimates(ctx, now),
-    ]);
-    const dayToDay = history.dayToDay.amount ?? 0;
+    const ledger = await loadSpending(ctx, startOfCurrentMonth, endDate);
 
     // 2. Active recurring expenses with effective amounts
     const activeRecurring = await withoutDetailedBills(
@@ -72,6 +68,8 @@ export async function GET() {
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
     }));
 
+    const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
+    const dayToDay = history.dayToDay.amount ?? 0;
     const income = futureIncome(
       recurringWithLatestAmount
         .filter((r) => r.type === "INCOME")

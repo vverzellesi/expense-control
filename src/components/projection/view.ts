@@ -1,4 +1,5 @@
 import { compareMonths, monthName, shiftMonth, type MonthValue } from "@/components/common/month";
+import { merchantLabel } from "@/lib/merchant-display";
 import { formatCurrency } from "@/lib/utils";
 import type { InstallmentEnd } from "@/lib/projection-estimate";
 import type { MonthProjection, ProjectionEstimate } from "@/types";
@@ -45,4 +46,24 @@ export function incomeNote({ income }: ProjectionEstimate): string {
 export function endText(end: InstallmentEnd, current: MonthValue): string {
   const release = shiftMonth(end, 1);
   return `Termina em ${monthText(end, current)}, libera em ${monthText(release, current)}`;
+}
+
+/** Quantos lançamentos saíram do dia a dia por parecerem uma fixa já cadastrada, com nome e valor. */
+export function lookalikeNote({ dayToDay }: ProjectionEstimate, current: MonthValue): string | null {
+  const { excluded } = dayToDay;
+  if (excluded.length === 0) return null;
+  const groups = new Map<string, typeof excluded>();
+  for (const item of excluded) groups.set(item.recurringId, [...(groups.get(item.recurringId) ?? []), item]);
+  const parts = Array.from(groups.values()).map((items) => {
+    const amounts = items.map(({ amount }) => amount);
+    const [min, max] = [Math.min(...amounts), Math.max(...amounts)];
+    const value = min === max ? formatCurrency(min) : `de ${formatCurrency(min)} a ${formatCurrency(max)}`;
+    const when = items.length === 1 ? `em ${monthText(items[0], current)}` : `em ${items.length} meses`;
+    return `${merchantLabel(items[0].recurringDescription)} (${value} ${when})`;
+  });
+  const count = excluded.length;
+  const lead = count === 1
+    ? "1 lançamento ficou fora do dia a dia por parecer o pagamento de uma conta fixa já cadastrada"
+    : `${count} lançamentos ficaram fora do dia a dia por parecerem o pagamento de uma conta fixa já cadastrada`;
+  return `${lead}: ${list(parts)}.`;
 }

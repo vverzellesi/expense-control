@@ -320,6 +320,24 @@ describe("gasto igual em todos os endpoints", () => {
       expect(data.averageIncome).toBe(5000);
       expect(data.months[1]).toMatchObject({ currentExpenses: 5600, dayToDayEstimate: 2500 });
     });
+
+    it("o boleto sem vínculo de uma fixa cadastrada não conta de novo no dia a dia", async () => {
+      db.recurringExpense.push({
+        id: "aluguel", description: "Aluguel Exemplo", defaultAmount: -3000, dayOfMonth: 10, type: "EXPENSE", origin: "Conta Exemplo",
+        categoryId: "moradia", category: null, isActive: true, autoGenerate: false, userId: "user-1", spaceId: null,
+      });
+      const moradia = { categoryId: "moradia", category: { name: "Moradia", color: "#222222" } };
+      for (let month = 6; month <= 11; month++) {
+        add({ description: "PAGAMENTO BOLETO BANCO EXEMPLO", amount: -(2990 + month), date: noon(2026, month, 10), ...moradia });
+      }
+      // Mesma faixa de valor, outra conta: continua no dia a dia.
+      add({ description: "Loja Exemplo", amount: -3000, origin: "Cartão Exemplo", date: noon(2026, 11, 3), ...moradia });
+      const data = await get(projection, "months=2");
+      expect(data.estimate.dayToDay.excluded).toHaveLength(6);
+      expect(data.estimate.dayToDay.months.map((month: Row) => month.amount)).toEqual([2500, 2500, 2600, 2500, 2500, 5500]);
+      expect(data.months[1]).toMatchObject({ recurringExpenses: 6000, dayToDayEstimate: 2500 });
+      expect((await get(simulationData)).months[1].dayToDayEstimate).toBe(2500);
+    });
   });
 
   describe("recorrente que é fatura de cartão", () => {

@@ -8,7 +8,7 @@ import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 import { futureIncome, installmentEnds } from "@/lib/projection-estimate";
-import { loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { expenseReferences, loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import type {
   MonthProjection,
   ProjectionResponse,
@@ -46,10 +46,9 @@ export async function GET(request: NextRequest) {
     const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + numMonths);
 
     // As parcelas gravadas vêm do livro de gastos. As avulsas ainda não gravadas são projetadas.
-    const [ledger, projectedParcels, history] = await Promise.all([
+    const [ledger, projectedParcels] = await Promise.all([
       loadSpending(ctx, startOfCurrentMonth, endDate),
       loadProjectedParcels(ctx, startOfCurrentMonth, endDate),
-      loadHistoryEstimates(ctx, now),
     ]);
     const recordedInstallments = ledger.expenses.filter(({ transaction, isRefund }) => transaction.isInstallment && !isRefund);
 
@@ -96,6 +95,7 @@ export async function GET(request: NextRequest) {
     }));
 
     // Meses futuros: renda que se repete e gasto do dia a dia pela mediana dos meses fechados.
+    const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
     const income = futureIncome(
       recurringWithLatestAmount
         .filter((r) => r.type === "INCOME")
