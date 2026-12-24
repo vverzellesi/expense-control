@@ -310,7 +310,7 @@ function RecurringDetail({
       )}
       {increase && (
         <p className="mt-3 text-pretty">
-          <strong className={cn("font-medium", isRelevantIncrease(increase) && "text-warning")}>
+          <strong className={cn("font-medium", isRelevantIncrease(increase, data.currentMonth) && "text-warning")}>
             Subiu R$ {formatAmount(increase.monthlyDifference)}
           </strong>{" "}
           em {monthInText(increase.changedAt.slice(0, 7), data.currentMonth)}, de {formatAmount(increase.previousAmount)}{" "}

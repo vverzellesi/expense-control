@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ProjectionPage from "@/app/projection/page";
 import type { MonthProjection, ProjectionEstimate, ProjectionResponse } from "@/types";
-import { balanceSentence, dayToDayNote, endText, incomeNote, lookalikeNote } from "./view";
+import { balanceSentence, dayToDayNote, endText, incomeNote, lookalikeRows } from "./view";
 
 const space = (value: string | null | undefined) => value?.replace(/\s/g, " ");
 
@@ -56,10 +56,11 @@ describe("frases da projeção", () => {
     const lookalike = (month: number, amount: number, recurringDescription = "ALUGUEL EXEMPLO") => ({
       recurringId: recurringDescription, recurringDescription, description: "PAGAMENTO BOLETO", year: 2026, month, amount,
     });
-    expect(lookalikeNote(estimate(), december)).toBeNull();
-    expect(space(lookalikeNote(estimate({ excluded: [lookalike(10, 2990), lookalike(11, 3010), lookalike(11, 450, "Condomínio Exemplo")] }), december))).toBe(
-      "3 lançamentos ficaram fora do dia a dia por parecerem o pagamento de uma conta fixa já cadastrada: Aluguel Exemplo (de R$ 2.990,00 a R$ 3.010,00 em 2 meses) e Condomínio Exemplo (R$ 450,00 em novembro)."
-    );
+    expect(lookalikeRows(estimate(), december)).toEqual([]);
+    expect(lookalikeRows(estimate({ excluded: [lookalike(6, 2700), lookalike(10, 1950), lookalike(11, 2695), lookalike(11, 450, "Condomínio Exemplo")] }), december)).toEqual([
+      { key: "ALUGUEL EXEMPLO", name: "Aluguel Exemplo", months: "jun, out e nov", value: "1.950,00 a 2.700,00" },
+      { key: "Condomínio Exemplo", name: "Condomínio Exemplo", months: "nov", value: "450,00" },
+    ]);
   });
 });
 

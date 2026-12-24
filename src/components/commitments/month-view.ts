@@ -13,9 +13,12 @@ import type {
 
 /** Este mês e os sete seguintes. */
 export const CHART_MONTHS = 8;
-/** Aumento menor que isto, em reais e em percentual ao mesmo tempo, não pede atenção. */
+/** Aumento menor que isto, em reais, não pede atenção, qualquer que seja o percentual. */
 const SMALL_INCREASE_AMOUNT = 10;
-const SMALL_INCREASE_PERCENTAGE = 10;
+/** Aumento mais antigo que isto, em meses contando o corrente, já é o valor de sempre. */
+const RECENT_INCREASE_MONTHS = 3;
+/** "Para conferir" mostra até isto antes de "Ver todos". */
+export const CHECK_ITEMS_SHOWN = 5;
 /** Recorrência do mês com data passada e sem lançamento. */
 export const EXPECTED_LABEL = "Esperado, ainda não apareceu";
 
@@ -246,8 +249,10 @@ export function incomeShare(data: CommitmentsResponse, total: number): number | 
 export const increaseFor = (data: CommitmentsResponse, id: string): PriceIncrease | undefined =>
   data.priceIncreases.find(({ recurringId }) => recurringId === id);
 
-export const isRelevantIncrease = ({ monthlyDifference, percentage }: PriceIncrease) =>
-  monthlyDifference >= SMALL_INCREASE_AMOUNT || percentage >= SMALL_INCREASE_PERCENTAGE;
+/** Aumento de pelo menos R$ 10 nos últimos 3 meses. */
+export const isRelevantIncrease = ({ monthlyDifference, changedAt }: PriceIncrease, currentMonth: string) =>
+  monthlyDifference >= SMALL_INCREASE_AMOUNT &&
+  compareMonths(parseMonth(changedAt.slice(0, 7)), parseMonth(currentMonth)) > -RECENT_INCREASE_MONTHS;
 
 export const duplicateFor = (data: CommitmentsResponse, id: string) =>
   data.possibleDuplicates.find(({ recurringIds }) => recurringIds.includes(id));
@@ -300,7 +305,7 @@ export function itemsToCheck(data: CommitmentsResponse, month: string): CheckIte
     impact: duplicate.possibleMonthlySaving,
     source: sourceOf(duplicate.recurringIds[0]),
   }));
-  const increases: CheckItem[] = data.priceIncreases.filter(isRelevantIncrease).map((increase) => ({
+  const increases: CheckItem[] = data.priceIncreases.filter((increase) => isRelevantIncrease(increase, data.currentMonth)).map((increase) => ({
     key: `increase-${increase.recurringId}`,
     title: merchantLabel(increase.description),
     lead: `Subiu ${formatAmount(increase.monthlyDifference)}`,
@@ -325,7 +330,7 @@ export function alertFor(item: MonthItem, data: CommitmentsResponse, today: stri
   if (!item.isPaid && days < 0) return { text: "Ainda não apareceu", tone: "warning" };
   if (item.source.type === "recurring") {
     const increase = increaseFor(data, item.source.item.id);
-    if (increase && isRelevantIncrease(increase)) {
+    if (increase && isRelevantIncrease(increase, data.currentMonth)) {
       return { text: `Subiu ${formatAmount(increase.monthlyDifference)}`, tone: "warning" };
     }
     if (duplicateFor(data, item.source.item.id)) return { text: "Possível duplicada", tone: "warning" };

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
+import { canViewIncomes, visibleRecurring } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
 import { futureIncome } from "@/lib/projection-estimate";
-import { expenseReferences, futureAmountIn, loadFutureAmounts, loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { futureAmountIn, historyEstimates, loadRecurringBase } from "@/lib/projection-estimate-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
@@ -37,42 +37,14 @@ export async function GET() {
       })
     );
 
-    // Busca o valor mais recente de cada recurring numa query só (evita N+1).
-    const recurringIds = activeRecurring.map((r) => r.id);
-    const latestByRecurring =
-      recurringIds.length > 0
-        ? await prisma.transaction.findMany({
-            where: {
-              ...visibleTransactions(ctx),
-              recurringExpenseId: { in: recurringIds },
-              deletedAt: null,
-            },
-            // id tiebreaker garante ordem determinística quando 2 transactions
-            // do mesmo recurring caem na mesma data.
-            orderBy: [{ date: "desc" }, { id: "desc" }],
-            distinct: ["recurringExpenseId"],
-            select: { recurringExpenseId: true, amount: true },
-          })
-        : [];
+    // Mesma base da Projeção e de Compromissos. O mês atual usa a última cobrança vinculada.
+    const base = await loadRecurringBase(ctx, activeRecurring, endDate);
+    const recurringWithLatestAmount = activeRecurring.map((recurring) => {
+      const future = base.byId.get(recurring.id)!;
+      return { ...recurring, effectiveAmount: future.lastAmount, future, futureAmount: future.amount };
+    });
 
-    const latestAmountByRecurring = new Map<string, number>();
-    for (const t of latestByRecurring) {
-      if (t.recurringExpenseId) {
-        latestAmountByRecurring.set(t.recurringExpenseId, t.amount);
-      }
-    }
-
-    // Mês atual pela cobrança mais recente. Meses seguintes pela regra comum com Compromissos.
-    const futureAmounts = await loadFutureAmounts(ctx, activeRecurring);
-    const recurringWithLatestAmount = activeRecurring.map((recurring) => ({
-      ...recurring,
-      effectiveAmount:
-        latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
-      future: futureAmounts.get(recurring.id)!,
-      futureAmount: futureAmounts.get(recurring.id)!.amount,
-    }));
-
-    const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
+    const history = historyEstimates(now, base);
     const dayToDay = history.dayToDay.amount ?? 0;
     const income = futureIncome(
       recurringWithLatestAmount

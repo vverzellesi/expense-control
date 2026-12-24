@@ -23,6 +23,7 @@ import { forecastCashBills, forecastReviews } from "./forecast";
 import { dayInMonth, fromCents, monthIndexOf, monthKey, monthLabel, sumAmounts, toCents } from "./months";
 import { findDuplicateSubscriptions, findPriceIncrease, type Charge } from "./price-history";
 import { futureRecurringAmount } from "./recurring-amount";
+import { reconstructRecurringPayments, type PaymentCandidate } from "./recurring-payments";
 import type {
   ChargeStatus,
   CommitmentIncome,
@@ -83,8 +84,46 @@ export const historyStart = (endOfToday: Date) => new Date(endOfToday.getFullYea
 const BILL_MESSAGE = "Fatura cujas compras já contam na data de cada uma. Somar de novo duplicaria o gasto.";
 
 /** Pagamento de fatura ou saldo rolado, pelas mesmas regras do cálculo de gasto. */
-function isBillPayment(transaction: SpendingTransaction): boolean {
+export function isBillPayment(transaction: SpendingTransaction): boolean {
   return findBillReferences([transaction], []).length > 0;
+}
+
+export type RecordedRow = { transaction: SpendingTransaction; cents: number };
+
+/** Um valor por lançamento, pelo livro de gastos, sem estornos. O provisório só no mês corrente. */
+export function recordedRows(ledger: SpendingLedger, endOfToday: Date): Map<string, RecordedRow> {
+  const currentMonth = monthIndexOf(endOfToday);
+  const recorded = new Map<string, RecordedRow>();
+  for (const { transaction, amount, isRefund } of ledger.expenses) {
+    if (isRefund) continue;
+    // O provisório já integra o mês. Evite nova projeção, sem usá-lo no histórico de preços.
+    if (isPendingCardEntry(transaction) &&
+        (transaction.date > endOfToday || monthIndexOf(transaction.date) !== currentMonth)) continue;
+    const cents = (recorded.get(transaction.id)?.cents ?? 0) + toCents(amount);
+    recorded.set(transaction.id, { transaction, cents });
+  }
+  return recorded;
+}
+
+/** Lançamentos até hoje, sem os provisórios, no formato do histórico de pagamentos das fixas. */
+export function paymentCandidates(
+  rows: RecordedRow[],
+  endOfToday: Date,
+  isExcluded: (transaction: SpendingTransaction) => boolean
+): PaymentCandidate[] {
+  return rows
+    .filter(({ transaction }) => transaction.date <= endOfToday && !isPendingCardEntry(transaction))
+    .map(({ transaction, cents }) => ({
+      id: transaction.id,
+      date: transaction.date,
+      amount: fromCents(cents),
+      origin: transaction.origin,
+      categoryId: transaction.categoryId,
+      description: transaction.description,
+      recurringExpenseId: transaction.recurringExpenseId ?? null,
+      isExcluded: !!transaction.isInstallment || !!transaction.installmentId || isExcluded(transaction),
+      isRefund: false,
+    }));
 }
 
 interface MonthParts {
@@ -100,15 +139,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
   const ledgerStart = historyStart(endOfToday);
   const excluded: ExcludedCommitment[] = [];
 
-  const recorded = new Map<string, { transaction: SpendingTransaction; cents: number }>();
-  for (const { transaction, amount, isRefund } of ledger.expenses) {
-    if (isRefund) continue;
-    // O provisório já integra o mês. Evite nova projeção, sem usá-lo no histórico de preços.
-    if (isPendingCardEntry(transaction) &&
-        (transaction.date > endOfToday || monthIndexOf(transaction.date) !== currentMonth)) continue;
-    const cents = (recorded.get(transaction.id)?.cents ?? 0) + toCents(amount);
-    recorded.set(transaction.id, { transaction, cents });
-  }
+  const recorded = recordedRows(ledger, endOfToday);
 
   const parts = new Map<number, MonthParts>();
   const addToMonth = (part: "fixed" | "subscription" | "installment", date: Date, amount: number, isCharged: boolean) => {
@@ -217,11 +248,15 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     addToMonth(kind, date, amount, isCharged);
     unlinkedCharges.push({ transactionId: id, description, kind, month: monthKey(month), date: toLocalDateString(date), amount });
   }
+  // Histórico de pagamentos de cada fixa, com os boletos sem vínculo que parecem dela.
+  const isExcluded = (tx: SpendingTransaction) => parcelIds.has(tx.id) || isDetailedBill(tx) || isBillPayment(tx);
+  const payments = reconstructRecurringPayments(recurrings, paymentCandidates(rows, endOfToday, isExcluded));
+  // O mês corrente segue a revisão de "parece já pago", a mesma que a Projeção usa.
   const reviews = forecastReviews(
     rows.filter(({ transaction }) => !isPendingCardEntry(transaction)),
     recurrings.filter(({ id }) => !hasChargeIn(id, currentMonth)),
     endOfToday,
-    (tx) => parcelIds.has(tx.id) || isDetailedBill(tx) || isBillPayment(tx),
+    isExcluded,
   );
   const inReview = new Set(reviews.map(({ recurringId }) => recurringId));
   const lastMonth = Math.max(
@@ -238,7 +273,7 @@ export function buildCommitments(input: CommitmentsInput): CommitmentsResponse {
     const last = past[past.length - 1];
     const monthlyAmount = last?.amount ?? fromCents(toCents(Math.abs(recurring.defaultAmount)));
     // Mês corrente pela última cobrança. Meses seguintes pela regra comum com a Projeção.
-    const future = futureRecurringAmount(past, recurring.defaultAmount);
+    const future = futureRecurringAmount(payments.get(recurring.id) ?? [], recurring.defaultAmount);
 
     for (let month = currentMonth; month <= lastMonth; month++) {
       if (month === currentMonth && inReview.has(recurring.id)) continue;

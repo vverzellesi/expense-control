@@ -117,47 +117,25 @@ describe("estimateDayToDay", () => {
   });
 });
 
-describe("boleto de fixa cadastrada sem vínculo", () => {
-  const rent = { id: "aluguel", description: "Aluguel Exemplo", origin: "Conta Exemplo", categoryId: "moradia", amount: 3000 };
-  const boleto = (amount: number, date: Date, overrides: Partial<SpendingTransaction> = {}) =>
-    entry(amount, date, "current", { description: "PAGAMENTO BOLETO BANCO EXEMPLO", origin: "Conta Exemplo", categoryId: "moradia", ...overrides });
-  const sixMonths = [6, 7, 8, 9, 10, 11];
-
-  it("sai do dia a dia, uma vez por mês, e a fixa continua contando uma vez", () => {
-    const expenses = sixMonths.flatMap((month, i) => [
-      boleto([3000, 2990, 3050, 3000, 2980, 3010][i], day(2026, month)),
+describe("pagamento de fixa reconhecido", () => {
+  it("sai do dia a dia e aparece na lista do que ficou de fora", () => {
+    const expenses = [9, 10, 11].flatMap((month) => [
+      entry(2700, day(2026, month), "current", { id: "boleto-" + month, description: "Pagamento Boleto BANCO EXEMPLO" }),
       entry(2500, day(2026, month), "current", { categoryId: "mercado" }),
     ]);
-    const estimate = estimateDayToDay(expenses, closedMonths(now, expenses), [rent]);
+    const recognized = new Map([9, 10, 11].map((month) => [
+      "boleto-" + month, { recurringId: "aluguel", recurringDescription: "Aluguel Exemplo" },
+    ]));
+    const estimate = estimateDayToDay(expenses, closedMonths(now, expenses), recognized);
     expect(estimate.amount).toBe(2500);
-    expect(estimate.excluded).toHaveLength(6);
-    expect(estimate.excluded[0]).toMatchObject({ recurringDescription: "Aluguel Exemplo", year: 2026, month: 6, amount: 3000 });
-  });
-
-  it("compra parecida em valor, mas de outra categoria ou conta, continua no dia a dia", () => {
-    const expenses = [9, 10, 11].flatMap((month) => [
-      boleto(3000, day(2026, month), { categoryId: "eletronicos" }),
-      boleto(2950, day(2026, month), { origin: "Cartão Exemplo" }),
+    expect(estimate.excluded.map(({ month, amount, recurringDescription }) => [month, amount, recurringDescription])).toEqual([
+      [9, 2700, "Aluguel Exemplo"], [10, 2700, "Aluguel Exemplo"], [11, 2700, "Aluguel Exemplo"],
     ]);
-    const estimate = estimateDayToDay(expenses, closedMonths(now, expenses), [rent]);
-    expect(estimate.amount).toBe(5950);
-    expect(estimate.excluded).toEqual([]);
   });
 
-  it("tira só o de valor mais próximo e nada quando a fixa já tem cobrança vinculada no mês", () => {
-    const expenses = [
-      boleto(2900, day(2026, 9)), boleto(3010, day(2026, 9)),
-      boleto(3000, day(2026, 10)), entry(3000, day(2026, 10), "fixed", { recurringExpenseId: "aluguel" }),
-      boleto(2000, day(2026, 11)),
-    ];
-    const estimate = estimateDayToDay(expenses, closedMonths(now, expenses), [rent]);
-    expect(estimate.excluded.map(({ month, amount }) => [month, amount])).toEqual([[9, 3010]]);
-    expect(estimate.months.map(({ amount }) => amount)).toEqual([2900, 3000, 2000]);
-  });
-
-  it("sem categoria no cadastro, não arrisca", () => {
-    const expenses = [9, 10, 11].map((month) => boleto(3000, day(2026, month)));
-    expect(estimateDayToDay(expenses, closedMonths(now, expenses), [{ ...rent, categoryId: null }]).excluded).toEqual([]);
+  it("sem reconhecimento, o lançamento continua no dia a dia", () => {
+    const expenses = [9, 10, 11].map((month) => entry(2700, day(2026, month)));
+    expect(estimateDayToDay(expenses, closedMonths(now, expenses)).amount).toBe(2700);
   });
 });
 
