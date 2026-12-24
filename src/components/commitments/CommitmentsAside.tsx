@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { List, ListRow, Money, shiftMonth } from "@/components/common";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 import {
-  formatAmount,
-  isRelevantIncrease,
+  itemsToCheck,
   monthInText,
   monthTotals,
   parseMonth,
@@ -22,9 +21,7 @@ interface CommitmentsAsideProps {
 
 export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAsideProps) {
   const totals = monthTotals(data, month);
-  const recurring = [...data.fixed, ...data.subscriptions];
-  const find = (id: string) => recurring.find((item) => item.id === id);
-  const increases = data.priceIncreases.filter(isRelevantIncrease);
+  const toCheck = itemsToCheck(data, month);
   const ending = data.installments.filter(({ remainingInstallments }) => remainingInstallments > 0).slice(0, 3);
   const inText = (key: string) => monthInText(key, data.currentMonth);
 
@@ -36,42 +33,20 @@ export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAs
 
   return (
     <div className="min-w-0 space-y-7">
-      {increases.length + data.possibleDuplicates.length > 0 && (
+      {toCheck.length > 0 && (
         <Block title="Para conferir">
-          {data.possibleDuplicates.map((duplicate) => {
-            const item = find(duplicate.recurringIds[0]);
-            return (
-              <ListRow
-                key={duplicate.recurringIds.join()}
-                title={duplicate.service}
-                description={
-                  <span className="whitespace-normal">
-                    <span className="font-medium text-warning">Possível duplicada.</span>{" "}
-                    {duplicate.recurringIds.length} cobranças em {inText(duplicate.month)}. Com uma só, são{" "}
-                    {formatAmount(duplicate.possibleMonthlySaving)} a menos por mês.
-                  </span>
-                }
-                onClick={item && (() => onSelect({ type: "recurring", item }))}
-              />
-            );
-          })}
-          {increases.map((increase) => {
-            const item = find(increase.recurringId);
-            return (
-              <ListRow
-                key={increase.recurringId}
-                title={increase.description}
-                description={
-                  <span className="whitespace-normal">
-                    <span className="font-medium text-warning">Subiu {formatAmount(increase.monthlyDifference)}</span> em{" "}
-                    {inText(increase.changedAt.slice(0, 7))}, de {formatAmount(increase.previousAmount)} para{" "}
-                    {formatAmount(increase.currentAmount)}.
-                  </span>
-                }
-                onClick={item && (() => onSelect({ type: "recurring", item }))}
-              />
-            );
-          })}
+          {toCheck.map(({ key, title, lead, detail, source }) => (
+            <ListRow
+              key={key}
+              title={title}
+              description={
+                <span className="whitespace-normal">
+                  <span className="font-medium text-warning">{lead}</span> {detail}
+                </span>
+              }
+              onClick={source && (() => onSelect(source))}
+            />
+          ))}
         </Block>
       )}
 

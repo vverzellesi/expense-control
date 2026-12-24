@@ -7,6 +7,8 @@ import { loadProjectedParcels } from "@/lib/installment-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
 import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
+import { futureIncome, installmentEnds } from "@/lib/projection-estimate";
+import { loadHistoryEstimates } from "@/lib/projection-estimate-data";
 import type {
   MonthProjection,
   ProjectionResponse,
@@ -29,21 +31,25 @@ const MONTH_LABELS = [
   "dez",
 ];
 
+const roundCents = (value: number) => Math.round(value * 100) / 100 || 0;
+
 export async function GET(request: NextRequest) {
   try {
     const ctx = await getAuthContext();
     const searchParams = request.nextUrl.searchParams;
     const monthsParam = searchParams.get("months");
-    const numMonths = monthsParam ? Math.min(Math.max(parseInt(monthsParam), 1), 12) : 6;
+    // Até 13: o mês atual e mais doze estimados.
+    const numMonths = monthsParam ? Math.min(Math.max(parseInt(monthsParam), 1), 13) : 6;
 
     const now = new Date();
     const [startOfCurrentMonth, endOfCurrentMonth] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1);
     const [, endDate] = getMonthBoundaries(now.getFullYear(), now.getMonth() + numMonths);
 
     // As parcelas gravadas vêm do livro de gastos. As avulsas ainda não gravadas são projetadas.
-    const [ledger, projectedParcels] = await Promise.all([
+    const [ledger, projectedParcels, history] = await Promise.all([
       loadSpending(ctx, startOfCurrentMonth, endDate),
       loadProjectedParcels(ctx, startOfCurrentMonth, endDate),
+      loadHistoryEstimates(ctx, now),
     ]);
     const recordedInstallments = ledger.expenses.filter(({ transaction, isRefund }) => transaction.isInstallment && !isRefund);
 
@@ -89,6 +95,15 @@ export async function GET(request: NextRequest) {
         latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
     }));
 
+    // Meses futuros: renda que se repete e gasto do dia a dia pela mediana dos meses fechados.
+    const income = futureIncome(
+      recurringWithLatestAmount
+        .filter((r) => r.type === "INCOME")
+        .reduce((sum, r) => sum + Math.abs(r.effectiveAmount), 0),
+      history.fixedIncome
+    );
+    const dayToDay = history.dayToDay.amount ?? 0;
+
     const currentMonthExpenses = entriesBetween(ledger.expenses, startOfCurrentMonth, endOfCurrentMonth);
     const currentMonthIncomes = entriesBetween(ledger.incomes, startOfCurrentMonth, endOfCurrentMonth);
     const actualExpenses = totalOf(currentMonthExpenses);
@@ -116,6 +131,8 @@ export async function GET(request: NextRequest) {
     let totalInstallmentsSum = 0;
     let totalRecurringExpensesSum = 0;
     let totalRecurringIncomeSum = 0;
+    let totalDayToDaySum = 0;
+    let netEstimatedBalance = 0;
     let totalActualExpensesSum = 0;
     let totalActualIncomeSum = 0;
 
@@ -193,6 +210,7 @@ export async function GET(request: NextRequest) {
       // For future months, we add installments separately
       let totalExpenses: number;
       let totalIncome: number;
+      const dayToDayEstimate = isCurrentMonth ? 0 : dayToDay;
 
       if (isCurrentMonth) {
         // Actual already includes what was spent (including any installments/recurring already charged)
@@ -200,12 +218,14 @@ export async function GET(request: NextRequest) {
         totalExpenses = monthActualExpenses + recurringExpensesPending;
         totalIncome = monthActualIncome + recurringIncomePending;
       } else {
-        // Future months: installments + all recurring
-        totalExpenses = installmentsTotal + recurringExpensesPending;
-        totalIncome = recurringIncomePending;
+        // Meses futuros: parcelas, todas as fixas e o dia a dia estimado. Renda só a que se repete.
+        totalExpenses = roundCents(installmentsTotal + recurringExpensesPending + dayToDayEstimate);
+        totalIncome = income.amount;
       }
 
-      const projectedBalance = totalIncome - totalExpenses;
+      const projectedBalance = roundCents(totalIncome - totalExpenses);
+      totalDayToDaySum += dayToDayEstimate;
+      if (!isCurrentMonth) netEstimatedBalance += projectedBalance;
 
       months.push({
         month: normalizedMonth,
@@ -220,6 +240,7 @@ export async function GET(request: NextRequest) {
         recurringExpenses: recurringExpensesPending,
         recurringIncome: recurringIncomePending,
         recurringItems,
+        dayToDayEstimate,
         totalExpenses,
         totalIncome,
         projectedBalance,
@@ -233,8 +254,11 @@ export async function GET(request: NextRequest) {
         totalInstallments: totalInstallmentsSum,
         totalRecurringExpenses: totalRecurringExpensesSum,
         totalRecurringIncome: totalRecurringIncomeSum,
-        netProjectedBalance: totalRecurringIncomeSum - totalInstallmentsSum - totalRecurringExpensesSum,
+        totalDayToDay: roundCents(totalDayToDaySum),
+        netProjectedBalance: roundCents(netEstimatedBalance),
       },
+      estimate: { dayToDay: history.dayToDay, income },
+      installmentEnds: installmentEnds(months),
     };
 
     return NextResponse.json(response);

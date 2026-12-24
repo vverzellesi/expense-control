@@ -11,8 +11,11 @@ import type {
 
 /** Este mês e os sete seguintes. */
 export const CHART_MONTHS = 8;
-/** Conta fixa que oscila pouco não pede atenção. Assinatura que sobe, sim. */
-const FIXED_INCREASE_THRESHOLD = 10;
+/** Aumento menor que isto, em reais e em percentual ao mesmo tempo, não pede atenção. */
+const SMALL_INCREASE_AMOUNT = 10;
+const SMALL_INCREASE_PERCENTAGE = 10;
+/** Recorrência do mês com data passada e sem lançamento. */
+export const EXPECTED_LABEL = "Esperado, ainda não apareceu";
 
 export type CommitmentKind = RecurringKind | "installment";
 
@@ -235,11 +238,72 @@ export function incomeShare(data: CommitmentsResponse, total: number): number | 
 export const increaseFor = (data: CommitmentsResponse, id: string): PriceIncrease | undefined =>
   data.priceIncreases.find(({ recurringId }) => recurringId === id);
 
-export const isRelevantIncrease = ({ kind, percentage }: PriceIncrease) =>
-  kind === "subscription" || percentage > FIXED_INCREASE_THRESHOLD;
+export const isRelevantIncrease = ({ monthlyDifference, percentage }: PriceIncrease) =>
+  monthlyDifference >= SMALL_INCREASE_AMOUNT || percentage >= SMALL_INCREASE_PERCENTAGE;
 
 export const duplicateFor = (data: CommitmentsResponse, id: string) =>
   data.possibleDuplicates.find(({ recurringIds }) => recurringIds.includes(id));
+
+/** "19/12" */
+export const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+export interface CheckItem {
+  key: string;
+  title: string;
+  /** Começo da frase, em destaque. */
+  lead: string;
+  detail: string;
+  /** Quanto o item muda o mês, em reais. */
+  impact: number;
+  source?: CommitmentSource;
+}
+
+/**
+ * "Para conferir". Primeiro o que parece já pago, porque fica fora do valor que ainda vence.
+ * Depois o resto, do maior impacto para o menor.
+ */
+export function itemsToCheck(data: CommitmentsResponse, month: string): CheckItem[] {
+  const recurring = [...data.fixed, ...data.subscriptions];
+  const sourceOf = (id: string): CommitmentSource | undefined => {
+    const item = recurring.find((candidate) => candidate.id === id);
+    return item && { type: "recurring", item };
+  };
+  const inText = (key: string) => monthInText(key, data.currentMonth);
+  const byImpact = (a: CheckItem, b: CheckItem) => b.impact - a.impact;
+
+  const reviews: CheckItem[] =
+    month === data.currentMonth
+      ? (data.forecast?.reviews ?? []).map(({ recurringId, recordedDate, amount }) => ({
+          key: `review-${recurringId}`,
+          title: sourceOf(recurringId)?.item.description ?? "Recorrência",
+          lead: `Parece já pago em ${dayMonth(recordedDate)}.`,
+          detail: `Se for outra cobrança, some R$\u00a0${formatAmount(amount)}.`,
+          impact: amount,
+          source: sourceOf(recurringId),
+        }))
+      : [];
+  const duplicates: CheckItem[] = data.possibleDuplicates.map((duplicate) => ({
+    key: `duplicate-${duplicate.recurringIds.join()}`,
+    title: duplicate.service,
+    lead: "Possível duplicada.",
+    detail: `${duplicate.recurringIds.length} cobranças em ${inText(duplicate.month)}. Com uma só, são ${formatAmount(
+      duplicate.possibleMonthlySaving
+    )} a menos por mês.`,
+    impact: duplicate.possibleMonthlySaving,
+    source: sourceOf(duplicate.recurringIds[0]),
+  }));
+  const increases: CheckItem[] = data.priceIncreases.filter(isRelevantIncrease).map((increase) => ({
+    key: `increase-${increase.recurringId}`,
+    title: increase.description,
+    lead: `Subiu ${formatAmount(increase.monthlyDifference)}`,
+    detail: `em ${inText(increase.changedAt.slice(0, 7))}, de ${formatAmount(increase.previousAmount)} para ${formatAmount(
+      increase.currentAmount
+    )}.`,
+    impact: increase.monthlyDifference,
+    source: sourceOf(increase.recurringId),
+  }));
+  return [...reviews.sort(byImpact), ...[...duplicates, ...increases].sort(byImpact)];
+}
 
 export interface Note {
   text: string;
@@ -249,7 +313,8 @@ export interface Note {
 /** O que a pessoa precisa ver primeiro na linha. */
 export function alertFor(item: MonthItem, data: CommitmentsResponse, today: string): Note | null {
   const days = daysBetween(today, item.date);
-  if (!item.isPaid && days < 0) return { text: "Sem lançamento", tone: "warning" };
+  // O grupo já diz "Esperado, ainda não apareceu". Na linha, a forma curta cabe ao lado do valor.
+  if (!item.isPaid && days < 0) return { text: "Ainda não apareceu", tone: "warning" };
   if (item.source.type === "recurring") {
     const increase = increaseFor(data, item.source.item.id);
     if (increase && isRelevantIncrease(increase)) {

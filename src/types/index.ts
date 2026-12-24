@@ -1,4 +1,5 @@
 import type { CycleHistory } from "@/lib/card-cycle";
+import type { DayToDayEstimate, FutureIncome, InstallmentEnd } from "@/lib/projection-estimate";
 
 export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 
@@ -204,6 +205,9 @@ export interface MonthProjection {
   recurringIncome: number;
   recurringItems: ProjectionRecurringItem[];
 
+  // Gasto do dia a dia estimado. Zero no mês atual, que usa o realizado, e sem estimativa.
+  dayToDayEstimate: number;
+
   // Totais
   totalExpenses: number;
   totalIncome: number;
@@ -215,12 +219,23 @@ export interface ProjectionTotals {
   totalInstallments: number;
   totalRecurringExpenses: number;
   totalRecurringIncome: number;
+  totalDayToDay: number;
+  /** Soma das sobras dos meses estimados, sem o mês atual. */
   netProjectedBalance: number;
+}
+
+/** Do que são feitos os meses estimados. */
+export interface ProjectionEstimate {
+  dayToDay: DayToDayEstimate;
+  income: FutureIncome;
 }
 
 export interface ProjectionResponse {
   months: MonthProjection[];
   totals: ProjectionTotals;
+  estimate: ProjectionEstimate;
+  /** Parcelamentos que terminam no período, a partir do mês atual. */
+  installmentEnds: InstallmentEnd[];
 }
 
 // Savings History Types
@@ -307,14 +322,18 @@ export interface BaselineMonth {
   month: number;
   year: number;
   label: string;
+  /** Fixas, parcelas e dia a dia estimado. */
   currentExpenses: number;
   recurringExpenses: number;
   installmentsTotal: number;
+  dayToDayEstimate: number;
 }
 
 export interface SimulationData {
+  /** Renda mensal prevista, com a mesma regra da Projeção. */
   averageIncome: number;
   months: BaselineMonth[];
+  estimate: ProjectionEstimate;
 }
 
 // ==========================================

@@ -9,7 +9,6 @@ vi.mock("@/lib/hooks/useSpacePermissions", () => ({
 vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
 
 import { MonthlyBars } from "@/components/common";
-import { ForecastReview } from "@/components/month-overview/ForecastReview";
 import CommitmentsPage from "@/app/compromissos/page";
 import { dropText } from "./CommitmentsHero";
 import {
@@ -19,6 +18,7 @@ import {
   findDrop,
   groupByDue,
   incomeShare,
+  itemsToCheck,
   monthAdjustment,
   monthInText,
   monthItems,
@@ -95,9 +95,9 @@ function response(overrides: Partial<CommitmentsResponse> = {}): CommitmentsResp
   };
 }
 
-const increase = (recurringId: string, kind: "fixed" | "subscription", percentage: number) => ({
+const increase = (recurringId: string, kind: "fixed" | "subscription", percentage: number, monthlyDifference = 20) => ({
   recurringId, description: recurringId, kind, previousAmount: 80, currentAmount: 100, changedAt: "2026-11-10",
-  monthlyDifference: 20, annualDifference: 240, percentage,
+  monthlyDifference, annualDifference: monthlyDifference * 12, percentage,
 });
 
 describe("regras do mês", () => {
@@ -154,11 +154,11 @@ describe("regras do mês", () => {
 
   it("escolhe o alerta mais importante da linha", () => {
     const data = response({
-      priceIncreases: [increase("Academia", "fixed", 25), increase("Aluguel", "fixed", 5), increase("Revista", "subscription", 5)],
+      priceIncreases: [increase("Academia", "fixed", 25), increase("Aluguel", "fixed", 5, 4), increase("Revista", "subscription", 5)],
     });
     const alert = (name: string) =>
       alertFor(monthItems(data, "2026-12", TODAY).find(({ description }) => description === name)!, data, TODAY);
-    expect(alert("Academia")).toEqual({ text: "Sem lançamento", tone: "warning" });
+    expect(alert("Academia")).toEqual({ text: "Ainda não apareceu", tone: "warning" });
     expect(alert("Revista")).toEqual({ text: "Subiu 20,00", tone: "warning" });
     expect(alert("Aluguel")).toBeNull();
     expect(alert("Sofá")).toBeNull();
@@ -174,23 +174,27 @@ describe("regras do mês", () => {
     expect(remainingFrom(purchase(), "2026-12")).toBe(400);
     expect(remainingFrom(purchase(), "2027-01")).toBe(200);
   });
-});
 
-it("distingue ausência de previsão, mês sem pendências e recorrência sem lançamento", () => {
-  const data = response();
-  const { container, rerender } = render(<ForecastReview commitments={data} />);
-  expect(container).toBeEmptyDOMElement();
-  data.forecast = { asOf: TODAY, minimum: 400, maximum: 400, reviews: [], cashBills: [] };
-  rerender(<ForecastReview commitments={data} />);
-  expect(container).toHaveTextContent("Sem lançamento");
-  expect(container).toHaveTextContent("Confirmado");
-  expect(container).toHaveTextContent("Previsto");
-  expect(container).not.toHaveTextContent("duplicidade");
-  rerender(<ForecastReview commitments={response({
-    subscriptions: [], fixed: [], installments: [], unlinkedCharges: [],
-    forecast: { ...data.forecast, minimum: 0, maximum: 0 },
-  })} />);
-  expect(container).toHaveTextContent("Nenhum compromisso previsto até 31/12");
+  it("põe primeiro o que parece já pago e ordena o resto por impacto", () => {
+    const data = response({
+      priceIncreases: [
+        increase("Aluguel", "fixed", 5, 4),
+        increase("Academia", "fixed", 12, 8),
+        increase("Revista", "subscription", 4, 15),
+      ],
+      possibleDuplicates: [{ service: "Música", recurringIds: ["Revista", "Outra"], month: "2026-11", possibleMonthlySaving: 30, message: "" }],
+      forecast: {
+        asOf: TODAY, minimum: 300, maximum: 400, cashBills: [],
+        reviews: [{ recurringId: "Academia", recordedDate: "2026-12-19", recordedAmount: 100, amount: 100, reason: "", method: "fixed" }],
+      },
+    });
+    const items = itemsToCheck(data, "2026-12");
+    expect(items.map(({ title, impact }) => [title, impact])).toEqual([
+      ["Academia", 100], ["Música", 30], ["Revista", 15], ["Academia", 8],
+    ]);
+    expect(`${items[0].lead} ${items[0].detail}`).toBe("Parece já pago em 19/12. Se for outra cobrança, some R$\u00a0100,00.");
+    expect(itemsToCheck(data, "2027-01").map(({ title }) => title)).toEqual(["Música", "Revista", "Academia"]);
+  });
 });
 
 it("MonthlyBars escreve o valor abreviado só quando pedido", () => {
@@ -244,14 +248,14 @@ describe("/compromissos", () => {
 
   it("mostra o que vence, o pago, o total e a renda", async () => {
     await open();
-    expect(text(summary())).toContain("Previsto até 31 de dezembroR$400,00");
+    expect(text(summary())).toContain("Ainda vence até 31 de dezembroR$400,00");
     expect(text(summary())).toContain("Registrado150,00");
     expect(text(summary())).toContain("Total de dezembro550,00");
     expect(text(summary())).toContain("55% da renda média");
-    expect(screen.getByRole("region", { name: /Sem lançamento/ })).toHaveTextContent("Academia");
+    expect(screen.getByRole("region", { name: "Esperado, ainda não apareceu" })).toHaveTextContent("Academia");
   });
 
-  it("abre a revisão em modo de leitura e não a leva para o mês seguinte", async () => {
+  it("tira do topo o que parece já pago e mostra como primeiro item a conferir", async () => {
     data.forecast = {
       asOf: TODAY, minimum: 300, maximum: 400,
       reviews: [{ recurringId: "Academia", recordedDate: "2026-12-19", recordedAmount: 104.12, amount: 100,
@@ -259,25 +263,21 @@ describe("/compromissos", () => {
       cashBills: [{ card: "Azul & Cia", amount: 350, date: "2026-12-28" }],
     };
     data.months[0] = { ...data.months[0], fixed: 150, total: 450 };
+    data.priceIncreases = [increase("Aluguel", "fixed", 25)];
     await open();
     expect(text(summary())).toContain("R$300,00");
-    expect(summary()).not.toHaveTextContent("Já pago");
-    const review = screen.getByText("Conferir previsão").closest("details")!;
-    fireEvent.click(screen.getByText("Conferir previsão"));
-    expect(review).toHaveAttribute("open");
-    expect(review).toHaveTextContent("Pode já ter sido pago");
-    expect(review).toHaveTextContent("Boleto de 19/12");
-    expect(review).toHaveTextContent("104,12");
-    expect(review).toHaveTextContent("Mesma origem, descrição e valor.");
-    expect(review).toHaveTextContent("Confirmado");
-    expect(review).toHaveTextContent("Previsto");
-    expect(review).toHaveTextContent("400,00");
-    expect(within(review).getByRole("link", { name: /Azul/ })).toHaveAttribute("href", "/bills?month=12&year=2026&origin=Azul%20%26%20Cia");
-    expect(within(review).queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("region", { name: /Sem lançamento/ })).toBeNull();
+    expect(summary()).not.toHaveTextContent("400,00");
+    expect(screen.queryByText("Conferir previsão")).toBeNull();
+    const toCheck = screen.getByRole("heading", { name: "Para conferir" }).closest("section")!;
+    const rows = within(toCheck).getAllByRole("listitem");
+    expect(text(rows[0])).toContain("Parece já pago em 19/12. Se for outra cobrança, some R$ 100,00.");
+    expect(rows[1]).toHaveTextContent("Subiu 20,00");
+    const notes = screen.getByText("Como o valor é calculado").closest("details")!;
+    expect(within(notes).getByRole("link", { name: /Azul/ })).toHaveAttribute("href", "/bills?month=12&year=2026&origin=Azul%20%26%20Cia");
+    expect(screen.queryByRole("region", { name: "Esperado, ainda não apareceu" })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /^janeiro de 2027/ }));
-    expect(screen.queryByText("Conferir previsão")).toBeNull();
+    expect(screen.queryByText(/Parece já pago/)).toBeNull();
   });
 
   it("omite o percentual sem permissão para ver renda", async () => {

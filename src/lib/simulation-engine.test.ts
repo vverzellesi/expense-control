@@ -10,6 +10,7 @@ function makeBaseline(count: number, currentExpenses = 3000): BaselineMonth[] {
     currentExpenses,
     recurringExpenses: 2000,
     installmentsTotal: 1000,
+    dayToDayEstimate: 0,
   }))
 }
 

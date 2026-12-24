@@ -291,14 +291,15 @@ function RecurringDetail({
 
       {review && (
         <p className="mt-3 text-pretty">
-          <strong className="font-medium text-warning">Pode já ter sido pago.</strong>{" "}
-          Há um lançamento de <Money value={review.recordedAmount} /> em {formatDate(review.recordedDate)}. {review.reason}
+          <strong className="font-medium text-warning">Parece já pago.</strong>{" "}
+          Há um lançamento de <Money value={review.recordedAmount} /> em {formatDate(review.recordedDate)}. {review.reason}{" "}
+          Se for outra cobrança, some <Money value={review.amount} /> ao que ainda vence.
         </p>
       )}
       {isOverdue && (
         <p className="mt-3 text-pretty">
-          <strong className="font-medium text-warning">Sem lançamento.</strong> O dia {item.dayOfMonth} já passou e nenhuma
-          cobrança apareceu em {month}.
+          <strong className="font-medium text-warning">Esperado, ainda não apareceu.</strong> O dia {item.dayOfMonth} já
+          passou e nenhuma cobrança apareceu em {month}.
           {record && !record.autoGenerate && " Ela entra quando a fatura do cartão for importada."}
         </p>
       )}

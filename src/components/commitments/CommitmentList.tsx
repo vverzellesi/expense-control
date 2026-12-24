@@ -7,6 +7,7 @@ import { CommitmentRow, GroupHeader } from "./CommitmentRow";
 import {
   alertFor,
   duplicateFor,
+  EXPECTED_LABEL,
   formatAmount,
   groupByDue,
   increaseFor,
@@ -111,7 +112,7 @@ function AllList({ data, month, today, items, onSelect }: CommitmentListProps) {
   return (
     <>
       {allRecorded && <p className="border-t py-3 text-muted-foreground">Tudo o que vencia em {monthText} já foi registrado.</p>}
-      {group("Sem lançamento", groups.overdue)}
+      {group(EXPECTED_LABEL, groups.overdue)}
       {group("Próximos 7 dias", groups.nextDays)}
       {group("Resto do mês", groups.later, adjustment.due)}
       {(paidCount > 0 || adjustment.paid !== 0) && (
@@ -167,7 +168,7 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
 
   const noteFor = (item: MonthItem | undefined, id: string, annual: number, last: string | null): Note => {
     if (month === data.currentMonth && data.forecast?.reviews.some(({ recurringId }) => recurringId === id)) {
-      return { text: "Em revisão", tone: "warning" };
+      return { text: "Parece já pago", tone: "warning" };
     }
     const alert = item && alertFor(item, data, today);
     if (alert) return alert;

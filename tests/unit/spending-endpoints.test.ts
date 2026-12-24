@@ -286,6 +286,42 @@ describe("gasto igual em todos os endpoints", () => {
     });
   });
 
+  describe("projeção com o gasto do dia a dia", () => {
+    const addRecurring = (id: string, type: "INCOME" | "EXPENSE", amount: number) =>
+      db.recurringExpense.push({
+        id, description: id, defaultAmount: amount, dayOfMonth: 5, type, origin: "Conta Exemplo", categoryId: null,
+        category: null, isActive: true, autoGenerate: true, userId: "user-1", spaceId: null,
+      });
+
+    beforeEach(() => {
+      addRecurring("Salário Exemplo", "INCOME", 5000);
+      addRecurring("Aluguel Exemplo", "EXPENSE", -3000);
+      addPurchase("a", 8, 8);
+      for (let month = 6; month <= 11; month++) add({ amount: -2500, date: noon(2026, month, 12) });
+      // Entrada única: não se repete nos meses futuros.
+      add({ amount: 4000, type: "INCOME", description: "Venda Exemplo", date: noon(2026, 11, 20) });
+    });
+
+    it("compromissos cabem na renda, mas com o dia a dia o mês fica negativo", async () => {
+      const data = await get(projection, "months=6");
+      const january = data.months[1];
+      expect(january.recurringExpenses + january.installmentsTotal).toBe(3100);
+      expect(january).toMatchObject({
+        dayToDayEstimate: 2500, totalIncome: 5000, totalExpenses: 5600, projectedBalance: -600, isNegative: true,
+      });
+      expect(data.months[0].dayToDayEstimate).toBe(0);
+      expect(data.estimate.dayToDay.amount).toBe(2500);
+      expect(data.estimate.income).toMatchObject({ amount: 5000, source: "recurring" });
+      expect(data.installmentEnds).toEqual([{ description: "Compra a", year: 2027, month: 3, amount: 100 }]);
+    });
+
+    it("o simulador parte da mesma base", async () => {
+      const data = await get(simulationData);
+      expect(data.averageIncome).toBe(5000);
+      expect(data.months[1]).toMatchObject({ currentExpenses: 5600, dayToDayEstimate: 2500 });
+    });
+  });
+
   describe("recorrente que é fatura de cartão", () => {
     const addRecurring = (description: string, amount: number) =>
       db.recurringExpense.push({
