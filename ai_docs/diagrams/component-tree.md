@@ -186,6 +186,9 @@ flowchart TB
 
     subgraph CASH["Fluxo de caixa (/caixa)"]
         CP["CashFlowPage"] --> CF["CashFlow"]
+        CF --> CFS["Summary · diferença, entrou e saiu"]
+        CF --> CFM["Movements · por dia ou maiores valores"]
+        CF --> CFC["Checks · fora dos totais, diferença com o gasto, contas sem extrato"]
         CF --> DP
     end
 
