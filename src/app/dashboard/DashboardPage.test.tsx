@@ -91,6 +91,18 @@ const commitments = {
   unlinkedCharges: [],
 };
 
+const statement = (overrides: Record<string, unknown>) => ({
+  source: "bank", status: "open", startDate: null, closingDate: null, dueDate: "2026-12-10", updatedAt: null,
+  totalCents: 0, paidCents: null, paidDate: null, balanceCents: null, differenceCents: null, items: [], excluded: [],
+  ...overrides,
+});
+const CARD = "Cartão Azul";
+/** A fatura de dezembro já foi paga: vale a de janeiro, do mesmo cartão. */
+const paidDecember = { cards: [CARD], origin: CARD, shared: false, reason: null,
+  statement: statement({ status: "paid", dueDate: "2026-12-10", totalCents: 90000 }) };
+const openJanuary = { ...paidDecember,
+  statement: statement({ status: "open", closingDate: "2027-01-03", dueDate: "2027-01-10", totalCents: 123400 }) };
+
 type Reply = { status?: number; body?: unknown };
 let replies: Record<string, () => Reply>;
 const requested: string[] = [];
@@ -116,6 +128,8 @@ beforeEach(() => {
     "/api/settings": () => ({ body: { value: "true" } }),
     "/api/spending/month": () => ({ body: month() }),
     "/api/commitments": () => ({ body: commitments }),
+    "statements?month=12&year=2026": () => ({ body: paidDecember }),
+    "statements?month=1&year=2027&origin=Cart%C3%A3o%20Azul": () => ({ body: openJanuary }),
     "financial-score": () => ({ body: { score: 53, factors: {} } }),
     "installment-alerts": () => ({ body: { ending: [], starting: [] } }),
   };
@@ -134,7 +148,7 @@ async function open() {
 }
 
 describe("Visão do mês", () => {
-  it("mostra gasto até hoje, renda e resultado sem abater a previsão", async () => {
+  it("mostra gasto até hoje, renda e sobra uma vez, sem abater a previsão", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Visão do mês");
     expect(screen.getByText(/01 a 23 de dezembro de 2026/)).toBeInTheDocument();
@@ -142,20 +156,50 @@ describe("Visão do mês", () => {
     expect(resumo).toHaveTextContent("Gasto registrado até hoje");
     expect(resumo).toHaveTextContent("123.456,78");
     expect(within(resumo).getByRole("link", { name: /Receitas do período/ })).toHaveTextContent("200.000,00");
-    expect(within(resumo).getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("76.543,22");
+    expect(within(resumo).getByRole("link", { name: /Sobra até hoje/ })).toHaveTextContent("76.543,22");
+    expect(screen.getAllByText(/76\.543/)).toHaveLength(1);
+    expect(screen.queryByText("Pessoal")).toBeNull();
     expect(screen.getByRole("link", { name: /Internet/ })).toHaveTextContent("1.000,00");
+  });
+
+  it("mostra até o fim do mês a fatura em uso, o que vence e a estimativa com a conta", async () => {
+    await open();
+    const block = screen.getByRole("region", { name: "Até o fim do mês" });
+    const bill = within(block).getByRole("link", { name: /Fatura Cartão Azul/ });
+    expect(bill).toHaveTextContent(/1\.234,00.*Até agora · fecha em 03\/01 · vence em 10\/01/);
+    expect(bill).toHaveAttribute("href", "/bills?month=1&year=2027&origin=Cart%C3%A3o%20Azul");
+    expect(calls("/api/bills/statements")).toEqual([
+      "/api/bills/statements?month=12&year=2026",
+      "/api/bills/statements?month=1&year=2027&origin=Cart%C3%A3o%20Azul",
+    ]);
+    const due = within(block).getByRole("link", { name: /Ainda vence no mês/ });
+    expect(due).toHaveAttribute("href", "/compromissos");
+    expect(due).toHaveTextContent(/1\.000,00.*Internet, 28\/12/);
+    // 123.456,78 até hoje + 6.543,22 já lançados + 1.000,00 previstos.
+    const estimate = within(block).getByRole("link", { name: /Gasto estimado até 31\/12/ });
+    expect(estimate).toHaveTextContent(/131\.000,00/);
+    expect(estimate).toHaveTextContent(/123\.456,78 até hoje \+ R\$\s6\.543,22 já lançados \+ R\$\s1\.000,00 de compromissos/);
+  });
+
+  it("usa a fatura do mês enquanto ela não vence", async () => {
+    replies["statements?month=12&year=2026"] = () => ({
+      body: { ...paidDecember, statement: statement({ status: "closed", dueDate: "2026-12-28", totalCents: 50000 }) },
+    });
+    await open();
+    expect(screen.getByRole("link", { name: /Fatura Cartão Azul/ })).toHaveTextContent(/500,00.*Fechada · vence em 28\/12/);
+    expect(calls("/api/bills/statements")).toHaveLength(1);
   });
 
   it("busca o mês uma vez e deixa os demais indicadores para quando abrir", async () => {
     await open();
-    expect(calls()).toHaveLength(2);
-    expect(new Set(calls()).size).toBe(2);
+    expect(calls()).toHaveLength(4);
+    expect(new Set(calls()).size).toBe(4);
     fireEvent.click(screen.getByRole("button", { name: /Mais sobre o mês/ }));
     expect(await screen.findByRole("link", { name: /Moradia/ })).toHaveTextContent("50% do limite");
     expect(await screen.findByText("Saúde financeira: 53 de 100")).toBeInTheDocument();
     expect(screen.getByText("Meta de economia")).toBeInTheDocument();
     expect(screen.getByText("cartão de investimentos")).toBeInTheDocument();
-    expect(calls()).toHaveLength(4);
+    expect(calls()).toHaveLength(6);
     expect(calls("/api/summary")).toHaveLength(0);
   });
 
@@ -170,9 +214,32 @@ describe("Visão do mês", () => {
     expect(screen.getByRole("link", { name: /Revisar 3 lançamentos/ }).getAttribute("href")).toContain(
       "/transactions?categoryId=uncategorized"
     );
-    expect(screen.getByRole("link", { name: "Ver tudo" })).toHaveAttribute("href", "/compromissos");
     // A cor cadastrada aparece só na tela Categorias.
     expect(container.innerHTML).not.toMatch(/ABCDEF/i);
+  });
+
+  it("mostra as seis maiores categorias, mantém Sem categoria e abre as demais", async () => {
+    const many = Array.from({ length: 8 }, (_, index) => row("c" + index, "Categoria " + index, 80 - index, 0));
+    replies["/api/spending/month"] = () => ({ body: month({ categories: [row("uncategorized", "Sem categoria", 90, 0, 2), ...many] }) });
+    await open();
+    const section = screen.getByRole("heading", { name: "Para onde foi" }).closest("section")!;
+    const names = () => within(section).getAllByRole("link").map((link) => link.textContent);
+    expect(names()).toHaveLength(7);
+    expect(names().at(-1)).toMatch(/Sem categoria/);
+    expect(names().join()).not.toMatch(/Categoria 6/);
+    fireEvent.click(within(section).getByRole("button", { name: "Ver todas (9)" }));
+    expect(names()).toHaveLength(9);
+    expect(within(section).getByRole("button", { name: "Ver menos" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("separa pessoal e empresa sem mudar o total", async () => {
+    replies["/api/spending/month"] = () => ({
+      body: month({ categories: [row("emp", "Empresa", 23456.78, 0), row("c1", "Moradia", 100000, 0)] }),
+    });
+    await open();
+    const resumo = screen.getByRole("region", { name: "Resumo do mês" });
+    expect(resumo).toHaveTextContent("123.456,78");
+    expect(resumo).toHaveTextContent(/Pessoal R\$\s?100\.000,00 · Empresa R\$\s?23\.456,78/);
   });
 
   it("mostra três alertas e abre os demais", async () => {
@@ -182,6 +249,25 @@ describe("Visão do mês", () => {
     fireEvent.click(within(section).getByRole("button", { name: "Ver todos (4)" }));
     expect(within(section).getAllByRole("listitem")).toHaveLength(4);
     expect(within(section).getByRole("button", { name: "Ver menos" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("põe a possível duplicidade de compromisso em Vale conferir, pela ordem do impacto", async () => {
+    replies["/api/commitments"] = () => ({
+      body: {
+        ...commitments,
+        forecast: {
+          asOf: "2026-12-23", minimum: 0, maximum: 35, cashBills: [],
+          reviews: [{ recurringId: "r1", recordedDate: "2026-12-05", recordedAmount: 35, method: "boleto", amount: 35, reason: "Coincidem." }],
+        },
+      },
+    });
+    await open();
+    const section = screen.getByRole("heading", { name: "Vale conferir" }).closest("section")!;
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent(/Internet.*Pode ser o boleto de R\$\s35,00 de 05\/12, já no gasto.*35,00.*talvez já pago/);
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/compromissos");
+    expect(screen.queryByText(/possível duplicidade/)).toBeNull();
   });
 
   it("troca o mês pelo endereço e não deixa passar do atual", async () => {
@@ -204,9 +290,17 @@ describe("Visão do mês", () => {
     const resumo = screen.getByRole("region", { name: "Resumo do mês" });
     expect(resumo).toHaveTextContent("Gasto registrado no mês");
     expect(resumo).toHaveTextContent("130.000,00");
-    expect(within(resumo).getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("70.000,00");
-    expect(screen.queryByText("Ainda vence")).toBeNull();
+    expect(within(resumo).getByRole("link", { name: /Sobra do mês/ })).toHaveTextContent("70.000,00");
+    expect(screen.queryByText("Até o fim do mês")).toBeNull();
     expect(calls()).toHaveLength(1);
+  });
+
+  it("diz quando faltou, com o valor sem sinal", async () => {
+    replies["/api/spending/month"] = () => ({ body: month({ totals: { ...month().totals, balance: -12.5 } }) });
+    await open();
+    const resumo = screen.getByRole("region", { name: "Resumo do mês" });
+    expect(within(resumo).getByRole("link", { name: /Faltou até hoje/ })).toHaveTextContent(/R\$\s?12,50/);
+    expect(resumo).not.toHaveTextContent("−");
   });
 });
 
@@ -261,8 +355,10 @@ describe("estados", () => {
   it("falha dos compromissos preserva o resultado registrado", async () => {
     replies["/api/commitments"] = () => ({ status: 500 });
     await open();
-    expect(screen.getByRole("link", { name: /Receitas menos gastos/ })).toHaveTextContent("76.543,22");
-    expect(screen.getByRole("alert")).toHaveTextContent("compromissos");
+    expect(screen.getByRole("link", { name: /Sobra até hoje/ })).toHaveTextContent("76.543,22");
+    expect(screen.getByRole("alert")).toHaveTextContent("Ainda vence no mês");
+    expect(screen.queryByText(/Gasto estimado/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Fatura Cartão Azul/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Pão & Cia/ })).toBeInTheDocument();
   });
 

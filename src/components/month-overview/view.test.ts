@@ -7,15 +7,21 @@ import {
   alertViews,
   categoryRows,
   chartSeries,
+  checkViews,
+  companySplit,
   dueNotice,
   dueThisMonth,
   exploreUrl,
   isEmptyMonth,
+  monthEndEstimate,
   monthSentence,
+  nextStatementUrl,
   periodFromParams,
   previousLabel,
   shortDay,
   spendingHref,
+  statementLine,
+  type StatementReply,
 } from "./view";
 
 const today = { day: 23, month: 12, year: 2026 };
@@ -233,4 +239,103 @@ it("descreve os alertas na ordem recebida, sem repetir os sem categoria", () => 
   expect(views[0].href).toBe("/gastos?month=12&year=2026&categoryId=c1");
   expect(views[1].description).toContain("dias 5 e 12");
   expect(views[2].href).toContain("merchant=Show");
+});
+
+const group = (key: string, name: string, total: number, previous = 0): ExploreGroupRow => ({
+  key, name, color: null, total, share: 0, count: 1,
+  comparison: { current: total, previous, difference: total - previous, change: null },
+});
+
+describe("categorias do topo", () => {
+  it("mostra as maiores até o limite e mantém Sem categoria no fim", () => {
+    const rows = [group("uncategorized", "Sem categoria", 500), group("a", "A", 300), group("b", "B", 200), group("c", "C", 100)];
+    expect(categoryRows(rows, 2).map(({ key }) => key)).toEqual(["a", "b", "uncategorized"]);
+    expect(categoryRows(rows).map(({ key }) => key)).toEqual(["a", "b", "c", "uncategorized"]);
+  });
+});
+
+describe("pessoal e empresa", () => {
+  const totals = { expense: 1000.1 } as Parameters<typeof companySplit>[0]["totals"];
+
+  it("separa a categoria Empresa e fecha a soma do total em centavos", () => {
+    const split = companySplit({ totals, categories: [group("x", "Moradia", 700), group("e", " empresa ", 300.07)] });
+    expect(split).toEqual({ personal: 700.03, company: 300.07 });
+    expect(Math.round(split!.personal * 100) + Math.round(split!.company * 100)).toBe(100010);
+  });
+
+  it.each([[[group("x", "Moradia", 1000.1)]], [[group("e", "Empresa", 0, 50)]], [[group("e", "Empresas", 10)]]])(
+    "some sem gasto na categoria chamada Empresa",
+    (categories) => expect(companySplit({ totals, categories })).toBeNull()
+  );
+});
+
+describe("estimativa do fim do mês", () => {
+  const totals = { expense: 1000, expenseToDate: 1000, expenseScheduled: 200.1, income: null, balance: null };
+  const item = (status: "confirmed" | "projected" | "missing", amount: number) =>
+    ({ id: status + amount, title: "X", kind: "Fixa", date: "2026-12-28", amount, status });
+
+  it("soma o já lançado uma vez e só os compromissos ainda sem lançamento", () => {
+    const due = { total: 350.2, items: [item("confirmed", 100), item("projected", 200.2), item("missing", 50)] };
+    expect(monthEndEstimate({ totals }, due)).toEqual({ toDate: 1000, scheduled: 200.1, commitments: 250.2, total: 1450.3 });
+  });
+
+  it("não fica negativa quando tudo já está lançado", () => {
+    expect(monthEndEstimate({ totals }, { total: 0, items: [item("confirmed", 100)] }).commitments).toBe(0);
+  });
+});
+
+describe("fatura do cartão em uso", () => {
+  const reply = (statement: Partial<NonNullable<StatementReply["statement"]>> | null, origin: string | null = "Cartão & Cia"): StatementReply => ({
+    origin, reason: statement ? null : "missing",
+    statement: statement && {
+      source: "bank", status: "open", startDate: null, closingDate: null, dueDate: "2026-12-28", updatedAt: null,
+      totalCents: 0, paidCents: null, paidDate: null, balanceCents: null, differenceCents: null, items: [], excluded: [],
+      ...statement,
+    },
+  });
+  const next = "/api/bills/statements?month=1&year=2027&origin=Cart%C3%A3o%20%26%20Cia";
+
+  it("fica com a do mês enquanto não vence nem é paga", () => {
+    expect(nextStatementUrl(reply({ status: "closed", dueDate: "2026-12-23" }), today)).toBeNull();
+    expect(nextStatementUrl(undefined, today)).toBeNull();
+  });
+
+  it.each([
+    ["vencida", { status: "closed" as const, dueDate: "2026-12-10" }],
+    ["paga", { status: "paid" as const, dueDate: "2026-12-28" }],
+    ["ausente", null],
+  ])("busca a do mês seguinte, do mesmo cartão, quando a do mês está %s", (_, statement) => {
+    expect(nextStatementUrl(reply(statement), today)).toBe(next);
+  });
+
+  it("não busca outra sem cartão", () => expect(nextStatementUrl(reply(null, null), today)).toBeNull());
+
+  it("descreve fechamento e vencimento", () => {
+    expect(statementLine(reply({ closingDate: "2027-01-03", dueDate: "2027-01-10" }).statement!)).toBe(
+      "Até agora · fecha em 03/01 · vence em 10/01"
+    );
+    expect(statementLine(reply({ status: "closed", closingDate: "2026-12-18" }).statement!)).toBe("Fechada · vence em 28/12");
+  });
+});
+
+describe("vale conferir", () => {
+  it("junta a possível duplicidade de compromisso aos alertas pelo impacto", () => {
+    const budget = (impact: number) => ({
+      type: "overBudget" as const, id: "o" + impact, impact, categoryId: "c", categoryName: "Lazer", categoryColor: "#000",
+      budgetAmount: 100, spent: 100 + impact, unusualTransactions: [],
+    });
+    const commitments = {
+      fixed: [{ id: "r1", description: "Aluguel", categoryName: "Moradia" }],
+      subscriptions: [],
+      forecast: {
+        asOf: "2026-12-23", minimum: 0, maximum: 2400, cashBills: [],
+        reviews: [{ recurringId: "r1", recordedDate: "2026-12-05", recordedAmount: 2400, method: "boleto", amount: 2400, reason: "" }],
+      },
+    } as unknown as CommitmentsResponse;
+    const views = checkViews([budget(3000), budget(100)], december, commitments);
+    expect(views.map(({ id }) => id)).toEqual(["o3000", "review:r1", "o100"]);
+    expect(views[1]).toMatchObject({ title: "Aluguel", impactLabel: "talvez já pago", href: "/compromissos", categoryName: "Moradia" });
+    expect(views[1].description.replace(/\u00a0/g, " ")).toBe("Pode ser o boleto de R$ 2.400,00 de 05/12, já no gasto");
+    expect(checkViews([budget(100)], december, undefined)).toHaveLength(1);
+  });
 });

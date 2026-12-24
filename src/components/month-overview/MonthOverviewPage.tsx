@@ -10,21 +10,20 @@ import type { CommitmentsResponse } from "@/lib/commitments/types";
 import { getBusinessToday } from "@/lib/date-utils";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
 import type { CalendarOverview } from "@/lib/spending-views/month";
-import { ForecastReview } from "./ForecastReview";
-import { MonthDetails } from "./MonthDetails";
-import { PurchaseTrail } from "./PurchaseTrail";
+import { MonthCheck, MonthDetails } from "./MonthDetails";
+import { MonthEnd } from "./MonthEnd";
 import { MonthExtras } from "./MonthExtras";
 import { MonthSummary, MonthSummarySkeleton } from "./MonthSummary";
-import { Block, LoadError, MoreLink, RowsSkeleton } from "./parts";
-import { AlertList, CategoryList, DueList, MerchantList } from "./SpendingLists";
-import { dueThisMonth, isCurrentMonth, isEmptyMonth, monthQuery, periodFromParams } from "./view";
+import { Block, LoadError } from "./parts";
+import { AlertList, CategoryList, MerchantList } from "./SpendingLists";
+import { checkViews, isCurrentMonth, isEmptyMonth, monthQuery, periodFromParams } from "./view";
 
 export function MonthOverviewPage() {
   const router = useRouter();
   const today = getBusinessToday();
   const period = periodFromParams(useSearchParams(), today);
   const inProgress = isCurrentMonth(period, today);
-  const { canEditTransactions } = useSpacePermissions();
+  const { canEditTransactions, canViewTransactions } = useSpacePermissions();
 
   const cache = useApiCache();
   const overview = useApi<CalendarOverview>(`/api/spending/month?${monthQuery(period)}`, cache);
@@ -86,51 +85,33 @@ export function MonthOverviewPage() {
         <MonthSummary overview={overview.data} />
       )}
 
-      {data && !empty && <MonthDetails key={monthQuery(period)} overview={data} />}
-      {data?.scope === "personal" && data.details.expenses.length > 0 && (
-        <div className="mb-6 border-t">
-          <PurchaseTrail key={monthQuery(period)} period={period} />
-        </div>
-      )}
-
-      {inProgress && !overview.failed && (
-        <Block
-          title="Compromissos do mês"
-          action={<MoreLink href="/compromissos">Ver tudo</MoreLink>}
-          className="mb-6"
-        >
-          {commitments.failed ? (
-            <LoadError title="Não foi possível carregar os compromissos" onRetry={commitments.retry} />
-          ) : commitments.data ? (
-            <>
-              <ForecastReview commitments={commitments.data} />
-              {!commitments.data.forecast && (
-                <DueList items={dueThisMonth(commitments.data, today).items} today={today} />
-              )}
-            </>
-          ) : (
-            <RowsSkeleton rows={3} label="Carregando os compromissos" />
-          )}
-        </Block>
+      {inProgress && data && (
+        <MonthEnd
+          overview={data}
+          commitments={commitments}
+          today={today}
+          cache={cache}
+          showBill={canViewTransactions}
+        />
       )}
 
       {data && !empty && (
-        <div className="grid gap-x-14 gap-y-7 pb-9 pt-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:pt-7">
-          <div className="min-w-0 space-y-7">
-            <Block title="Para onde foi">
-              <CategoryList rows={data.categories} overview={data} />
+        <>
+          <div className="grid gap-x-14 gap-y-7 pb-8 pt-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:pt-6">
+            <CategoryList key={monthQuery(period)} rows={data.categories} overview={data} />
+            <Block title="Maiores estabelecimentos">
+              <MerchantList rows={data.merchants} period={period} limit={6} />
             </Block>
-            <AlertList key={monthQuery(period)} alerts={data.alerts} period={period} />
+            <AlertList key={monthQuery(period) + "alertas"} views={checkViews(data.alerts, period, commitments.data)} />
           </div>
-          <Block title="Maiores estabelecimentos">
-            <MerchantList rows={data.merchants} period={period} limit={inProgress ? 4 : 8} />
-          </Block>
-        </div>
+          <MonthDetails key={monthQuery(period)} overview={data} />
+        </>
       )}
 
       {data && (
         <>
           <MonthExtras overview={data} cache={cache} />
+          {!empty && <MonthCheck key={monthQuery(period)} overview={data} />}
           <p className="border-t py-4 text-xs text-muted-foreground">
             Lançamentos do MyPocket · {data.updatedAt ? "Última atualização dos lançamentos em " : "Consulta em "}
             {new Date(data.updatedAt ?? data.asOf).toLocaleString("pt-BR", {
@@ -139,8 +120,6 @@ export function MonthOverviewPage() {
               timeStyle: "short",
             })}{" "}
             (Brasília).
-            {data.scope === "personal" &&
-              " PF e PJ identificadas pelo nome da origem. A cobertura pode ser parcial."}
           </p>
         </>
       )}

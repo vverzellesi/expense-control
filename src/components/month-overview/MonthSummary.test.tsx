@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildSpendingLedger } from "@/lib/spending";
 import { buildMonthOverview } from "@/lib/spending-views/month";
 import { MonthSummary } from "./MonthSummary";
-import { MonthDetails } from "./MonthDetails";
+import { MonthCheck, MonthDetails } from "./MonthDetails";
 
 vi.mock("@/components/common", async (original) => ({
   ...(await original<typeof import("@/components/common")>()),
@@ -48,6 +48,8 @@ function overview(payment: number) {
   );
 }
 
+const openCheck = () => fireEvent.click(screen.getByRole("button", { name: /Conferência do cálculo/ }));
+
 describe("resumo do calendário", () => {
   it("abre as receitas líquidas sem estorno ou receita futura e compara o mesmo intervalo", () => {
     const data = overview(60);
@@ -55,21 +57,30 @@ describe("resumo do calendário", () => {
       <>
         <MonthSummary overview={data} />
         <MonthDetails overview={data} />
+        <MonthCheck overview={data} />
       </>
     );
     const summary = screen.getByRole("region", { name: "Resumo do mês" });
-    expect(summary).toHaveTextContent("Receitas menos gastos");
-    expect(summary).toHaveTextContent("148,00");
+    expect(within(summary).getByRole("link", { name: /Sobra até hoje/ })).toHaveTextContent("148,00");
+    expect(summary).not.toHaveTextContent("Receitas menos gastos");
     expect(summary).toHaveTextContent("Comparação até 23");
-    expect(summary).toHaveTextContent(/Confirmado.*50,00.*Provisório.*2,00/);
+    expect(summary).not.toHaveTextContent(/Confirmado|Provisório/);
     expect(summary).not.toHaveTextContent("Livre");
     expect(within(summary).getByRole("link", { name: /Ajuste de fatura/ })).toHaveAttribute("href", "#ajustes-fatura");
-    expect(document.getElementById("ajustes-fatura")).toHaveTextContent("Fatura sem detalhe");
-    const provisional = within(summary).getByRole("link", { name: /Provisório/ });
+    // A conferência começa recolhida e abre pelo link do resumo.
+    expect(document.getElementById("ajustes-fatura")).toBeNull();
+    const provisional = within(summary).getByRole("link", { name: /^Inclui R\$\s2,00 ainda não confirmados pelo banco\.$/ });
     expect(provisional).toHaveAttribute("href", "#gastos-provisorios");
+    fireEvent.click(provisional);
+    expect(screen.getByRole("button", { name: /Conferência do cálculo/ })).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("ajustes-fatura")).toHaveTextContent("Fatura sem detalhe");
     const pending = screen.getByRole("region", { name: "Gastos provisórios" });
     expect(pending).toHaveTextContent("Compra provisória");
     expect(pending).not.toHaveTextContent("Estorno da loja");
+    expect(screen.getByRole("region", { name: "Gastos confirmados" })).toHaveTextContent("50,00");
+    expect(screen.getByRole("region", { name: "Receitas menos gastos" })).toHaveTextContent(
+      /R\$\s200,00 de receitas menos R\$\s52,00 de gasto/
+    );
     expect(within(summary).getByRole("link", { name: /contas/ })).toHaveAttribute(
       "href",
       "/caixa?month=12&year=2026"
@@ -78,12 +89,14 @@ describe("resumo do calendário", () => {
     const incomes = screen.getByRole("region", { name: "Receitas do período" });
     expect(incomes).toHaveTextContent("Salário");
     expect(incomes).not.toHaveTextContent(/Estorno da loja|Outra renda/);
+    expect(incomes).not.toHaveTextContent("Total de receitas");
     expect(document.querySelector('[href*="type=INCOME"]')).toBeNull();
-    expect(screen.getByText("Outra renda")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Lançamentos futuros" })).toHaveTextContent("Outra renda");
   });
 
   it.each([60, 75])("explica a fatura de %i mesmo quando tudo foi desconsiderado", (payment) => {
-    render(<MonthDetails overview={overview(payment)} />);
+    render(<MonthCheck overview={overview(payment)} />);
+    openCheck();
     const info = screen.getByRole("region", { name: "Ajustes de fatura" });
     expect(info).toHaveTextContent(/Desconsiderado.*60,00/);
     expect(info).toHaveTextContent(payment === 60 ? /Fatura sem detalhe.*0,00/ : /Fatura sem detalhe.*15,00/);
@@ -153,7 +166,7 @@ it("mantém os centavos e separa encargos do principal do mesmo lançamento", ()
 it("foca o ajuste quando a seção chega depois da navegação pelo histórico", () => {
   history.replaceState(null, "", "#ajustes-fatura");
   try {
-    render(<MonthDetails overview={overview(60)} />);
+    render(<MonthCheck overview={overview(60)} />);
     expect(screen.getByRole("region", { name: "Ajustes de fatura" })).toHaveFocus();
   } finally {
     history.replaceState(null, "", location.pathname);

@@ -1,10 +1,11 @@
 /** Regras de exibição da Visão do mês. Sem busca e sem React. */
-import { compareMonths, monthName, type MonthValue } from "@/components/common/month";
+import { compareMonths, monthName, shiftMonth, type MonthValue } from "@/components/common/month";
+import type { CardStatementsResponse } from "@/lib/card-statements/types";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 import { MONTH_LABELS, UNCATEGORIZED_ID } from "@/lib/constants";
 import type { SpendingAlert } from "@/lib/spending-views/alerts";
 import type { ExploreGroupRow } from "@/lib/spending-views/explore";
-import type { MonthOverview } from "@/lib/spending-views/month";
+import type { CalendarOverview, MonthOverview } from "@/lib/spending-views/month";
 import { formatCurrency } from "@/lib/utils";
 
 export interface Today extends MonthValue {
@@ -14,6 +15,12 @@ export interface Today extends MonthValue {
 const pad = (value: number) => String(value).padStart(2, "0");
 const isoDay = ({ year, month }: MonthValue, day: number) => `${year}-${pad(month)}-${pad(day)}`;
 const toCents = (value: number) => Math.round(value * 100);
+const sumAmounts = (values: number[]) => values.reduce((cents, value) => cents + toCents(value), 0) / 100;
+
+export const todayIso = (today: Today) => isoDay(today, today.day);
+
+/** "2026-12-26" vira "26/12". */
+export const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
 export const isCurrentMonth = (period: MonthValue, today: Today) => compareMonths(period, today) === 0;
 export const lastDayOf = ({ month, year }: MonthValue) => new Date(year, month, 0).getDate();
@@ -124,13 +131,26 @@ export function chartSeries(overview: MonthOverview, previousOverview?: MonthOve
   };
 }
 
-/** Categorias com gasto em algum dos dois períodos. Sem categoria fica por último. */
-export function categoryRows(rows: ExploreGroupRow[]): ExploreGroupRow[] {
+/**
+ * Categorias com gasto em algum dos dois períodos, as maiores primeiro, até limit.
+ * Sem categoria fica por último e aparece sempre: é onde está o "Revisar".
+ */
+export function categoryRows(rows: ExploreGroupRow[], limit = Infinity): ExploreGroupRow[] {
   const visible = rows.filter(({ comparison }) => comparison.current !== 0 || comparison.previous !== 0);
   return [
-    ...visible.filter(({ key }) => key !== UNCATEGORIZED_ID),
+    ...visible.filter(({ key }) => key !== UNCATEGORIZED_ID).slice(0, limit),
     ...visible.filter(({ key }) => key === UNCATEGORIZED_ID),
   ];
+}
+
+/**
+ * Parte do gasto na categoria chamada Empresa. null sem gasto nela.
+ * As duas partes somam o total do mês, que não muda.
+ */
+export function companySplit({ categories, totals }: Pick<CalendarOverview, "categories" | "totals">) {
+  const company = categories.find(({ name }) => name.trim().toLocaleLowerCase("pt-BR") === "empresa");
+  if (!company || company.total <= 0) return null;
+  return { personal: (toCents(totals.expense) - toCents(company.total)) / 100, company: company.total };
 }
 
 export const STATUS_LABELS = {
@@ -208,6 +228,53 @@ export function dueNotice(date: string, today: Today): string | null {
   return days === 2 ? "vence em 2 dias" : null;
 }
 
+/**
+ * Estimativa do gasto no fim do mês: gasto até hoje, mais o que já está lançado para depois de hoje,
+ * mais os compromissos previstos que ainda não têm lançamento. Os compromissos já lançados
+ * para depois de hoje estão nos lançamentos futuros e não entram duas vezes.
+ */
+export function monthEndEstimate(
+  { totals }: Pick<MonthOverview, "totals">,
+  due: { total: number; items: DueItem[] }
+) {
+  const launched = sumAmounts(due.items.filter(({ status }) => status === "confirmed").map(({ amount }) => amount));
+  const commitments = Math.max(0, (toCents(due.total) - toCents(launched)) / 100);
+  return {
+    toDate: totals.expense,
+    scheduled: totals.expenseScheduled,
+    commitments,
+    total: sumAmounts([totals.expense, totals.expenseScheduled, commitments]),
+  };
+}
+
+export type StatementReply = Pick<CardStatementsResponse, "origin" | "statement" | "reason">;
+
+export function statementsUrl(period: MonthValue, origin?: string | null) {
+  return `/api/bills/statements?${monthQuery(period)}${origin ? `&origin=${encodeURIComponent(origin)}` : ""}`;
+}
+
+/** A fatura que vence neste mês vale até vencer ou ser paga. */
+export const isBillStillDue = ({ statement }: StatementReply, today: Today) =>
+  !!statement && statement.status !== "paid" && statement.dueDate >= todayIso(today);
+
+/** Pedido da fatura do mês seguinte, do mesmo cartão. null enquanto a do mês ainda vale. */
+export function nextStatementUrl(reply: StatementReply | undefined, today: Today): string | null {
+  if (!reply?.origin || isBillStillDue(reply, today)) return null;
+  return statementsUrl(shiftMonth(today, 1), reply.origin);
+}
+
+/** Como "Até agora · fecha em 03/01 · vence em 10/01". */
+export function statementLine({ status, closingDate, dueDate }: NonNullable<StatementReply["statement"]>) {
+  const open = status === "open";
+  return [
+    open ? "Até agora" : "Fechada",
+    open && closingDate && `fecha em ${dayMonth(closingDate)}`,
+    `vence em ${dayMonth(dueDate)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** "2026-12-26" vira "26 dez". */
 export function shortDay(date: string): string {
   const [, month, day] = date.split("-").map(Number);
@@ -268,4 +335,35 @@ export function alertViews(alerts: SpendingAlert[], period: MonthValue): AlertVi
         return [];
     }
   });
+}
+
+/**
+ * Compromisso que pode já ter sido pago por outro lançamento do mês, em uma frase.
+ * O impacto é o valor que a previsão maior somaria a mais.
+ */
+export function commitmentReviewViews(commitments: CommitmentsResponse | undefined): AlertView[] {
+  const reviews = commitments?.forecast?.reviews;
+  if (!commitments || !reviews) return [];
+  const recurring = [...commitments.fixed, ...commitments.subscriptions];
+  return reviews.map(({ recurringId, amount, method, recordedDate, recordedAmount }) => {
+    const item = recurring.find(({ id }) => id === recurringId);
+    const title = item?.description ?? "Compromisso";
+    const paid = method === "boleto" ? "boleto" : "lançamento";
+    return {
+      id: "review:" + recurringId,
+      title,
+      description: `Pode ser o ${paid} de ${formatCurrency(recordedAmount)} de ${dayMonth(recordedDate)}, já no gasto`,
+      impact: amount,
+      impactLabel: "talvez já pago",
+      categoryName: item?.categoryName ?? title,
+      href: "/compromissos",
+    };
+  });
+}
+
+/** "Vale conferir": alertas do gasto e compromissos em revisão, do maior para o menor impacto. */
+export function checkViews(alerts: SpendingAlert[], period: MonthValue, commitments?: CommitmentsResponse): AlertView[] {
+  return [...alertViews(alerts, period), ...commitmentReviewViews(commitments)].sort(
+    (a, b) => b.impact - a.impact || a.id.localeCompare(b.id)
+  );
 }
