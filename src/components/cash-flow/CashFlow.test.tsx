@@ -124,7 +124,7 @@ it("lista do dia mais recente para o mais antigo, com nomes legíveis", () => {
   expect(titles(days[0])).toEqual(["Pix Recebido Empresa Exemplo", "Loja Exemplo"]);
   expect(titles(days[2])).toEqual(["Restaurante Exemplo"]);
   const waiting = screen.getByRole("region", { name: "Aguardando o banco" });
-  expect(titles(waiting)).toEqual(["Compra no cartão, nome pendente"]);
+  expect(titles(waiting)).toEqual(["Compra no cartão sem nome"]);
 });
 
 it("mostra o texto original do banco no detalhe", () => {
