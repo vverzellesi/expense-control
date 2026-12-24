@@ -374,8 +374,92 @@ describe("gasto igual em todos os endpoints", () => {
       const data = await get(projection, "months=2");
       expect(data.estimate.dayToDay.excluded).toHaveLength(6);
       expect(data.estimate.dayToDay.months.map((month: Row) => month.amount)).toEqual([2500, 2500, 2600, 2500, 2500, 5500]);
-      expect(data.months[1]).toMatchObject({ recurringExpenses: 6000, dayToDayEstimate: 2500 });
+      // Os boletos reconhecidos entram no histórico do aluguel: out 3.000 e nov 3.001 são próximos, vale o último.
+      expect(data.months[1]).toMatchObject({ recurringExpenses: 6001, dayToDayEstimate: 2500 });
       expect((await get(simulationData)).months[1].dayToDayEstimate).toBe(2500);
+    });
+  });
+
+  describe("fixa paga por boleto sem vínculo", () => {
+    const moradia = { categoryId: "moradia", category: { name: "Moradia", color: "#222222" } };
+    const extrato = { origin: "Extrato", ...moradia };
+    const rent = [
+      { month: 3, amount: 2500, description: "Aluguel", origin: "Boleto", recurringExpenseId: "aluguel" },
+      { month: 4, amount: 2480, description: "Aluguel", origin: "Boleto", recurringExpenseId: "aluguel" },
+      { month: 6, amount: 2700, description: "Imobiliaria Exemplo Ltda" },
+      { month: 7, amount: 2710, description: "Imobiliaria Exemplo Ltda", recurringExpenseId: "aluguel" },
+      { month: 8, amount: 2750, description: "Pagamento Boleto BANCO EXEMPLO S.A." },
+      { month: 9, amount: 2775, description: "Pagamento Boleto BANCO EXEMPLO S.A." },
+      { month: 10, amount: 1950, description: "Pagamento Boleto BANCO EXEMPLO S.A." },
+      { month: 11, amount: 2695, description: "Pagamento Boleto BANCO EXEMPLO S.A." },
+      { month: 12, amount: 2645, description: "Pagamento Boleto BANCO EXEMPLO S.A." },
+    ];
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date("2026-12-23T15:00:00Z"));
+      const recurring = (id: string, description: string, amount: number, dayOfMonth: number, categoryId: string) =>
+        db.recurringExpense.push({
+          id, description, defaultAmount: -amount, dayOfMonth, type: "EXPENSE", origin: "Extrato", categoryId,
+          category: null, isActive: true, autoGenerate: false, userId: "user-1", spaceId: null,
+        });
+      recurring("aluguel", "IMOBILIARIA EXEMPLO (aluguel)", 2700, 10, "moradia");
+      recurring("internet", "Internet Exemplo", 120, 28, "servicos");
+      for (const { month, amount, description, origin, recurringExpenseId } of rent) {
+        add({ description, amount: -amount, date: noon(2026, month, 10), ...extrato, ...(origin && { origin }), recurringExpenseId: recurringExpenseId ?? null });
+      }
+      for (let month = 3; month <= 12; month++) {
+        // 4.000 de gasto comum, com uma compra pequena em Moradia no mesmo Extrato.
+        add({ description: "Mercado Exemplo", amount: -3850, date: noon(2026, month, 3), origin: "Extrato" });
+        add({ description: "Loja Material Exemplo", amount: -150, date: noon(2026, month, 20), ...extrato });
+        if (month >= 9 && month <= 11) {
+          add({ description: "Internet Exemplo", amount: -120, date: noon(2026, month, 28), origin: "Extrato", categoryId: "servicos", category: null, recurringExpenseId: "internet" });
+        }
+      }
+    });
+
+    const rentOf = (month: Row) =>
+      (month.recurringItems as Row[]).find((item) => item.description === "IMOBILIARIA EXEMPLO (aluguel)");
+
+    it("o aluguel sai do dia a dia em todos os meses e vale o último pagamento em janeiro", async () => {
+      const data = await get(projection, "months=2");
+      expect(data.estimate.dayToDay.amount).toBe(4000);
+      expect(data.estimate.dayToDay.months.map((month: Row) => month.amount)).toEqual([4000, 4000, 4000, 4000, 4000, 4000]);
+      expect(data.estimate.dayToDay.excluded.map((item: Row) => [item.month, item.amount])).toEqual([
+        [6, 2700], [8, 2750], [9, 2775], [10, 1950], [11, 2695],
+      ]);
+      expect(rentOf(data.months[1])).toMatchObject({ amount: 2645 });
+      expect(rentOf(data.months[1]).estimate).toBeUndefined();
+      // Janeiro: aluguel 2.645 + internet 120 + dia a dia 4.000.
+      expect(data.months[1].totalExpenses).toBe(6765);
+      expect((await get(simulationData)).months[1].recurringExpenses).toBe(2645 + 120);
+    });
+
+    it("dezembro e janeiro batem com Compromissos", async () => {
+      const data = await get(projection, "months=2");
+      const commitmentsData = await (await commitments()).json();
+      const reviewed = new Set((commitmentsData.forecast.reviews as Row[]).map(({ recurringId }) => recurringId));
+      const pending = [...commitmentsData.fixed, ...commitmentsData.subscriptions]
+        .filter((item: Row) => !reviewed.has(item.id) && !(item.charges as Row[]).some(({ date }) => (date as string).startsWith("2026-12")))
+        .reduce((sum: number, item: Row) => sum + (item.monthlyAmount as number), 0);
+      // O aluguel parece já pago em dezembro nas duas telas: só a internet ainda vence.
+      expect(reviewed.has("aluguel")).toBe(true);
+      expect(data.months[0].recurringExpenses).toBe(120);
+      expect(pending).toBe(120);
+      // Sem parcelas, a API lista só dezembro e a tela soma o valor futuro de cada recorrente.
+      expect(commitmentsData.months.find((month: Row) => month.month === "2027-01")).toBeUndefined();
+      const january = [...commitmentsData.fixed, ...commitmentsData.subscriptions]
+        .reduce((sum: number, item: Row) => sum + (item.futureAmount as number), 0);
+      expect(january).toBe(data.months[1].recurringExpenses);
+      expect(commitmentsData.fixed.find((item: Row) => item.id === "aluguel").futureAmount).toBe(2645);
+    });
+
+    it("trava de coerência: o próximo mês fica entre o menor e o maior total dos meses fechados", async () => {
+      const data = await get(projection, "months=2");
+      const { months } = await get(annual, "year=2026");
+      const closed = data.estimate.dayToDay.months.map((month: Row) => months[(month.month as number) - 1].expense as number);
+      const next = data.months[1].totalExpenses;
+      expect(next).toBeGreaterThanOrEqual(Math.min(...closed));
+      expect(next).toBeLessThanOrEqual(Math.max(...closed));
     });
   });
 

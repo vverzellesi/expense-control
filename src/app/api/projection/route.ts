@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getAuthContext, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils";
-import { canViewIncomes, visibleRecurring, visibleTransactions } from "@/lib/space-access";
+import { canViewIncomes, visibleRecurring } from "@/lib/space-access";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { loadProjectedParcels } from "@/lib/installment-data";
 import { withoutDetailedBills } from "@/lib/recurring-bills-data";
@@ -9,7 +9,7 @@ import { loadSpending } from "@/lib/spending-data";
 import { entriesBetween, totalOf } from "@/lib/spending";
 import { futureIncome, installmentEnds } from "@/lib/projection-estimate";
 import { futureAmountNote } from "@/lib/commitments/recurring-amount";
-import { expenseReferences, futureAmountIn, loadFutureAmounts, loadHistoryEstimates } from "@/lib/projection-estimate-data";
+import { futureAmountIn, historyEstimates, loadRecurringBase } from "@/lib/projection-estimate-data";
 import type {
   MonthProjection,
   ProjectionResponse,
@@ -64,43 +64,16 @@ export async function GET(request: NextRequest) {
 
     const activeRecurring = await withoutDetailedBills(ctx, savedRecurring);
 
-    // Busca o valor mais recente de cada recurring numa query só (evita N+1).
-    const recurringIds = activeRecurring.map((r) => r.id);
-    const latestByRecurring =
-      recurringIds.length > 0
-        ? await prisma.transaction.findMany({
-            where: {
-              ...visibleTransactions(ctx),
-              recurringExpenseId: { in: recurringIds },
-              deletedAt: null,
-            },
-            // id tiebreaker garante ordem determinística quando 2 transactions
-            // do mesmo recurring caem na mesma data.
-            orderBy: [{ date: "desc" }, { id: "desc" }],
-            distinct: ["recurringExpenseId"],
-            select: { recurringExpenseId: true, amount: true },
-          })
-        : [];
-
-    const latestAmountByRecurring = new Map<string, number>();
-    for (const t of latestByRecurring) {
-      if (t.recurringExpenseId) {
-        latestAmountByRecurring.set(t.recurringExpenseId, t.amount);
-      }
-    }
-
-    // Mês atual pela cobrança mais recente. Meses seguintes pela regra comum com Compromissos.
-    const futureAmounts = await loadFutureAmounts(ctx, activeRecurring);
-    const recurringWithLatestAmount = activeRecurring.map((recurring) => ({
-      ...recurring,
-      effectiveAmount:
-        latestAmountByRecurring.get(recurring.id) ?? recurring.defaultAmount,
-      future: futureAmounts.get(recurring.id)!,
-      futureAmount: futureAmounts.get(recurring.id)!.amount,
-    }));
+    // Mesma base de Compromissos: histórico de pagamentos de cada fixa, valor futuro e o que
+    // parece já pago no mês. O mês atual usa a última cobrança vinculada.
+    const base = await loadRecurringBase(ctx, activeRecurring, endDate);
+    const recurringWithLatestAmount = activeRecurring.map((recurring) => {
+      const future = base.byId.get(recurring.id)!;
+      return { ...recurring, effectiveAmount: future.lastAmount, future, futureAmount: future.amount };
+    });
 
     // Meses futuros: renda que se repete e gasto do dia a dia pela mediana dos meses fechados.
-    const history = await loadHistoryEstimates(ctx, now, expenseReferences(recurringWithLatestAmount));
+    const history = historyEstimates(now, base);
     const income = futureIncome(
       recurringWithLatestAmount
         .filter((r) => r.type === "INCOME")
@@ -126,9 +99,9 @@ export async function GET(request: NextRequest) {
     });
     const chargedRecurringIds = new Set(chargedRecurring.map((t) => t.recurringExpenseId));
 
-    // Filter recurring to only include those NOT yet charged (for current month projection)
+    // Mês atual: só as que ainda não foram cobradas nem parecem já pagas, como em Compromissos.
     const pendingRecurring = recurringWithLatestAmount.filter(
-      (r) => !chargedRecurringIds.has(r.id)
+      (r) => !chargedRecurringIds.has(r.id) && !base.chargedThisMonth.has(r.id) && !base.paidLooking.has(r.id)
     );
 
     // Build monthly projections

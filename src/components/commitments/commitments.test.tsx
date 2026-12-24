@@ -155,6 +155,8 @@ describe("regras do mês", () => {
     expect(dropText(response({ installments: [], releaseCurve: [] }))).toContain("Sem parcelas em aberto");
     expect(dropText(data, "2027-01")).toContain("já em fevereiro");
     expect(dropText(data, "2027-02")).toContain("Sem parcelas em aberto");
+    const raw = response({ installments: [purchase({ description: "PAYPAL *SOFA EXEMPLO SAO PAULO BRA" })] });
+    expect(dropText(raw)).toContain("com o fim de Sofa Exemplo.");
   });
 
   it("não anuncia queda quando outra compra ocupa o lugar da que terminou", () => {
@@ -201,10 +203,17 @@ describe("regras do mês", () => {
     });
     const items = itemsToCheck(data, "2026-12");
     expect(items.map(({ title, impact }) => [title, impact])).toEqual([
-      ["Academia", 100], ["Música", 30], ["Revista", 15], ["Academia", 8],
+      // O aumento de R$ 8 sai, mesmo com 12%: menos de R$ 10 não pede atenção.
+      ["Academia", 100], ["Música", 30], ["Revista", 15],
     ]);
     expect(`${items[0].lead} ${items[0].detail}`).toBe("Parece já pago em 19/12. Se for outra cobrança, some R$\u00a0100,00.");
-    expect(itemsToCheck(data, "2027-01").map(({ title }) => title)).toEqual(["Música", "Revista", "Academia"]);
+    expect(itemsToCheck(data, "2027-01").map(({ title }) => title)).toEqual(["Música", "Revista"]);
+  });
+
+  it("mostra só aumentos dos últimos 3 meses", () => {
+    const old = { ...increase("Aluguel", "fixed", 25), changedAt: "2026-09-10" };
+    const recent = { ...increase("Revista", "subscription", 25), changedAt: "2026-10-10" };
+    expect(itemsToCheck(response({ priceIncreases: [old, recent] }), "2026-12").map(({ title }) => title)).toEqual(["Revista"]);
   });
 });
 
@@ -391,6 +400,18 @@ describe("/compromissos", () => {
     await open();
     expect(screen.getAllByText("Possível duplicada.")[0]).toHaveClass("text-warning");
     expect(screen.getAllByText("Subiu 20,00")[0]).toHaveClass("text-warning");
+  });
+
+  it("mostra até 5 itens para conferir e o resto em Ver todos", async () => {
+    data.priceIncreases = ["A", "B", "C", "D", "E", "F", "G"].map((name, index) => ({
+      ...increase(name, "subscription", 25, 10 + index),
+    }));
+    await open();
+    const toCheck = () => screen.getByRole("heading", { name: "Para conferir" }).closest("section")!;
+    expect(within(toCheck()).getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Ver todos (7)" }));
+    expect(within(toCheck()).getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getByRole("button", { name: "Mostrar menos" })).toHaveAttribute("aria-expanded", "true");
   });
 
   async function openPanel(name: RegExp) {

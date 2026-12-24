@@ -1,18 +1,24 @@
-import prisma from "@/lib/db";
-import { historyStart } from "@/lib/commitments/commitments";
+import {
+  historyStart,
+  isBillPayment,
+  paymentCandidates,
+  recordedRows,
+  type CommitmentRecurring,
+} from "@/lib/commitments/commitments";
+import { forecastReviews } from "@/lib/commitments/forecast";
+import { monthIndexOf } from "@/lib/commitments/months";
 import { futureRecurringAmount, type FutureAmount } from "@/lib/commitments/recurring-amount";
+import { reconstructRecurringPayments, recognizedPayments, type RecurringPayment } from "@/lib/commitments/recurring-payments";
 import { endOfBusinessToday, getMonthBoundaries } from "@/lib/date-utils";
 import {
   closedMonths,
   estimateDayToDay,
-  ESTIMATE_MONTHS,
   fixedIncomeMonths,
   type DayToDayEstimate,
   type EstimateMonth,
-  type RecurringReference,
+  type RecognizedPayment,
 } from "@/lib/projection-estimate";
-import { visibleTransactions } from "@/lib/space-access";
-import { isPendingCardEntry, type SpendingTransaction } from "@/lib/spending";
+import { isPendingCardEntry, type SpendingLedger } from "@/lib/spending";
 import { loadSpending, type SpendingContext } from "@/lib/spending-data";
 
 export interface HistoryEstimates {
@@ -21,18 +27,9 @@ export interface HistoryEstimates {
   fixedIncome: EstimateMonth[];
 }
 
-/** Fixas de despesa no formato que a estimativa usa. */
-export function expenseReferences(
-  recurrings: Array<{ id: string; description: string; origin: string; categoryId: string | null; type: string; futureAmount: number }>
-): RecurringReference[] {
-  return recurrings
-    .filter(({ type }) => type === "EXPENSE")
-    .map(({ id, description, origin, categoryId, futureAmount }) => ({
-      id, description, origin, categoryId, amount: futureAmount,
-    }));
-}
-
 export interface FutureRecurring extends FutureAmount {
+  /** Última cobrança vinculada até hoje, ou o cadastro. É o que falta no mês corrente, como em Compromissos. */
+  lastAmount: number;
   /**
    * Meses futuros (ano * 12 + mês - 1) com cobrança vinculada já lançada. Nesses meses vale o
    * lançado, como em Compromissos. Parcela vinculada conta como parcela, então o valor aqui é zero.
@@ -44,76 +41,105 @@ export interface FutureRecurring extends FutureAmount {
 export const futureAmountIn = (recurring: FutureRecurring, monthIndex: number) =>
   recurring.scheduled.get(monthIndex) ?? recurring.amount;
 
-/**
- * Valor de cada recorrente nos meses seguintes ao corrente, pela mesma regra de Compromissos
- * (src/lib/commitments/recurring-amount.ts): cobranças vinculadas até hoje, sem as provisórias.
- * Cobranças já lançadas com data futura valem no próprio mês.
- */
-export async function loadFutureAmounts(
-  ctx: SpendingContext,
-  recurrings: Array<{ id: string; defaultAmount: number }>
-): Promise<Map<string, FutureRecurring>> {
-  const endOfToday = endOfBusinessToday();
-  const ids = recurrings.map(({ id }) => id);
-  const rows = ids.length
-    ? await prisma.transaction.findMany({
-        where: {
-          ...visibleTransactions(ctx),
-          recurringExpenseId: { in: ids },
-          deletedAt: null,
-          date: { gte: historyStart(endOfToday) },
-        },
-        select: {
-          recurringExpenseId: true,
-          amount: true,
-          date: true,
-          isInstallment: true,
-          installmentId: true,
-          pluggyLinks: { select: { creditKind: true, disposition: true, sourceStatus: true } },
-        },
-      })
-    : [];
-  const currentMonth = endOfToday.getFullYear() * 12 + endOfToday.getMonth();
-  const charges = new Map<string, Array<{ date: Date; amount: number }>>();
-  const scheduled = new Map<string, Map<number, number>>();
-  for (const row of rows) {
-    if (!row.recurringExpenseId || isPendingCardEntry(row as unknown as SpendingTransaction)) continue;
-    const id = row.recurringExpenseId;
-    if (row.date <= endOfToday) {
-      charges.set(id, [...(charges.get(id) ?? []), { date: row.date, amount: row.amount }]);
-      continue;
-    }
-    const month = row.date.getFullYear() * 12 + row.date.getMonth();
-    if (month <= currentMonth) continue;
-    const months = scheduled.get(id) ?? new Map<number, number>();
-    const isParcel = row.isInstallment || !!row.installmentId;
-    const cents = Math.round((months.get(month) ?? 0) * 100) + (isParcel ? 0 : Math.round(Math.abs(row.amount) * 100));
-    months.set(month, cents / 100);
-    scheduled.set(id, months);
-  }
-  return new Map(
-    recurrings.map(({ id, defaultAmount }) => [
-      id,
-      { ...futureRecurringAmount(charges.get(id) ?? [], defaultAmount), scheduled: scheduled.get(id) ?? new Map() },
-    ])
-  );
+export interface RecurringBase {
+  byId: Map<string, FutureRecurring>;
+  /** Recorrentes com cobrança vinculada no mês corrente. */
+  chargedThisMonth: Set<string>;
+  /** Recorrentes que parecem já pagas no mês corrente, pela mesma revisão de Compromissos. */
+  paidLooking: Set<string>;
+  /** Lançamentos sem vínculo reconhecidos como pagamento de uma fixa. */
+  recognized: Map<string, RecognizedPayment>;
+  ledger: SpendingLedger;
 }
 
+export interface BaseRecurring {
+  id: string;
+  description: string;
+  type: string;
+  origin: string;
+  categoryId: string | null;
+  defaultAmount: number;
+  dayOfMonth: number;
+}
+
+const toCents = (value: number) => Math.round(value * 100);
+
 /**
- * Dia a dia e receitas fixas dos meses fechados, pelas regras de gasto de src/lib/spending.ts.
- * recurrings são as fixas que os meses futuros já somam, para não contar o boleto delas de novo.
+ * Valores das recorrentes pela mesma regra de Compromissos: histórico de pagamentos de cada fixa
+ * (cobranças vinculadas mais os lançamentos sem vínculo que parecem dela), valor futuro
+ * (recurring-amount.ts) e cobranças já lançadas com data futura. horizonEnd é o fim do último
+ * mês projetado.
  */
-export async function loadHistoryEstimates(
-  ctx: SpendingContext,
-  now: Date,
-  recurrings: RecurringReference[] = []
-): Promise<HistoryEstimates> {
-  const [start] = getMonthBoundaries(now.getFullYear(), now.getMonth() + 1 - ESTIMATE_MONTHS);
-  const [, end] = getMonthBoundaries(now.getFullYear(), now.getMonth());
-  const ledger = await loadSpending(ctx, start, end);
+export async function loadRecurringBase(ctx: SpendingContext, recurrings: BaseRecurring[], horizonEnd: Date): Promise<RecurringBase> {
+  const endOfToday = endOfBusinessToday();
+  const currentMonth = monthIndexOf(endOfToday);
+  const [, endOfMonth] = getMonthBoundaries(endOfToday.getFullYear(), endOfToday.getMonth() + 1);
+  const ledger = await loadSpending(ctx, historyStart(endOfToday), horizonEnd > endOfMonth ? horizonEnd : endOfMonth);
+
+  const rows = Array.from(recordedRows(ledger, endOfToday).values());
+  const expenses = recurrings.filter(({ type }) => type === "EXPENSE");
+  const payments = reconstructRecurringPayments(expenses, paymentCandidates(rows, endOfToday, isBillPayment));
+  // Receita recorrente: só as entradas vinculadas ao cadastro.
+  for (const { transaction, amount } of ledger.incomes) {
+    const id = transaction.recurringExpenseId;
+    if (!id || transaction.date > endOfToday || isPendingCardEntry(transaction)) continue;
+    const list = payments.get(id) ?? [];
+    list.push({ transactionId: transaction.id, date: transaction.date, amount, description: transaction.description, source: "linked" });
+    payments.set(id, list);
+  }
+
+  const chargedThisMonth = new Set<string>();
+  const scheduled = new Map<string, Map<number, number>>();
+  const future = [
+    ...rows.map(({ transaction, cents }) => ({ transaction, cents })),
+    ...ledger.incomes.map(({ transaction, amount }) => ({ transaction, cents: toCents(amount) })),
+  ];
+  for (const { transaction, cents } of future) {
+    const id = transaction.recurringExpenseId;
+    if (!id) continue;
+    const month = monthIndexOf(transaction.date);
+    if (month === currentMonth) chargedThisMonth.add(id);
+    if (transaction.date <= endOfToday || month <= currentMonth || isPendingCardEntry(transaction)) continue;
+    const months = scheduled.get(id) ?? new Map<number, number>();
+    const isParcel = !!transaction.isInstallment || !!transaction.installmentId;
+    months.set(month, (toCents(months.get(month) ?? 0) + (isParcel ? 0 : Math.abs(cents))) / 100);
+    scheduled.set(id, months);
+  }
+
+  const byId = new Map<string, FutureRecurring>();
+  for (const recurring of recurrings) {
+    const list: RecurringPayment[] = (payments.get(recurring.id) ?? []).sort((a, b) => a.date.getTime() - b.date.getTime());
+    const last = list.filter(({ source }) => source === "linked").pop();
+    byId.set(recurring.id, {
+      ...futureRecurringAmount(list, recurring.defaultAmount),
+      lastAmount: last?.amount ?? Math.abs(recurring.defaultAmount),
+      scheduled: scheduled.get(recurring.id) ?? new Map(),
+    });
+  }
+
+  const asCommitment = (recurring: BaseRecurring): CommitmentRecurring => ({ ...recurring, category: null });
+  const reviews = forecastReviews(
+    rows.filter(({ transaction }) => !isPendingCardEntry(transaction)),
+    expenses.filter(({ id }) => !chargedThisMonth.has(id)).map(asCommitment),
+    endOfToday,
+    (transaction) => !!transaction.isInstallment || !!transaction.installmentId || isBillPayment(transaction)
+  );
+
+  const descriptions = new Map(recurrings.map(({ id, description }) => [id, description]));
+  const recognized = new Map<string, RecognizedPayment>();
+  recognizedPayments(payments).forEach(({ recurringId }, transactionId) => {
+    recognized.set(transactionId, { recurringId, recurringDescription: descriptions.get(recurringId) ?? "" });
+  });
+
+  return { byId, chargedThisMonth, paidLooking: new Set(reviews.map(({ recurringId }) => recurringId)), recognized, ledger };
+}
+
+/** Dia a dia e receitas fixas dos meses fechados, sem os pagamentos de fixa reconhecidos. */
+export function historyEstimates(now: Date, base: RecurringBase): HistoryEstimates {
+  const { ledger } = base;
   const months = closedMonths(now, [...ledger.expenses, ...ledger.incomes]);
   return {
-    dayToDay: estimateDayToDay(ledger.expenses, months, recurrings),
+    dayToDay: estimateDayToDay(ledger.expenses, months, base.recognized),
     fixedIncome: fixedIncomeMonths(ledger.incomes, months),
   };
 }

@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { List, ListRow, Money, shiftMonth } from "@/components/common";
+import { Button } from "@/components/ui/button";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 import { merchantLabel } from "@/lib/merchant-display";
 import {
+  CHECK_ITEMS_SHOWN,
   itemsToCheck,
   monthInText,
   monthTotals,
@@ -23,6 +25,8 @@ interface CommitmentsAsideProps {
 export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAsideProps) {
   const totals = monthTotals(data, month);
   const toCheck = itemsToCheck(data, month);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? toCheck : toCheck.slice(0, CHECK_ITEMS_SHOWN);
   const ending = data.installments.filter(({ remainingInstallments }) => remainingInstallments > 0).slice(0, 3);
   const inText = (key: string) => monthInText(key, data.currentMonth);
 
@@ -36,7 +40,7 @@ export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAs
     <div className="min-w-0 space-y-7">
       {toCheck.length > 0 && (
         <Block title="Para conferir">
-          {toCheck.map(({ key, title, lead, detail, source }) => (
+          {shown.map(({ key, title, lead, detail, source }) => (
             <ListRow
               key={key}
               title={title}
@@ -49,6 +53,16 @@ export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAs
             />
           ))}
         </Block>
+      )}
+      {toCheck.length > CHECK_ITEMS_SHOWN && (
+        <Button
+          variant="link"
+          className="-mt-5 h-11 p-0 md:h-8"
+          aria-expanded={showAll}
+          onClick={() => setShowAll(!showAll)}
+        >
+          {showAll ? "Mostrar menos" : `Ver todos (${toCheck.length})`}
+        </Button>
       )}
 
       <Block title="Por tipo">

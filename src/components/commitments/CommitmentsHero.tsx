@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ComparisonBar, compareMonths, Money, MonthlyBars, monthName, shiftMonth, type MonthValue } from "@/components/common";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
+import { merchantLabel } from "@/lib/merchant-display";
+import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { cn } from "@/lib/utils";
 import {
   chartMonths,
@@ -108,6 +110,8 @@ export function dropText(data: CommitmentsResponse, after = data.currentMonth): 
   const isNext = compareMonths(parseMonth(drop.month), shiftMonth(parseMonth(after), 1)) === 0;
   const when = isNext ? "já em" : "a partir de";
   const what =
-    drop.purchases.length === 1 ? `o fim de ${drop.purchases[0].description}` : `o fim de ${drop.purchases.length} parcelamentos`;
+    drop.purchases.length === 1
+      ? `o fim de ${merchantLabel(stripInstallmentMarker(drop.purchases[0].description))}`
+      : `o fim de ${drop.purchases.length} parcelamentos`;
   return `O valor cai R$\u00a0${formatAmount(drop.amount)} ${when} ${monthInText(drop.month, data.currentMonth)}, com ${what}.`;
 }

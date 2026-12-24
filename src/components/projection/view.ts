@@ -49,21 +49,37 @@ export function endText(end: InstallmentEnd, current: MonthValue): string {
 }
 
 /** Quantos lançamentos saíram do dia a dia por parecerem uma fixa já cadastrada, com nome e valor. */
-export function lookalikeNote({ dayToDay }: ProjectionEstimate, current: MonthValue): string | null {
-  const { excluded } = dayToDay;
-  if (excluded.length === 0) return null;
-  const groups = new Map<string, typeof excluded>();
-  for (const item of excluded) groups.set(item.recurringId, [...(groups.get(item.recurringId) ?? []), item]);
-  const parts = Array.from(groups.values()).map((items) => {
+export interface LookalikeRow {
+  key: string;
+  name: string;
+  /** "jun, ago, set, out e nov" */
+  months: string;
+  /** "1.950,00 a 2.775,00", em reais. */
+  value: string;
+}
+
+const amountText = (value: number) => value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Uma linha por conta fixa: o que saiu do dia a dia por parecer pagamento dela. */
+export function lookalikeRows({ dayToDay }: ProjectionEstimate, current: MonthValue): LookalikeRow[] {
+  const groups = new Map<string, typeof dayToDay.excluded>();
+  for (const item of dayToDay.excluded) groups.set(item.recurringId, [...(groups.get(item.recurringId) ?? []), item]);
+  return Array.from(groups.entries()).map(([key, items]) => {
     const amounts = items.map(({ amount }) => amount);
     const [min, max] = [Math.min(...amounts), Math.max(...amounts)];
-    const value = min === max ? formatCurrency(min) : `de ${formatCurrency(min)} a ${formatCurrency(max)}`;
-    const when = items.length === 1 ? `em ${monthText(items[0], current)}` : `em ${items.length} meses`;
-    return `${merchantLabel(items[0].recurringDescription)} (${value} ${when})`;
+    const months = items.map((item) => {
+      const name = monthText(item, current);
+      return name.includes(" de ") ? name : name.slice(0, 3);
+    });
+    return {
+      key,
+      name: merchantLabel(items[0].recurringDescription),
+      months: list(Array.from(new Set(months))),
+      value: min === max ? amountText(min) : `${amountText(min)} a ${amountText(max)}`,
+    };
   });
-  const count = excluded.length;
-  const lead = count === 1
-    ? "1 lançamento ficou fora do dia a dia por parecer o pagamento de uma conta fixa já cadastrada"
-    : `${count} lançamentos ficaram fora do dia a dia por parecerem o pagamento de uma conta fixa já cadastrada`;
-  return `${lead}: ${list(parts)}.`;
 }
+
+/** A regra do valor das fixas nos meses futuros, em uma frase. */
+export const FIXED_RULE =
+  "Cada fixa vale o último pagamento quando os dois últimos meses foram parecidos e a mediana dos três últimos quando o valor varia, contando os boletos sem vínculo que parecem pagamentos dela.";

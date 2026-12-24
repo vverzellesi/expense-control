@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { EmptyState, List, ListRow, Money, SegmentedControl, monthName, type MonthValue } from "@/components/common";
-import { balanceSentence, dayToDayNote, endText, incomeNote, lookalikeNote, monthText } from "@/components/projection/view";
+import { balanceSentence, dayToDayNote, endText, FIXED_RULE, incomeNote, lookalikeRows, monthText } from "@/components/projection/view";
 import { Button } from "@/components/ui/button";
 import { merchantLabel } from "@/lib/merchant-display";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
@@ -296,7 +296,7 @@ function Fact({ label, value, strong }: { label: string; value: number; strong?:
 
 function Notes({ data, current }: { data: ProjectionResponse; current: MonthValue }) {
   const { dayToDay } = data.estimate;
-  const lookalikes = lookalikeNote(data.estimate, current);
+  const lookalikes = lookalikeRows(data.estimate, current);
   return (
     <details className="group/notes mt-8 border-t text-[13px] leading-[18px] text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
@@ -306,8 +306,8 @@ function Notes({ data, current }: { data: ProjectionResponse; current: MonthValu
       <div className="max-w-prose space-y-3 pb-2 text-pretty">
         <p>
           Cada mês estimado soma as contas fixas e assinaturas cadastradas, as parcelas já conhecidas e o gasto do dia a dia.
-          Fixas usam o valor da última cobrança ou o do cadastro.
         </p>
+        <p>{FIXED_RULE}</p>
         <p>{dayToDayNote(data.estimate, current)}</p>
         {dayToDay.months.length > 0 && (
           <ul>
@@ -323,7 +323,20 @@ function Notes({ data, current }: { data: ProjectionResponse; current: MonthValu
           O dia a dia não inclui fixas, parcelas de compras anteriores nem juros. A primeira parcela de uma compra nova entra,
           porque é gasto novo daquele mês.
         </p>
-        {lookalikes && <p>{lookalikes}</p>}
+        {lookalikes.length > 0 && (
+          <div>
+            <p>Fora do dia a dia, por parecerem pagamento de uma conta fixa já cadastrada:</p>
+            <ul className="mt-2">
+              {lookalikes.map(({ key, name, months, value }) => (
+                <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-t py-1.5">
+                  <span className="min-w-0 truncate text-foreground" title={name}>{name}</span>
+                  <span className="text-right tabular-nums">{value}</span>
+                  <span className="col-span-2">{months}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p>{incomeNote(data.estimate)}</p>
       </div>
     </details>
