@@ -68,9 +68,38 @@ describe("merchantLabel", () => {
     expect(merchantLabel("PayPal *Loja Exemplo")).toBe("Loja Exemplo");
   });
 
-  it("não separa nomes que só parecem ter intermediador", () => {
-    expect(merchantLabel("UBER *TRIP")).toBe("Uber *Trip");
-    expect(merchantLabel("AMAZON *MARKETPLACE")).toBe("Amazon *Marketplace");
+  it("mostra só a marca conhecida quando o serviço vem depois do asterisco", () => {
+    expect(merchantLabel("UBER *TRIP")).toBe("Uber");
+    expect(merchantLabel("AMAZON *MARKETPLACE")).toBe("Amazon");
+    expect(merchantLabel("UBER *TRIP HELP.UBER.COM BRA")).toBe("Uber");
+  });
+
+  it.each([
+    ["LOJA*LOJA EXEMPLO CAMPINAS BRA", "Loja Exemplo"],
+    ["SHOPEE*SHOPEE", "Shopee"],
+    ["MERCADOLIVRE*MERCADOLI", "Mercadolivre"],
+    ["MERCADO LIVRE*MERCADOLIVRE", "Mercadolivre"],
+    ["LOJAEXEMPLO*LOJAEXEMPLO SAO PAULO BRA", "Lojaexemplo"],
+  ])("mostra o nome da loja uma vez só quando ele se repete: %s", (raw, label) => {
+    expect(merchantLabel(raw)).toBe(label);
+  });
+
+  it("mantém os dois lados do asterisco quando não são a mesma loja nem uma marca conhecida", () => {
+    expect(merchantLabel("MARKETPLACE*VENDEDOR EXEMPLO")).toBe("Marketplace*Vendedor Exemplo");
+    expect(merchantLabel("CASA*LOJA EXEMPLO")).toBe("Casa*Loja Exemplo");
+  });
+
+  it.each([
+    ["IFD*12.345.678 FULANA EXEMPLO SAO PAULO BRA", "Fulana Exemplo"],
+    ["12.345.678/0001-90 LOJA EXEMPLO", "Loja Exemplo"],
+    ["12345678000190 LOJA EXEMPLO", "Loja Exemplo"],
+    ["PAG*12345678 PADARIA EXEMPLO", "Padaria Exemplo"],
+  ])("tira o CNPJ do começo quando sobra nome: %s", (raw, label) => {
+    expect(merchantLabel(raw)).toBe(label);
+  });
+
+  it("mantém o CNPJ quando não sobra nome depois dele", () => {
+    expect(merchantLabel("IFD*12.345.678")).toBe("IFD*12.345.678");
   });
 
   it.each(["PAYPAL *", "IFD*", "PAYPAL *4029357733", "BRA", "SAO PAULO BRA", "12345"])("nunca devolve vazio: %j", (raw) => {
@@ -87,7 +116,7 @@ describe("merchantLabel", () => {
 
   it("mostra a compra provisória sem nome", () => {
     expect(merchantLabel("Compra a Vista sem Juros MasterCard")).toBe(UNNAMED_CARD_PURCHASE_LABEL);
-    expect(UNNAMED_CARD_PURCHASE_LABEL).toBe("Compra no cartão, nome pendente");
+    expect(UNNAMED_CARD_PURCHASE_LABEL).toBe("Compra no cartão sem nome");
   });
 
   it("não muda normalizeMerchant, que continua alimentando regras e agrupamentos", () => {

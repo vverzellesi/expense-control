@@ -5,7 +5,7 @@ import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
  * agrupamentos e duplicidade continuam usando normalizeMerchant e a descrição original.
  */
 
-export const UNNAMED_CARD_PURCHASE_LABEL = "Compra no cartão, nome pendente";
+export const UNNAMED_CARD_PURCHASE_LABEL = "Compra no cartão sem nome";
 
 const fold = (text: string) =>
   text
@@ -25,8 +25,9 @@ const UNNAMED_CARD_PURCHASE = new RegExp(
 );
 
 /**
- * "Compra a Vista sem Juros MasterCard" e textos parecidos da bandeira: a compra ainda
- * não tem o nome do estabelecimento, que só chega quando o banco confirma.
+ * "Compra a Vista sem Juros MasterCard" e textos parecidos da bandeira: a compra veio sem o
+ * nome do estabelecimento. Pode ser provisória ou já confirmada, porque às vezes o banco nunca
+ * informa o nome. Quem sabe que ela é provisória (isPendingCardEntry) pode dizer isso na tela.
  */
 export function isUnnamedCardPurchase(description: string): boolean {
   const text = fold(description);
@@ -40,6 +41,31 @@ const INTERMEDIARIES = [
   "STONE", "CIELO", "GETNET", "EC",
 ];
 const INTERMEDIARY_PREFIX = new RegExp(`^(?:${INTERMEDIARIES.join("|")})\\s*\\*\\s*`, "i");
+
+// Marcas que vêm antes do asterisco com o serviço depois, como "UBER *TRIP".
+const BRANDS = new Set(["UBER", "AMAZON", "NETFLIX", "SPOTIFY", "AIRBNB", "RAPPI"]);
+const compact = (text: string) => text.toUpperCase().replace(/[^A-Z0-9À-ÖØ-Þ]/g, "");
+
+/**
+ * "LOJA*LOJA EXEMPLO" vira "LOJA EXEMPLO" e "MERCADOLIVRE*MERCADOLI" vira "MERCADOLIVRE": o que
+ * vem depois do asterisco repete ou abrevia o que vem antes. "UBER *TRIP" vira "UBER". Fora
+ * desses casos, os dois lados ficam.
+ */
+function mergeAsterisk(text: string): string {
+  const parts = text.split("*");
+  if (parts.length !== 2) return text;
+  const [before, after] = parts.map((part) => part.trim());
+  const [a, b] = [compact(before), compact(after)];
+  if (a.length < 2) return text;
+  if (!b) return before;
+  if (b.startsWith(a)) return after;
+  if (b.length >= 3 && a.startsWith(b)) return before;
+  if (BRANDS.has(a)) return before;
+  return text;
+}
+
+// CNPJ no começo do nome, inteiro ("12.345.678/0001-90") ou só a raiz ("12.345.678").
+const LEADING_CNPJ = /^(?:\d{2}\.\d{3}\.\d{3}(?:\/\d{4}-?\d{2})?|\d{8}(?:\d{6})?)\s+/;
 
 // Códigos de país que as bandeiras colocam no fim da descrição.
 const COUNTRY = /^(?:BRA|BR|USA|US|EUA|GBR|GB|IRL|IE|NLD|NL|LUX|LU|SGP|SG|CAN|DEU|FRA|ESP|PRT|ITA|CHE|AUS|MEX|ARG|CHL|URY|JPN|CHN|HKG)$/;
@@ -115,7 +141,9 @@ export function merchantLabel(description: string): string {
   if (isUnnamedCardPurchase(original)) return UNNAMED_CARD_PURCHASE_LABEL;
 
   const withoutIntermediary = original.replace(INTERMEDIARY_PREFIX, "").trim();
-  const name = LETTER.test(withoutIntermediary) ? withoutIntermediary : original;
+  const withoutCnpj = withoutIntermediary.replace(LEADING_CNPJ, "");
+  const merged = mergeAsterisk(LETTER.test(withoutCnpj) ? withoutCnpj : withoutIntermediary);
+  const name = LETTER.test(merged) ? merged : original;
 
   // Escrito por alguém (tem minúsculas): fica como está.
   if (LOWERCASE.test(name)) return name;
