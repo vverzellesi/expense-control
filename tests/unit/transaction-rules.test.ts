@@ -256,4 +256,13 @@ describe("contagem de lançamentos", () => {
     expect(await count("bob", "MEMBER")).toBe(3);
     expect(await count("bob", "LIMITED")).toBe(1);
   });
+
+  it("deixa de fora as compras no cartão ainda sem nome quando pedido", async () => {
+    add({ description: "Compra a Vista sem Juros MasterCard" });
+    add({ description: "COMPRA A VISTA SEM JUROS VISA" });
+    add({ description: "Compra a Vista sem Juros MasterCard", categoryId: "mercado" });
+    Object.assign(context, { userId: "ana", role: "ADMIN" });
+    expect((await get(countTransactions, REVIEW)).count).toBe(6);
+    expect((await get(countTransactions, `${REVIEW}&excludeUnnamed=true`)).count).toBe(4);
+  });
 });
