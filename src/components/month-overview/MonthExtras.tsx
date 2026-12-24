@@ -12,7 +12,6 @@ import {
   Money,
   type MonthValue,
 } from "@/components/common";
-import { IncomeSplit } from "@/components/FinancialHealthSection";
 import { InvestmentDashboardCard } from "@/components/InvestmentDashboardCard";
 import { Section, SectionHeader, SectionTitle } from "@/components/ui/section";
 import { useApi, type ApiCache } from "@/hooks/useApi";
@@ -39,7 +38,6 @@ export function MonthExtras({ overview, cache }: ExtrasProps) {
   const { canViewBudgets, canViewIncomes, canViewInvestments } = useSpacePermissions();
   const contents = [
     canViewBudgets && "orçamentos",
-    canViewIncomes && "divisão da renda",
     canViewIncomes && overview.scope === "personal" && "meta de economia e saúde financeira",
     "parcelas que mudam",
     canViewInvestments && "investimentos",
@@ -87,16 +85,8 @@ function ExtrasContent({ overview, cache }: ExtrasProps) {
   return (
     <div className="grid gap-x-14 gap-y-8 pb-4 pt-3 lg:grid-cols-2">
       {canViewBudgets && <Budgets budgets={extras.budgets} period={period} />}
-      {canViewIncomes && totals.income !== null && totals.balance !== null && (
-        <div className="min-w-0 space-y-8">
-          {personalIncome && <SavingsGoal goal={extras.savingsGoal} current={totals.balance} />}
-          <IncomeSplit
-            income={totals.income}
-            expense={totals.expense}
-            fixedExpensesTotal={extras.fixedExpensesTotal}
-            installmentsTotal={extras.installmentsTotal}
-          />
-        </div>
+      {personalIncome && totals.balance !== null && (
+        <SavingsGoal goal={extras.savingsGoal} current={totals.balance} />
       )}
 
       {personalIncome &&

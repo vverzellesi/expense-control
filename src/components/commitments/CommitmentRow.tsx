@@ -18,14 +18,19 @@ interface CommitmentRowProps {
   amount: number;
   /** Avanço das parcelas. */
   progress?: { value: number; max: number };
+  selection?: { checked: boolean; disabled: boolean; onChange: () => void };
   onClick?: () => void;
 }
 
 /** Data, nome, observação e valor. No celular a observação desce para baixo do nome. */
-export function CommitmentRow({ date, title, description, note, amount, progress, onClick }: CommitmentRowProps) {
+export function CommitmentRow({ date, title, description, note, amount, progress, selection, onClick }: CommitmentRowProps) {
   const content = (
     <>
-      <span className="text-[13px] text-muted-foreground">{date}</span>
+      {selection ? (
+        <input type="checkbox" {...selection} className="size-4 scroll-my-56 accent-primary focus-visible:outline-ring" />
+      ) : (
+        <span className="text-[13px] text-muted-foreground">{date}</span>
+      )}
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-medium leading-5 md:text-sm" title={title}>{title}</span>
         <span className="block truncate text-xs text-muted-foreground">{description}</span>
@@ -54,7 +59,11 @@ export function CommitmentRow({ date, title, description, note, amount, progress
 
   return (
     <li className="border-t">
-      {onClick ? (
+      {selection ? (
+        <label className={cn(className, selection.disabled ? "cursor-default" : "row-interactive cursor-pointer")}>
+          {content}
+        </label>
+      ) : onClick ? (
         <button type="button" onClick={onClick} className={cn(className, "row-interactive")}>
           {content}
         </button>

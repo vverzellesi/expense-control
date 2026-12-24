@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Money, MonthlyBars, type MonthValue } from "@/components/common";
 import { cn, formatCurrency } from "@/lib/utils";
+import { BillMarker, hasBillMark } from "./BillMarker";
 import { previousLabel, totalLabel, type ExploreData } from "./explore-data";
 
 export interface Fact {
@@ -65,6 +66,7 @@ export function SpendingHero({ data, size, facts, note, barsLabel, onSelectMonth
       <MonthlyBars
         showValues
         months={bars}
+        renderMarker={bars.some(hasBillMark) ? (index) => <BillMarker {...bars[index]} /> : undefined}
         selected={view.period}
         onSelect={onSelectMonth}
         label={barsLabel}

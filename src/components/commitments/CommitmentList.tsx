@@ -1,9 +1,12 @@
+import { useState } from "react";
+import { formatCurrency } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
-import { EmptyState, monthName } from "@/components/common";
+import { EmptyState, Money, monthName } from "@/components/common";
 import type { CommitmentsResponse, InstallmentCommitment } from "@/lib/commitments/types";
 import { CommitmentRow, GroupHeader } from "./CommitmentRow";
 import {
   alertFor,
+  duplicateFor,
   formatAmount,
   groupByDue,
   increaseFor,
@@ -53,7 +56,7 @@ export function CommitmentList(props: CommitmentListProps) {
     case "fixas":
       return <RecurringList {...props} kind="fixed" />;
     case "assinaturas":
-      return <RecurringList {...props} kind="subscription" />;
+      return <RecurringList key={props.month} {...props} kind="subscription" />;
     case "parcelas":
       return <InstallmentList {...props} />;
   }
@@ -152,6 +155,16 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
     }))
     .sort((a, b) => (a.item?.date ?? "").localeCompare(b.item?.date ?? ""));
 
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const share = data.income.monthlyAverage && !data.income.unavailableReason ? totals.incomePercentage : null;
+  const eligible = isSubscription ? rows.filter(({ recurring }) =>
+    !recurring.charges?.some(({ isInstallment }) => isInstallment)
+  ) : [];
+  const selected = eligible.filter(({ recurring }) => selection?.includes(recurring.id));
+  const monthly = sumAmounts(selected.map(({ recurring }) => recurring.monthlyAmount));
+  const annual = sumAmounts(selected.map(({ recurring }) => recurring.annualAmount));
+  const committed = data.totals.committed.monthly;
+
   const noteFor = (item: MonthItem | undefined, id: string, annual: number, last: string | null): Note => {
     if (month === data.currentMonth && data.forecast?.reviews.some(({ recurringId }) => recurringId === id)) {
       return { text: "Em revisão", tone: "warning" };
@@ -169,25 +182,78 @@ function RecurringList({ data, kind, month, today, items, onSelect }: Commitment
     <>
       {rows.length > 0 ? (
         <>
-          <GroupHeader total={totals.monthly}>
-            {isSubscription ? `Por mês, ou ${formatAmount(totals.annual)} por ano` : "Por mês"}
-          </GroupHeader>
+          {isSubscription ? (
+            <div className={selection ? "sticky top-14 z-10 bg-background md:top-0" : undefined}>
+              <div className="flex items-center justify-between gap-2 border-t text-[13px] text-muted-foreground">
+                {selection ? (
+                  <span>Nada será salvo ou cancelado.</span>
+                ) : (
+                  <div className="py-2 tabular-nums">
+                    <p><Money value={totals.monthly} /> por mês · <Money value={totals.annual} /> por ano</p>
+                    {share !== null && <p>{share.toLocaleString("pt-BR")}% da renda média</p>}
+                  </div>
+                )}
+                {eligible.length > 0 && (
+                  <button
+                    type="button"
+                    className="min-h-11 shrink-0 scroll-mt-28 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-ring"
+                    onClick={(event) => {
+                      if (!selection && event.currentTarget.getBoundingClientRect().top > window.innerHeight - 320) {
+                        event.currentTarget.scrollIntoView({ block: "start" });
+                      }
+                      setSelection(selection ? null : []);
+                    }}
+                  >
+                    {selection ? "Sair da simulação" : "Simular corte"}
+                  </button>
+                )}
+              </div>
+              {selection && (
+                <div role="status" className="pb-3 text-balance text-[13px] tabular-nums md:text-sm">
+                  {selected.length ? (
+                    <>
+                      <p className="font-medium">Economia de {formatCurrency(monthly)} por mês e {formatCurrency(annual)} por ano</p>
+                      <p className="text-[13px] text-muted-foreground">
+                        O total mensal comprometido cai de {formatCurrency(committed)} para {formatCurrency(sumAmounts([committed, -monthly]))}.
+                      </p>
+                    </>
+                  ) : "Marque as assinaturas que você cortaria."}
+                </div>
+              )}
+            </div>
+          ) : (
+            <GroupHeader total={totals.monthly}>Por mês</GroupHeader>
+          )}
           <ul>
-            {rows.map(({ recurring, item }) => (
-              <CommitmentRow
-                key={recurring.id}
-                date={item && shortDate(item.date)}
-                title={recurring.description}
-                description={
-                  isSubscription
-                    ? `Mensal · próxima em ${shortDate(recurring.nextChargeDate)}`
-                    : `Todo dia ${recurring.dayOfMonth}`
-                }
-                note={noteFor(item, recurring.id, recurring.annualAmount, recurring.lastChargeDate)}
-                amount={recurring.monthlyAmount}
-                onClick={() => onSelect({ type: "recurring", item: recurring })}
-              />
-            ))}
+            {(selection ? eligible : rows).map(({ recurring, item }) => {
+              const checked = selection?.includes(recurring.id) ?? false;
+              const blocked = !!selection && !checked && !!duplicateFor(data, recurring.id)?.recurringIds.some(
+                (id) => selection.includes(id)
+              );
+              return (
+                <CommitmentRow
+                  key={recurring.id}
+                  selection={selection ? {
+                    checked,
+                    disabled: blocked,
+                    onChange: () => setSelection(checked ? selection.filter((id) => id !== recurring.id) : [...selection, recurring.id]),
+                  } : undefined}
+                  date={item && shortDate(item.date)}
+                  title={recurring.description}
+                  description={
+                    isSubscription
+                      ? `Mensal · próxima em ${shortDate(recurring.nextChargeDate)}`
+                      : `Todo dia ${recurring.dayOfMonth}`
+                  }
+                  note={blocked
+                    ? { text: "Duplicada já marcada", tone: "muted" }
+                    : noteFor(item, recurring.id, recurring.annualAmount, recurring.lastChargeDate)
+                  }
+                  amount={recurring.monthlyAmount}
+                  onClick={() => onSelect({ type: "recurring", item: recurring })}
+                />
+              );
+            })}
           </ul>
         </>
       ) : (

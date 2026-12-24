@@ -36,11 +36,18 @@ export function MonthSummary({ overview }: { overview: CalendarOverview }) {
           {sentence.rest}
         </p>
         {overview.cycleUncertain?.current && overview.billEvidence && (
-          <a href="#ajustes-fatura" className={cn(linkStyle, "mt-2 block py-1 text-sm font-medium text-warning")}>
+          <a
+            href="#ajustes-fatura"
+            className={cn(
+              linkStyle,
+              "mt-2 block py-1 text-sm font-medium",
+              overview.billEvidence.hasUndetailedBills ? "text-warning" : "text-muted-foreground"
+            )}
+          >
             Ajuste de fatura · {overview.billEvidence.undetailedTotal > 0
               ? formatCurrency(overview.billEvidence.undetailedTotal) + " sem detalhe incluídos no gasto"
               : "pagamento já coberto pelas compras"}
-            <span className="block text-xs font-normal">Ciclo histórico incerto. Conferir cálculo →</span>
+            <span className="block text-xs font-normal">Conferir cálculo →</span>
           </a>
         )}
         {overview.cycleUncertain?.previous && (

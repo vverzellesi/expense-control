@@ -456,9 +456,9 @@ describe("exploração", () => {
     expect(all.series.map((point) => point.total)).toEqual(data.monthlyData.map((point: Row) => point.expense));
     const selected = await explore({ month: "2", year: "2026", categoryId: "compras", merchant: "Loja Exemplo", seriesMonths: "3" });
     expect(selected.series).toEqual([
-      { month: 12, year: 2025, total: 10, status: "closed" },
-      { month: 1, year: 2026, total: 20, status: "closed" },
-      { month: 2, year: 2026, total: 0, status: "closed" },
+      { month: 12, year: 2025, total: 10, status: "closed", hasAdjustment: false, hasUndetailedBills: false },
+      { month: 1, year: 2026, total: 20, status: "closed", hasAdjustment: false, hasUndetailedBills: false },
+      { month: 2, year: 2026, total: 0, status: "closed", hasAdjustment: false, hasUndetailedBills: false },
     ]);
     expect((await explore({ month: "2", year: "2026", seriesMonths: "0" })).series).toEqual([]);
   });
