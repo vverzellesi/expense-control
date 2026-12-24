@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { EmptyState, List, ListRow, Money, SegmentedControl, monthName, type MonthValue } from "@/components/common";
 import { balanceSentence, dayToDayNote, endText, incomeNote, monthText } from "@/components/projection/view";
 import { Button } from "@/components/ui/button";
+import { merchantLabel } from "@/lib/merchant-display";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { MonthProjection, ProjectionResponse } from "@/types";
@@ -192,18 +193,18 @@ function MonthDetail({ month, hasEstimate }: { month: MonthProjection; hasEstima
     <div className="space-y-4 text-[13px] md:text-sm">
       <DetailGroup title="Renda" total={month.totalIncome}>
         {incomes.length > 0
-          ? incomes.map((item, index) => <DetailLine key={index} label={item.description} value={item.amount} />)
+          ? incomes.map((item, index) => <DetailLine key={index} label={merchantLabel(item.description)} value={item.amount} />)
           : month.totalIncome > 0 && <DetailLine label="Mediana das receitas fixas" value={month.totalIncome} />}
       </DetailGroup>
       <DetailGroup title="Fixas" total={month.recurringExpenses}>
-        {fixed.map((item, index) => <DetailLine key={index} label={item.description} value={item.amount} />)}
+        {fixed.map((item, index) => <DetailLine key={index} label={merchantLabel(item.description)} value={item.amount} />)}
       </DetailGroup>
       {month.installments.length > 0 && (
         <DetailGroup title="Parcelas" total={month.installmentsTotal}>
           {month.installments.map((item, index) => (
             <DetailLine
               key={index}
-              label={`${stripInstallmentMarker(item.description)} · ${item.currentInstallment} de ${item.totalInstallments}`}
+              label={`${merchantLabel(stripInstallmentMarker(item.description))} · ${item.currentInstallment} de ${item.totalInstallments}`}
               value={item.amount}
             />
           ))}
@@ -244,7 +245,7 @@ function Ends({ data, current }: { data: ProjectionResponse; current: MonthValue
           {data.installmentEnds.map((end, index) => (
             <ListRow
               key={`${end.description}-${end.year}-${end.month}-${index}`}
-              title={end.description}
+              title={merchantLabel(end.description)}
               description={endText(end, current)}
               value={<Money value={end.amount} currency={false} />}
               valueDescription="por mês"

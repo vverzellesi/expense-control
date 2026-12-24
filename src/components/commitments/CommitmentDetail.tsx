@@ -25,6 +25,7 @@ import type {
 } from "@/lib/commitments/types";
 import { cn, formatDate, toLocalDateString } from "@/lib/utils";
 import type { RecurringExpense, Transaction } from "@/types";
+import { merchantLabel } from "@/lib/merchant-display";
 import {
   duplicateFor,
   formatAmount,
@@ -57,6 +58,10 @@ export function CommitmentDetail(props: CommitmentDetailProps) {
 }
 
 const joinText = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(" · ");
+
+/** Descrição como veio do banco ou do cadastro, só quando o nome exibido é outro. */
+const originalRow = (description: string): [string, ReactNode][] =>
+  merchantLabel(description) === description ? [] : [["Descrição original", description]];
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
@@ -255,7 +260,7 @@ function RecurringDetail({
       className="text-[15px] md:text-sm"
       open
       onOpenChange={(open) => !open && onSelect(null)}
-      title={item.description}
+      title={merchantLabel(item.description)}
       description={item.classification.kind === "subscription" ? "Assinatura" : "Conta fixa"}
       footer={
         canEdit && !review && (
@@ -358,6 +363,7 @@ function RecurringDetail({
           ["Por ano", <Money key="annual" value={item.annualAmount} />],
           ["Conta", item.origin],
           ["Categoria", item.categoryName ?? "Sem categoria"],
+          ...originalRow(item.description),
         ]}
       />
       <p className="mt-3 text-pretty text-xs text-muted-foreground">{item.classification.message}</p>
@@ -433,7 +439,7 @@ function InstallmentDetail({
       className="text-[15px] md:text-sm"
       open
       onOpenChange={(isOpen) => !isOpen && onSelect(null)}
-      title={item.description}
+      title={merchantLabel(item.description)}
       description="Compra parcelada"
       footer={
         canEdit && (
@@ -490,6 +496,7 @@ function InstallmentDetail({
           ],
           ["Conta", item.origin],
           ["Categoria", item.categoryName ?? "Sem categoria"],
+          ...originalRow(item.description),
         ]}
       />
       <History title="A vencer" rows={history(open)} />
@@ -527,7 +534,7 @@ function UnlinkedDetail({ item, onSelect }: CommitmentDetailProps & { item: Unli
       className="text-[15px] md:text-sm"
       open
       onOpenChange={(open) => !open && onSelect(null)}
-      title={item.description}
+      title={merchantLabel(item.description)}
       description={joinText(UNLINKED_KIND[item.kind], "sem cadastro")}
       footer={
         <Button asChild variant="outline" className={footerButton}>
@@ -536,7 +543,7 @@ function UnlinkedDetail({ item, onSelect }: CommitmentDetailProps & { item: Unli
       }
     >
       <Money value={item.amount} size="detail" />
-      <Facts rows={[["Data", formatDate(item.date)]]} />
+      <Facts rows={[["Data", formatDate(item.date)], ...originalRow(item.description)]} />
       <p className="mt-4 text-pretty text-muted-foreground">
         {item.kind === "installment"
           ? "Este lançamento está marcado como parcela, mas o app não sabe quantas faltam. Por isso ele conta só neste mês."

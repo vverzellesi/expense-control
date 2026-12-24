@@ -1,5 +1,6 @@
 import { compareMonths, monthName, shiftMonth, type MonthValue } from "@/components/common/month";
 import type { RecurringKind } from "@/lib/commitments/classification";
+import { merchantLabel } from "@/lib/merchant-display";
 import type {
   CommitmentMonth,
   CommitmentsResponse,
@@ -275,7 +276,7 @@ export function itemsToCheck(data: CommitmentsResponse, month: string): CheckIte
     month === data.currentMonth
       ? (data.forecast?.reviews ?? []).map(({ recurringId, recordedDate, amount }) => ({
           key: `review-${recurringId}`,
-          title: sourceOf(recurringId)?.item.description ?? "Recorrência",
+          title: merchantLabel(sourceOf(recurringId)?.item.description ?? "Recorrência"),
           lead: `Parece já pago em ${dayMonth(recordedDate)}.`,
           detail: `Se for outra cobrança, some R$\u00a0${formatAmount(amount)}.`,
           impact: amount,
@@ -294,7 +295,7 @@ export function itemsToCheck(data: CommitmentsResponse, month: string): CheckIte
   }));
   const increases: CheckItem[] = data.priceIncreases.filter(isRelevantIncrease).map((increase) => ({
     key: `increase-${increase.recurringId}`,
-    title: increase.description,
+    title: merchantLabel(increase.description),
     lead: `Subiu ${formatAmount(increase.monthlyDifference)}`,
     detail: `em ${inText(increase.changedAt.slice(0, 7))}, de ${formatAmount(increase.previousAmount)} para ${formatAmount(
       increase.currentAmount

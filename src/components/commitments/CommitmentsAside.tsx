@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { List, ListRow, Money, shiftMonth } from "@/components/common";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
+import { merchantLabel } from "@/lib/merchant-display";
 import {
   itemsToCheck,
   monthInText,
@@ -69,7 +70,7 @@ export function CommitmentsAside({ data, month, items, onSelect }: CommitmentsAs
           {ending.map((item) => (
             <ListRow
               key={item.id}
-              title={item.description}
+              title={merchantLabel(item.description)}
               description={`Termina em ${inText(item.endMonth)}, libera em ${inText(
                 toMonthKey(shiftMonth(parseMonth(item.endMonth), 1))
               )}`}
