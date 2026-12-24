@@ -5,7 +5,7 @@ describe("parseNotificationText", () => {
   describe("C6 Bank purchase notification", () => {
     it("extracts transaction from C6 credit purchase notification", () => {
       const text =
-        "Compra no crédito aprovada Sua compra no cartão final 6604 no valor de R$ 27,90, dia 14/03/2026 às 16:58, em KALIMERA HORTIFRUIT JUNDIAI BRA, foi aprovada.";
+        "Compra no crédito aprovada Sua compra no cartão final 0000 no valor de R$ 31,40, dia 14/03/2026 às 15:20, em HORTIFRUTI EXEMPLO CENTRO BRA, foi aprovada.";
 
       const result = parseNotificationText(text, 85);
 
@@ -13,8 +13,8 @@ describe("parseNotificationText", () => {
       expect(result!.transactions).toHaveLength(1);
 
       const t = result!.transactions[0];
-      expect(t.description).toBe("KALIMERA HORTIFRUIT JUNDIAI BRA");
-      expect(t.amount).toBe(-27.9);
+      expect(t.description).toBe("HORTIFRUTI EXEMPLO CENTRO BRA");
+      expect(t.amount).toBe(-31.4);
       expect(t.type).toBe("EXPENSE");
       expect(t.date.getDate()).toBe(14);
       expect(t.date.getMonth()).toBe(2); // March = 2
@@ -24,7 +24,7 @@ describe("parseNotificationText", () => {
 
     it("extracts transaction from C6 debit purchase notification", () => {
       const text =
-        "Compra no débito aprovada Sua compra no cartão final 6604 no valor de R$ 150,00, dia 10/02/2026 às 09:30, em SUPERMERCADO EXTRA SAO PAULO BRA, foi aprovada.";
+        "Compra no débito aprovada Sua compra no cartão final 0000 no valor de R$ 150,00, dia 10/02/2026 às 09:30, em SUPERMERCADO EXTRA SAO PAULO BRA, foi aprovada.";
 
       const result = parseNotificationText(text, 90);
 
@@ -121,14 +121,14 @@ describe("parseNotificationText", () => {
     it("handles OCR artifacts in notification text", () => {
       // OCR might introduce minor errors
       const text =
-        "Compra no crédito aprovada Sua compra no cartao final 6604 no valor de R$ 27,90, dia 14/03/2026 as 16:58, em KALIMERA HORTIFRUIT JUNDIAI BRA, foi aprovada.";
+        "Compra no crédito aprovada Sua compra no cartao final 0000 no valor de R$ 31,40, dia 14/03/2026 as 15:20, em HORTIFRUTI EXEMPLO CENTRO BRA, foi aprovada.";
 
       const result = parseNotificationText(text, 70);
 
       expect(result).not.toBeNull();
       const t = result!.transactions[0];
-      expect(t.description).toBe("KALIMERA HORTIFRUIT JUNDIAI BRA");
-      expect(t.amount).toBe(-27.9);
+      expect(t.description).toBe("HORTIFRUTI EXEMPLO CENTRO BRA");
+      expect(t.amount).toBe(-31.4);
     });
 
     it("returns bank name when detectable", () => {
@@ -143,14 +143,14 @@ describe("parseNotificationText", () => {
 
     it("handles multiline OCR text", () => {
       const text =
-        "Compra no\ncrédito aprovada\nSua compra no cartão final 6604\nno valor de R$ 27,90, dia 14/03/2026\nàs 16:58, em KALIMERA HORTIFRUIT\nJUNDIAI BRA, foi aprovada.";
+        "Compra no\ncrédito aprovada\nSua compra no cartão final 0000\nno valor de R$ 31,40, dia 14/03/2026\nàs 15:20, em HORTIFRUTI EXEMPLO\nCENTRO BRA, foi aprovada.";
 
       const result = parseNotificationText(text, 75);
 
       expect(result).not.toBeNull();
       const t = result!.transactions[0];
-      expect(t.description).toBe("KALIMERA HORTIFRUIT JUNDIAI BRA");
-      expect(t.amount).toBe(-27.9);
+      expect(t.description).toBe("HORTIFRUTI EXEMPLO CENTRO BRA");
+      expect(t.amount).toBe(-31.4);
     });
 
     it("does not false-positive on generic text with 'nu' or 'bb'", () => {
