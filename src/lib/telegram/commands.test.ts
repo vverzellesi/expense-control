@@ -15,7 +15,7 @@ vi.mock("@/lib/db", () => ({
     telegramPendingImport: {
       create: vi.fn(),
       findUnique: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -333,7 +333,7 @@ describe("handlePhotoMessage", () => {
 
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-1" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(makePhotoMessage(), "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -352,7 +352,7 @@ describe("handlePhotoMessage", () => {
       error: "no_transactions_found",
       rawText: "",
     })
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(makePhotoMessage(), "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -373,7 +373,7 @@ describe("handlePhotoMessage", () => {
       error: "no_transactions_found",
       rawText: "some random text",
     })
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(makePhotoMessage(), "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -416,7 +416,7 @@ describe("handlePhotoMessage", () => {
     })
     mockSuggestCategory.mockResolvedValue(null)
     mockFilterDuplicates.mockResolvedValue({ unique: [], duplicateCount: 1 } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(makePhotoMessage(), "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -464,7 +464,7 @@ describe("handlePhotoConfirm", () => {
       expiresAt: new Date(Date.now() + 60000),
       createdAt: new Date(),
     } as never)
-    vi.mocked(prisma.telegramPendingImport.delete).mockResolvedValue({} as never)
+    vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 1 })
     mockImportTransactions.mockResolvedValue({
       created: [{
         id: "t1",
@@ -503,7 +503,7 @@ describe("handlePhotoConfirm", () => {
       expiresAt: new Date(Date.now() - 60000),
       createdAt: new Date(),
     } as never)
-    vi.mocked(prisma.telegramPendingImport.delete).mockResolvedValue({} as never)
+    vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 1 })
 
     await handlePhotoConfirm(12345, 1, "user-1", "p1")
 
@@ -521,7 +521,7 @@ describe("handlePhotoCancel", () => {
 
     await handlePhotoCancel(12345, 1, "user-1", "p1")
 
-    expect(mockEditMessageText).toHaveBeenCalledWith(12345, 1, "Importação cancelada.")
+    expect(mockEditMessageText).toHaveBeenCalledWith(12345, 1, "Importação cancelada.", { parse_mode: "HTML" })
   })
 })
 
@@ -576,7 +576,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-1" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(msg, "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -644,7 +644,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-1" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
 
     const promise = handlePhotoMessage(msg, "user-1")
     await vi.advanceTimersByTimeAsync(3000)
@@ -695,7 +695,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-1" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -764,7 +764,7 @@ describe("handlePhotoMessage - media group batching", () => {
     mockGetUsage.mockResolvedValue({ used: 4, remaining: 1, limit: 5 })
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-ai" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -813,7 +813,7 @@ describe("handlePhotoMessage - media group batching", () => {
     mockGetUsage.mockRejectedValue(new Error("DB down"))
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-ai" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -861,7 +861,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-fb" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -908,7 +908,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-dis" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -956,7 +956,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-gate" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -1027,7 +1027,7 @@ describe("handlePhotoMessage - media group batching", () => {
     mockGetUsage.mockResolvedValue({ used: 3, remaining: 2, limit: 5 })
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-multi-ai" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -1108,7 +1108,7 @@ describe("handlePhotoMessage - media group batching", () => {
     }) as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-multi-quota" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -1167,7 +1167,7 @@ describe("handlePhotoMessage - media group batching", () => {
     mockGetUsage.mockResolvedValue({ used: 2, remaining: 3, limit: 5 })
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-pf" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
@@ -1246,7 +1246,7 @@ describe("handlePhotoMessage - media group batching", () => {
     }) as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "p" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -1296,7 +1296,7 @@ describe("handlePhotoMessage - media group batching", () => {
     } as never)
     vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
     vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-notif" } as never)
-    mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+    mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
     mockEditMessageText.mockResolvedValue({ ok: true })
 
     const promise = handlePhotoMessage(msg, "user-1")
@@ -1365,7 +1365,7 @@ describe("handlePhotoMessage - media group batching", () => {
       mockGetUsage.mockResolvedValue({ used: 1, remaining: 4, limit: 5 })
       vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
       vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-uni" } as never)
-      mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+      mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
       mockEditMessageText.mockResolvedValue({ ok: true })
 
       const promise = handlePhotoMessage(msg, "user-1")
@@ -1436,7 +1436,7 @@ describe("handlePhotoMessage - media group batching", () => {
       }) as never)
       vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
       vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-na" } as never)
-      mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+      mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
       mockEditMessageText.mockResolvedValue({ ok: true })
 
       const promise = handlePhotoMessage(msg, "user-1")
@@ -1487,7 +1487,7 @@ describe("handlePhotoMessage - media group batching", () => {
       mockGetUsage.mockResolvedValue({ used: 1, remaining: 4, limit: 5 })
       vi.mocked(prisma.telegramPendingImport.deleteMany).mockResolvedValue({ count: 0 } as never)
       vi.mocked(prisma.telegramPendingImport.create).mockResolvedValue({ id: "pending-solo" } as never)
-      mockSendMessage.mockResolvedValue({ result: { message_id: 99 } })
+      mockSendMessage.mockResolvedValue({ ok: true, result: { message_id: 99 } })
       mockEditMessageText.mockResolvedValue({ ok: true })
 
       const promise = handlePhotoMessage(msg, "user-1")
@@ -1555,7 +1555,7 @@ describe("Photo review UI", () => {
   it("toggles transaction selection", async () => {
     const payload = makePayload(3)
     vi.mocked(prisma.telegramPendingImport.findUnique).mockResolvedValue(makePending("p1", payload) as never)
-    vi.mocked(prisma.telegramPendingImport.update).mockResolvedValue({} as never)
+    vi.mocked(prisma.telegramPendingImport.updateMany).mockResolvedValue({ count: 1 })
     vi.mocked(prisma.category.findMany).mockResolvedValue([
       { id: "cat-1", name: "Alimentacao" },
     ] as never)
@@ -1563,9 +1563,9 @@ describe("Photo review UI", () => {
     await handlePhotoToggle(12345, 1, "user-1", "p1", 1)
 
     // Verify the payload was updated with toggled selection
-    expect(prisma.telegramPendingImport.update).toHaveBeenCalledWith(
+    expect(prisma.telegramPendingImport.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "p1" },
+        where: expect.objectContaining({ id: "p1", userId: "user-1" }),
         data: expect.objectContaining({
           payload: expect.stringContaining('"selected":false'),
         }),
@@ -1633,7 +1633,7 @@ describe("Photo review UI", () => {
   it("sets category on a transaction", async () => {
     const payload = makePayload(3)
     vi.mocked(prisma.telegramPendingImport.findUnique).mockResolvedValue(makePending("p1", payload) as never)
-    vi.mocked(prisma.telegramPendingImport.update).mockResolvedValue({} as never)
+    vi.mocked(prisma.telegramPendingImport.updateMany).mockResolvedValue({ count: 1 })
     vi.mocked(prisma.category.findFirst).mockResolvedValue({ id: "cat-2", name: "Transporte" } as never)
     vi.mocked(prisma.category.findMany).mockResolvedValue([
       { id: "cat-1", name: "Alimentacao" },
@@ -1642,9 +1642,9 @@ describe("Photo review UI", () => {
 
     await handlePhotoSetCategory(12345, 1, "user-1", "p1", 0, "cat-2")
 
-    expect(prisma.telegramPendingImport.update).toHaveBeenCalledWith(
+    expect(prisma.telegramPendingImport.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "p1" },
+        where: expect.objectContaining({ id: "p1", userId: "user-1" }),
         data: expect.objectContaining({
           payload: expect.stringContaining('"categoryId":"cat-2"'),
         }),

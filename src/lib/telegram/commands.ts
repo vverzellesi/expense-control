@@ -1,28 +1,22 @@
 import prisma from "@/lib/db"
 import {
   sendMessage,
-  answerCallbackQuery,
   editMessageText,
   getFile,
   downloadFile,
   downloadFileBuffer,
   type TelegramMessage,
-  type TelegramCallbackQuery,
   type InlineKeyboardButton,
 } from "./client"
-import { parseExpenseMessage } from "./parser"
+import { ALREADY_DONE, cancelPending, PENDING_TTL_MS, type Toast } from "./entry"
+import { logError } from "./log"
 import { parseCSV, detectBankFromContent } from "@/lib/csv-parser"
 import { suggestCategory, detectInstallment } from "@/lib/categorizer"
-import { findDuplicate, filterDuplicates, deduplicateTransactions } from "@/lib/dedup"
-import { importTransactions } from "@/lib/import-service"
+import { filterDuplicates, deduplicateTransactions } from "@/lib/dedup"
+import { importTransactions, type ImportTransaction } from "@/lib/import-service"
 import { parseFileForImport, parseFilesForImport } from "@/lib/parse-pipeline"
 import { getUsage } from "@/lib/rate-limit/ai-quota"
 import { formatCurrency } from "@/lib/utils"
-import {
-  handleSummaryQuery,
-  handleCategoryQuery,
-  handleTransactionsQuery,
-} from "./queries"
 
 export async function handleStartCommand(
   message: TelegramMessage,
@@ -109,393 +103,111 @@ export async function handleUnlinkCommand(
   )
 }
 
-export async function handleMenuCommand(
-  chatId: number,
-  userId: string
-) {
-  return sendMessage(chatId, "📊 MyPocket - Menu", {
-    reply_markup: {
-      inline_keyboard: [
-        [{ text: "📈 Resumo do mês", callback_data: "summary:0" }],
-        [{ text: "🏷️ Gastos por categoria", callback_data: "categories:0" }],
-        [{ text: "📋 Últimas transações", callback_data: "txns:0" }],
-      ],
-    },
-  })
+type PendingImport = NonNullable<Awaited<ReturnType<typeof prisma.telegramPendingImport.findUnique>>>
+
+const pendingExpiry = () => new Date(Date.now() + PENDING_TTL_MS)
+
+/**
+ * Tira a pendência do banco antes de importar: de dois toques no botão, só um leva.
+ * null quando outro toque já levou, quando não existe ou quando é de outra pessoa.
+ */
+async function claimPending(importId: string, userId: string): Promise<PendingImport | "expired" | null> {
+  const pending = await prisma.telegramPendingImport.findUnique({ where: { id: importId } })
+  if (!pending || pending.userId !== userId) return null
+  const { count } = await prisma.telegramPendingImport.deleteMany({ where: { id: importId, userId } })
+  if (count === 0) return null
+  return pending.expiresAt < new Date() ? "expired" : pending
 }
 
-export async function handleCallbackQuery(
-  query: TelegramCallbackQuery,
-  userId: string
-) {
-  const chatId = query.message?.chat.id
-  const messageId = query.message?.message_id
-  const data = query.data || ""
-
-  if (!chatId || !messageId) return
-
-  await answerCallbackQuery(query.id)
-
-  if (data.startsWith("cancel:")) {
-    return editMessageText(chatId, messageId, "Operação cancelada.")
-  }
-
-  if (data.startsWith("confirm:")) {
-    const pendingId = data.replace("confirm:", "")
-    return handleConfirmExpense(chatId, messageId, userId, pendingId)
-  }
-
-  if (data.startsWith("change_cat:")) {
-    const pendingId = data.replace("change_cat:", "")
-    return handleShowCategories(chatId, messageId, userId, pendingId)
-  }
-
-  if (data.startsWith("set_cat:")) {
-    const parts = data.replace("set_cat:", "").split(":")
-    const pendingId = parts[0]
-    const categoryId = parts[1]
-    return handleSetCategory(chatId, messageId, pendingId, categoryId, userId)
-  }
-
-  if (data.startsWith("csv_confirm:")) {
-    const importKey = data.replace("csv_confirm:", "")
-    return handleCsvConfirm(chatId, messageId, userId, importKey)
-  }
-
-  if (data.startsWith("csv_cancel:")) {
-    return editMessageText(chatId, messageId, "Importação cancelada.")
-  }
-
-  if (data.startsWith("phcf:")) {
-    const importId = data.replace("phcf:", "")
-    return handlePhotoConfirm(chatId, messageId, userId, importId)
-  }
-
-  if (data.startsWith("phcc:")) {
-    const importId = data.replace("phcc:", "")
-    return handlePhotoCancel(chatId, messageId, userId, importId)
-  }
-
-  if (data.startsWith("phrv:")) {
-    const parts = data.replace("phrv:", "").split(":")
-    const importId = parts[0]
-    const page = Math.max(0, parseInt(parts[1]) || 0)
-    return handlePhotoReview(chatId, messageId, userId, importId, page)
-  }
-
-  if (data.startsWith("phtg:")) {
-    const parts = data.replace("phtg:", "").split(":")
-    const importId = parts[0]
-    const index = parseInt(parts[1])
-    if (isNaN(index)) return
-    return handlePhotoToggle(chatId, messageId, userId, importId, index)
-  }
-
-  if (data.startsWith("phct:")) {
-    const parts = data.replace("phct:", "").split(":")
-    const importId = parts[0]
-    const index = parseInt(parts[1])
-    if (isNaN(index)) return
-    return handlePhotoCategoryPicker(chatId, messageId, userId, importId, index)
-  }
-
-  if (data.startsWith("phsc:")) {
-    const parts = data.replace("phsc:", "").split(":")
-    const importId = parts[0]
-    const index = parseInt(parts[1])
-    if (isNaN(index)) return
-    const categoryId = parts[2]
-    return handlePhotoSetCategory(chatId, messageId, userId, importId, index, categoryId)
-  }
-
-  if (data.startsWith("phbk:")) {
-    const importId = data.replace("phbk:", "")
-    return handlePhotoBackToSummary(chatId, messageId, userId, importId)
-  }
-
-  if (data.startsWith("summary:")) {
-    return handleSummaryQuery(chatId, userId)
-  }
-
-  if (data.startsWith("categories:")) {
-    return handleCategoryQuery(chatId, userId)
-  }
-
-  if (data.startsWith("txns:")) {
-    const offset = parseInt(data.replace("txns:", "")) || 0
-    return handleTransactionsQuery(chatId, userId, offset)
-  }
-
-  if (data.startsWith("menu:")) {
-    return handleMenuCommand(chatId, userId)
-  }
+/** A importação falhou: devolve a pendência para a pessoa tentar de novo pelo mesmo botão. */
+async function restorePending({ id, userId, chatId, payload, origin }: PendingImport) {
+  await prisma.telegramPendingImport.create({ data: { id, userId, chatId, payload, origin, expiresAt: pendingExpiry() } })
 }
 
-export async function handleExpenseMessage(
-  message: TelegramMessage,
-  userId: string
-) {
-  const chatId = message.chat.id
-  const text = message.text || ""
+const IMPORT_FAILED = "Não consegui importar agora. Tente de novo: o que já entrou não será repetido."
 
-  const parsed = parseExpenseMessage(text)
-  if (!parsed) {
-    return sendMessage(
-      chatId,
-      "Não consegui entender. Envie no formato:\nDESCRICAO VALOR DD/MM/AAAA\n\nExemplo: PIX RESTAURANTE 45,90 05/03/2026"
+const retryKeyboard = (confirm: string, cancel: string, importId: string) => ({
+  reply_markup: {
+    inline_keyboard: [[
+      { text: "🔁 Tentar de novo", callback_data: `${confirm}:${importId}` },
+      { text: "❌ Cancelar", callback_data: `${cancel}:${importId}` },
+    ]],
+  },
+})
+
+/** Importa a pendência já reservada. null quando falha, com a pendência de volta no banco. */
+async function importClaimed(pending: PendingImport, transactions: ImportTransaction[]) {
+  try {
+    return await importTransactions(
+      pending.userId,
+      transactions.map(t => ({ ...t, origin: pending.origin })),
+      pending.origin
     )
+  } catch (error) {
+    logError("falha ao importar", error)
+    await restorePending(pending)
+    return null
   }
-
-  const { description, amount, date } = parsed
-
-  // Auto-categorize
-  const suggested = await suggestCategory(description, userId)
-  const categoryName = suggested?.name || "Sem categoria"
-  const categoryId = suggested?.id || null
-
-  // Store parsed expense data in DB to avoid fragile message text parsing on confirm
-  const pendingExpense = await prisma.telegramPendingImport.create({
-    data: {
-      userId,
-      chatId: String(chatId),
-      payload: JSON.stringify({
-        description,
-        amount,
-        date: date.toISOString(),
-        categoryId,
-        categoryName,
-      }),
-      origin: "Telegram",
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    },
-  })
-
-  // Format date for display
-  const dateStr = date.toLocaleDateString("pt-BR")
-
-  const confirmData = `confirm:${pendingExpense.id}`
-  const changeCatData = `change_cat:${pendingExpense.id}`
-  const cancelData = `cancel:0`
-
-  return sendMessage(chatId, [
-    "Nova despesa:",
-    `📝 ${description}`,
-    `💰 ${formatCurrency(amount)}`,
-    `📅 ${dateStr}`,
-    `🏷️ ${categoryName}`,
-  ].join("\n"), {
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "✅ Confirmar", callback_data: confirmData },
-          { text: "✏️ Categoria", callback_data: changeCatData },
-          { text: "❌ Cancelar", callback_data: cancelData },
-        ],
-      ],
-    },
-  })
 }
 
-async function handleConfirmExpense(
-  chatId: number,
-  messageId: number,
-  userId: string,
-  pendingId: string
-) {
-  // Load expense data from DB instead of parsing fragile message text
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: pendingId },
-  })
+type PendingPayload = { transactions: Array<Record<string, unknown>>; [key: string]: unknown }
 
-  if (!pending || pending.expiresAt < new Date()) {
-    if (pending) await prisma.telegramPendingImport.delete({ where: { id: pendingId } })
-    return editMessageText(chatId, messageId, "Despesa expirada. Envie novamente.")
-  }
-
-  if (pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Erro: despesa não encontrada.")
-  }
-
-  const data = JSON.parse(pending.payload) as {
-    description: string
-    amount: number
-    date: string
-    categoryId: string | null
-    categoryName: string
-  }
-
-  await prisma.telegramPendingImport.delete({ where: { id: pendingId } })
-
-  const { description, amount, categoryName } = data
-  const date = new Date(data.date)
-  const categoryId = data.categoryId
-
-  // Resolve category (may have been changed via set_cat)
-  let category = null
-  if (categoryId) {
-    category = await prisma.category.findFirst({
-      where: { id: categoryId, userId },
+/**
+ * Altera a revisão das fotos só se ninguém a mudou desde a leitura. Sem isso, dois toques
+ * rápidos em itens diferentes perdem um deles. false quando a pendência expirou ou sumiu.
+ */
+async function updateReview(importId: string, userId: string, change: (payload: PendingPayload) => void): Promise<boolean> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pending = await prisma.telegramPendingImport.findUnique({ where: { id: importId } })
+    if (!pending || pending.expiresAt < new Date() || pending.userId !== userId) return false
+    const payload = JSON.parse(pending.payload) as PendingPayload
+    change(payload)
+    const { count } = await prisma.telegramPendingImport.updateMany({
+      where: { id: importId, userId, payload: pending.payload },
+      data: { payload: JSON.stringify(payload), expiresAt: pendingExpiry() },
     })
+    if (count > 0) return true
   }
-
-  // Check for duplicate
-  const duplicate = await findDuplicate({
-    userId,
-    description,
-    amount: -Math.abs(amount),
-    date,
-  })
-
-  const dateStr = date.toLocaleDateString("pt-BR")
-
-  if (duplicate) {
-    return editMessageText(
-      chatId,
-      messageId,
-      `⚠️ Transação duplicata detectada!\n\n📝 ${description}\n💰 ${formatCurrency(amount)}\n📅 ${dateStr}\n\nEsta transação já existe no sistema.`
-    )
-  }
-
-  // Create transaction
-  await prisma.transaction.create({
-    data: {
-      userId,
-      description,
-      amount: -Math.abs(amount),
-      date,
-      type: "EXPENSE",
-      origin: "Telegram",
-      categoryId: category?.id || null,
-      isFixed: false,
-      isInstallment: false,
-    },
-  })
-
-  const finalCategoryName = category?.name || categoryName
-
-  return editMessageText(
-    chatId,
-    messageId,
-    `✅ Despesa registrada!\n\n📝 ${description}\n💰 ${formatCurrency(amount)}\n📅 ${dateStr}\n🏷️ ${finalCategoryName}`
-  )
+  throw new Error("Pending import changed too many times")
 }
 
-async function handleShowCategories(
+/** Botões da importação de CSV e de fotos. O texto devolvido vira aviso sobre a conversa. */
+export async function handleImportCallback(
+  data: string,
   chatId: number,
   messageId: number,
-  userId: string,
-  pendingId: string
-) {
-  const categories = await prisma.category.findMany({
-    where: { userId },
-    orderBy: { name: "asc" },
-  })
+  userId: string
+): Promise<unknown> {
+  const [action, importId, second, third] = data.split(":")
+  const index = parseInt(second)
 
-  if (categories.length === 0) {
-    return editMessageText(chatId, messageId, "Nenhuma categoria cadastrada.")
+  switch (action) {
+    case "csv_confirm":
+      return handleCsvConfirm(chatId, messageId, userId, importId)
+    case "csv_cancel":
+      return cancelPending({ chatId, messageId }, userId, importId, "Importação cancelada.")
+    case "phcf":
+      return handlePhotoConfirm(chatId, messageId, userId, importId)
+    case "phcc":
+      return handlePhotoCancel(chatId, messageId, userId, importId)
+    case "phrv":
+      return handlePhotoReview(chatId, messageId, userId, importId, Math.max(0, index || 0))
+    case "phtg":
+      if (isNaN(index)) return
+      return handlePhotoToggle(chatId, messageId, userId, importId, index, third === undefined ? undefined : third === "1")
+    case "phct":
+      if (isNaN(index)) return
+      return handlePhotoCategoryPicker(chatId, messageId, userId, importId, index)
+    case "phsc":
+      if (isNaN(index)) return
+      return handlePhotoSetCategory(chatId, messageId, userId, importId, index, third)
+    case "phbk":
+      return handlePhotoBackToSummary(chatId, messageId, userId, importId)
   }
-
-  // Load expense data from pending import for display
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: pendingId },
-  })
-  let expenseLines = ""
-  if (pending) {
-    const data = JSON.parse(pending.payload) as {
-      description: string
-      amount: number
-      date: string
-    }
-    const dateStr = new Date(data.date).toLocaleDateString("pt-BR")
-    expenseLines = `\n📝 ${data.description}\n💰 ${formatCurrency(data.amount)}\n📅 ${dateStr}`
-  }
-
-  // Build keyboard with categories (max 2 per row)
-  // Encode pendingId in callback_data so set_cat can update the pending record
-  const keyboard: InlineKeyboardButton[][] = []
-  for (let i = 0; i < categories.length; i += 2) {
-    const row: InlineKeyboardButton[] = [
-      { text: categories[i].name, callback_data: `set_cat:${pendingId}:${categories[i].id}` },
-    ]
-    if (i + 1 < categories.length) {
-      row.push({
-        text: categories[i + 1].name,
-        callback_data: `set_cat:${pendingId}:${categories[i + 1].id}`,
-      })
-    }
-    keyboard.push(row)
-  }
-
-  keyboard.push([{ text: "❌ Cancelar", callback_data: "cancel:0" }])
-
-  return editMessageText(chatId, messageId, `Selecione a categoria:${expenseLines}`, {
-    reply_markup: { inline_keyboard: keyboard },
-  })
 }
 
-async function handleSetCategory(
-  chatId: number,
-  messageId: number,
-  pendingId: string,
-  categoryId: string,
-  userId: string,
-) {
-  const category = await prisma.category.findFirst({
-    where: { id: categoryId, userId },
-  })
-
-  if (!category) {
-    return editMessageText(chatId, messageId, "Categoria não encontrada.")
-  }
-
-  // Update pending import with new category
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: pendingId },
-  })
-
-  if (!pending || pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Erro: despesa não encontrada.")
-  }
-
-  const data = JSON.parse(pending.payload) as {
-    description: string
-    amount: number
-    date: string
-    categoryId: string | null
-    categoryName: string
-  }
-
-  // Update category in pending record
-  data.categoryId = categoryId
-  data.categoryName = category.name
-  await prisma.telegramPendingImport.update({
-    where: { id: pendingId },
-    data: { payload: JSON.stringify(data) },
-  })
-
-  const dateStr = new Date(data.date).toLocaleDateString("pt-BR")
-
-  const confirmData = `confirm:${pendingId}`
-  const changeCatData = `change_cat:${pendingId}`
-  const cancelData = `cancel:0`
-
-  return editMessageText(
-    chatId,
-    messageId,
-    `Nova despesa:\n📝 ${data.description}\n💰 ${formatCurrency(data.amount)}\n📅 ${dateStr}\n🏷️ ${category.name}`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: "✅ Confirmar", callback_data: confirmData },
-            { text: "✏️ Categoria", callback_data: changeCatData },
-            { text: "❌ Cancelar", callback_data: cancelData },
-          ],
-        ],
-      },
-    }
-  )
-}
+/** Cada linha é gravada em sequência: acima disso a função pode ser interrompida no meio. */
+const MAX_CSV_ROWS = 1000
 
 export async function handleDocumentMessage(
   message: TelegramMessage,
@@ -534,6 +246,9 @@ export async function handleDocumentMessage(
 
     if (parsed.length === 0) {
       return sendMessage(chatId, "Nenhuma transação encontrada no arquivo.")
+    }
+    if (parsed.length > MAX_CSV_ROWS) {
+      return sendMessage(chatId, `O arquivo tem ${parsed.length} transações. Aqui o limite é ${MAX_CSV_ROWS}: divida o arquivo ou importe pelo app.`)
     }
 
     // Re-categorize with userId (parseCSV calls suggestCategory without userId)
@@ -582,7 +297,7 @@ export async function handleDocumentMessage(
           type: t.type || "EXPENSE",
         }))),
         origin,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        expiresAt: pendingExpiry(),
       },
     })
 
@@ -600,13 +315,13 @@ export async function handleDocumentMessage(
         inline_keyboard: [
           [
             { text: "✅ Importar", callback_data: `csv_confirm:${pendingImport.id}` },
-            { text: "❌ Cancelar", callback_data: `csv_cancel:0` },
+            { text: "❌ Cancelar", callback_data: `csv_cancel:${pendingImport.id}` },
           ],
         ],
       },
     })
   } catch (error) {
-    console.error("CSV import error:", error)
+    logError("falha ao ler o CSV", error)
     return sendMessage(
       chatId,
       "Erro ao processar o arquivo. Verifique se é um CSV válido (C6, Itaú ou BTG)."
@@ -619,21 +334,13 @@ export async function handleCsvConfirm(
   messageId: number,
   userId: string,
   importId: string
-) {
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: importId },
-  })
-  if (!pending || pending.expiresAt < new Date()) {
-    if (pending) await prisma.telegramPendingImport.delete({ where: { id: importId } })
-    return editMessageText(chatId, messageId, "Importação expirada. Envie o arquivo novamente.")
+): Promise<Toast> {
+  const pending = await claimPending(importId, userId)
+  if (!pending) return ALREADY_DONE
+  if (pending === "expired") {
+    await editMessageText(chatId, messageId, "Importação expirada. Envie o arquivo novamente.")
+    return
   }
-
-  // Validate that the pending import belongs to the requesting user
-  if (pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Erro: importação não encontrada.")
-  }
-
-  await prisma.telegramPendingImport.delete({ where: { id: importId } })
 
   const transactions = JSON.parse(pending.payload) as Array<{
     description: string
@@ -647,15 +354,11 @@ export async function handleCsvConfirm(
   }>
 
   // Use shared import service for full pipeline (recurring matching, carryover, dedup)
-  const result = await importTransactions(
-    userId,
-    transactions.map(t => ({
-      ...t,
-      categoryId: t.categoryId,
-      origin: pending.origin,
-    })),
-    pending.origin
-  )
+  const result = await importClaimed(pending, transactions)
+  if (!result) {
+    await editMessageText(chatId, messageId, IMPORT_FAILED, retryKeyboard("csv_confirm", "csv_cancel", importId))
+    return
+  }
 
   const parts = [`✅ ${result.created.length} transações importadas`]
   if (result.skippedCount > 0) {
@@ -665,7 +368,7 @@ export async function handleCsvConfirm(
     parts.push(`${result.linkedCount} vinculadas a recorrentes`)
   }
 
-  return editMessageText(
+  await editMessageText(
     chatId,
     messageId,
     parts.join("\n")
@@ -822,7 +525,7 @@ export async function handlePhotoMessage(
             const buffer = await downloadFileBuffer(filePath)
             return { buffer, item }
           } catch (err) {
-            console.error(`Error downloading photo ${item.fileId}:`, err)
+            logError("falha ao baixar foto", err)
             return null
           }
         })
@@ -866,10 +569,10 @@ export async function handlePhotoMessage(
               })
             }
           } else {
-            console.warn(`Telegram unified batch parse failed: ${parsed.error}`)
+            console.warn("Telegram: leitura das fotos sem resultado")
           }
         } catch (err) {
-          console.error("Error processing unified batch:", err)
+          logError("falha ao ler as fotos", err)
         }
       }
     } else {
@@ -895,7 +598,7 @@ export async function handlePhotoMessage(
 
           if (parsed.kind === "error") {
             // Tracking: se uma foto falhar, pula mas continua o batch.
-            console.warn(`Telegram photo parse failed: ${parsed.error}`)
+            console.warn("Telegram: leitura da foto sem resultado")
             continue
           }
 
@@ -924,7 +627,7 @@ export async function handlePhotoMessage(
             })
           }
         } catch (error) {
-          console.error(`Error processing photo ${i + 1}:`, error)
+          logError("falha ao ler foto", error)
         }
 
         // Update progress
@@ -987,7 +690,7 @@ export async function handlePhotoMessage(
         chatId: String(chatId),
         payload: JSON.stringify(payload),
         origin: lastBank,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        expiresAt: pendingExpiry(),
       },
     })
 
@@ -1006,7 +709,7 @@ export async function handlePhotoMessage(
         const usage = await getUsage(userId)
         usageLine = `✨ ${lastBank || "Extrato"} — ${allTransactions.length} transações extraídas (IA · ${usage.used}/${usage.limit} usos neste mês)`
       } catch (err) {
-        console.warn("getUsage falhou (non-fatal):", err instanceof Error ? err.message : String(err))
+        logError("falha ao ler o uso de IA", err)
       }
       lines.push(usageLine)
     } else if (batchFallbackReason) {
@@ -1042,7 +745,7 @@ export async function handlePhotoMessage(
     return sendMessage(chatId, summaryText, keyboard)
 
   } catch (error) {
-    console.error("Photo batch import error:", error)
+    logError("falha ao processar as fotos", error)
     // Cleanup on error
     await prisma.telegramPhotoQueue.deleteMany({ where: { mediaGroupId, userId } }).catch(() => {})
     return sendMessage(chatId, "Erro ao processar as imagens. Tente novamente.")
@@ -1054,16 +757,12 @@ export async function handlePhotoConfirm(
   messageId: number,
   userId: string,
   importId: string
-) {
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: importId },
-  })
-  if (!pending || pending.expiresAt < new Date()) {
-    if (pending) await prisma.telegramPendingImport.delete({ where: { id: importId } })
-    return editMessageText(chatId, messageId, "Importação expirada. Envie a(s) imagem(ns) novamente.")
-  }
-  if (pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Erro: importação não encontrada.")
+): Promise<Toast> {
+  const pending = await claimPending(importId, userId)
+  if (!pending) return ALREADY_DONE
+  if (pending === "expired") {
+    await editMessageText(chatId, messageId, "Importação expirada. Envie a(s) imagem(ns) novamente.")
+    return
   }
 
   const { transactions: allTransactions } = JSON.parse(pending.payload) as {
@@ -1084,27 +783,21 @@ export async function handlePhotoConfirm(
   const selectedTransactions = allTransactions.filter(t => t.selected)
 
   if (selectedTransactions.length === 0) {
-    return editMessageText(chatId, messageId, "Nenhuma transação selecionada para importar.")
+    await restorePending(pending)
+    return "Nenhuma transação selecionada para importar."
   }
 
-  const result = await importTransactions(
-    userId,
-    selectedTransactions.map(t => ({
-      ...t,
-      categoryId: t.categoryId,
-      origin: pending.origin,
-    })),
-    pending.origin
-  )
-
-  // Delete pending import only after successful import
-  await prisma.telegramPendingImport.delete({ where: { id: importId } }).catch(() => {})
+  const result = await importClaimed(pending, selectedTransactions)
+  if (!result) {
+    await editMessageText(chatId, messageId, IMPORT_FAILED, retryKeyboard("phcf", "phcc", importId))
+    return
+  }
 
   const parts = [`✅ ${result.created.length} transações importadas`]
   if (result.skippedCount > 0) parts.push(`⚠️ ${result.skippedCount} duplicatas ignoradas`)
   if (result.linkedCount > 0) parts.push(`🔗 ${result.linkedCount} vinculadas a recorrentes`)
 
-  return editMessageText(chatId, messageId, parts.join("\n"))
+  await editMessageText(chatId, messageId, parts.join("\n"))
 }
 
 export async function handlePhotoCancel(
@@ -1112,11 +805,8 @@ export async function handlePhotoCancel(
   messageId: number,
   userId: string,
   importId: string
-) {
-  await prisma.telegramPendingImport.deleteMany({
-    where: { id: importId, userId },
-  })
-  return editMessageText(chatId, messageId, "Importação cancelada.")
+): Promise<Toast> {
+  return cancelPending({ chatId, messageId }, userId, importId, "Importação cancelada.")
 }
 
 // --- Photo review UI ---
@@ -1158,7 +848,7 @@ function buildReviewPage(
   // Toggle buttons row
   const toggleRow: InlineKeyboardButton[] = pageItems.map((t, i) => ({
     text: t.selected ? `✗${start + i + 1}` : `✓${start + i + 1}`,
-    callback_data: `phtg:${importId}:${start + i}`,
+    callback_data: `phtg:${importId}:${start + i}:${t.selected ? 0 : 1}`,
   }))
   keyboard.push(toggleRow)
 
@@ -1218,37 +908,21 @@ export async function handlePhotoReview(
   })
 }
 
+/** selected é o estado pedido pelo botão. Os botões antigos não o trazem e invertem o atual. */
 export async function handlePhotoToggle(
   chatId: number,
   messageId: number,
   userId: string,
   importId: string,
-  transactionIndex: number
+  transactionIndex: number,
+  selected?: boolean
 ) {
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: importId },
+  const updated = await updateReview(importId, userId, ({ transactions }) => {
+    const transaction = transactions[transactionIndex]
+    if (transaction) transaction.selected = selected ?? !transaction.selected
   })
-  if (!pending || pending.expiresAt < new Date() || pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Importação expirada.")
-  }
-
-  const payload = JSON.parse(pending.payload) as {
-    transactions: Array<{ selected: boolean; [key: string]: unknown }>
-    [key: string]: unknown
-  }
-
-  if (transactionIndex < 0 || transactionIndex >= payload.transactions.length) return
-
-  payload.transactions[transactionIndex].selected = !payload.transactions[transactionIndex].selected
-
-  await prisma.telegramPendingImport.update({
-    where: { id: importId },
-    data: { payload: JSON.stringify(payload) },
-  })
-
-  // Re-render the current page
-  const page = Math.floor(transactionIndex / REVIEW_PAGE_SIZE)
-  return handlePhotoReview(chatId, messageId, userId, importId, page)
+  if (!updated) return editMessageText(chatId, messageId, "Importação expirada.")
+  return handlePhotoReview(chatId, messageId, userId, importId, Math.floor(transactionIndex / REVIEW_PAGE_SIZE))
 }
 
 export async function handlePhotoSetCategory(
@@ -1259,35 +933,17 @@ export async function handlePhotoSetCategory(
   transactionIndex: number,
   categoryId: string
 ) {
-  const pending = await prisma.telegramPendingImport.findUnique({
-    where: { id: importId },
-  })
-  if (!pending || pending.expiresAt < new Date() || pending.userId !== userId) {
-    return editMessageText(chatId, messageId, "Importação expirada.")
-  }
-
-  const payload = JSON.parse(pending.payload) as {
-    transactions: Array<{ categoryId: string | null; [key: string]: unknown }>
-    [key: string]: unknown
-  }
-
-  if (transactionIndex < 0 || transactionIndex >= payload.transactions.length) return
-
   const category = await prisma.category.findFirst({
     where: { id: categoryId, userId },
   })
   if (!category) return
 
-  payload.transactions[transactionIndex].categoryId = category.id
-
-  await prisma.telegramPendingImport.update({
-    where: { id: importId },
-    data: { payload: JSON.stringify(payload) },
+  const updated = await updateReview(importId, userId, ({ transactions }) => {
+    const transaction = transactions[transactionIndex]
+    if (transaction) transaction.categoryId = category.id
   })
-
-  // Re-render the current page
-  const page = Math.floor(transactionIndex / REVIEW_PAGE_SIZE)
-  return handlePhotoReview(chatId, messageId, userId, importId, page)
+  if (!updated) return editMessageText(chatId, messageId, "Importação expirada.")
+  return handlePhotoReview(chatId, messageId, userId, importId, Math.floor(transactionIndex / REVIEW_PAGE_SIZE))
 }
 
 export async function handlePhotoCategoryPicker(

@@ -23,6 +23,11 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
           (!none || !children.some((child) => matches("transaction", child, none)))
         );
       }
+      // Só some: {} e none: {}, para saber se há vínculo com o banco.
+      if (field === "pluggyLinks") {
+        const linked = ((row.pluggyLinks as unknown[]) ?? []).length > 0;
+        return "none" in (condition as Row) ? !linked : linked;
+      }
       const value = comparable(row[field] ?? null) as number;
       if (condition === null || typeof condition !== "object" || condition instanceof Date) return value === comparable(condition);
       return Object.entries(condition).every(([operator, raw]) => {
@@ -34,6 +39,7 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
         if (operator === "lte") return value !== null && value <= expected;
         if (operator === "gt") return value !== null && value > expected;
         if (operator === "lt") return value !== null && value < expected;
+        if (operator === "startsWith") return String(value ?? "").startsWith(String(raw));
         if (operator === "contains") return String(value ?? "").includes(String(raw));
         throw new Error(`operador não suportado no teste: ${operator}`);
       });
@@ -48,6 +54,8 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
     const read = (row: Row, { include, select }: { include?: Row; select?: Row } = {}) => {
       const relations = include ?? select ?? {};
       const result = { ...row };
+      const category = db.category?.find(({ id }) => id === row.categoryId);
+      if (category && "category" in row) result.category = category;
       if (relations.transactions && PARENT_KEY[name]) {
         const { where } = relations.transactions as { where?: Row };
         result.transactions = childrenOf(name, row).filter((t) => matches("transaction", t, where));
@@ -62,7 +70,17 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
       }
       return result;
     };
-    const find = (query: { where?: Row } = {}) => rows(query.where).map((row) => read(row, query));
+    type Query = { where?: Row; orderBy?: Row | Row[]; skip?: number; take?: number };
+    const find = ({ orderBy, skip = 0, take, ...query }: Query = {}) => {
+      const fields = [orderBy ?? []].flat().flatMap((order) => Object.entries(order)).filter(([, direction]) => typeof direction === "string");
+      const sorted = [...rows(query.where)].sort((a, b) =>
+        fields.reduce((result, [field, direction]) => {
+          const [x, y] = [comparable(a[field] ?? null) as number, comparable(b[field] ?? null) as number];
+          return result || (x === y ? 0 : (x < y ? -1 : 1) * (direction === "desc" ? -1 : 1));
+        }, 0)
+      );
+      return sorted.slice(skip, take === undefined ? undefined : skip + take).map((row) => read(row, query));
+    };
     const single = (where: Row) => {
       const [row] = rows(where);
       if (!row) throw new Error("P2025");
@@ -91,7 +109,12 @@ export function createMemoryPrisma(db: Record<string, Row[]>) {
         for (const item of data) await create({ data: item });
         return { count: data.length };
       },
-      upsert: async () => ({}),
+      upsert: async ({ where, create: data, update }: { where: Row; create: Row; update: Row }) => {
+        // Históricos gravados de passagem pelos endpoints ficam fora; Settings é lido de volta pelo bot.
+        if (name !== "settings") return {};
+        const [row] = rows(where);
+        return row ? Object.assign(row, update) : create({ data });
+      },
       update: async ({ where, data, ...query }: { where: Row; data: Row }) => read(Object.assign(single(where), data), query),
       updateMany: async ({ where, data }: { where?: Row; data: Row }) => ({
         count: rows(where).map((row) => Object.assign(row, data)).length,

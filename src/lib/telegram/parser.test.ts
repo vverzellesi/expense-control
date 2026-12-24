@@ -55,6 +55,17 @@ describe("parseExpenseMessage", () => {
     expect(result!.description).toBe("LANCHE")
   })
 
+  it("não escolhe sozinho entre dois valores nem aceita data inexistente", () => {
+    expect(parseExpenseMessage("gastei 80 em 2 pizzas")).toBeNull()
+    expect(parseExpenseMessage("uber 23,00 31/02/2026")).toBeNull()
+  })
+
+  it("usa o dia em São Paulo quando já virou no servidor", () => {
+    const now = new Date("2026-03-08T01:30:00Z")
+    expect(parseExpenseMessage("lanche 15", now)?.date).toEqual(new Date(2026, 2, 7, 12, 0, 0))
+    expect(parseExpenseMessage("lanche 15 ontem", now)?.date).toEqual(new Date(2026, 2, 6, 12, 0, 0))
+  })
+
   it("handles simple amount without thousands", () => {
     const result = parseExpenseMessage("SPOTIFY 21,90")
     expect(result).toEqual({
