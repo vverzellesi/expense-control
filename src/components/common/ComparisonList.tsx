@@ -41,6 +41,8 @@ export function ComparisonBar({ value, max, previous, className }: ComparisonBar
 export interface ComparisonItem {
   id: string;
   name: string;
+  /** Nome inteiro quando name foi encurtado. Vai no título e para leitor de tela. */
+  fullName?: string;
   value: number;
   /** null ou ausente quando não houve gasto no período anterior. */
   previous?: number | null;
@@ -140,13 +142,20 @@ export function ComparisonList({
               {hasIcons && <span className="[grid-area:icon]">{item.icon}</span>}
               <span
                 className="truncate text-[15px] font-medium leading-5 [grid-area:name] md:text-sm"
-                title={item.name}
+                title={item.fullName ?? item.name}
               >
-                {item.name}
+                {item.fullName && item.fullName !== item.name ? (
+                  <>
+                    <span aria-hidden="true">{item.name}</span>
+                    <span className="sr-only">{item.fullName}</span>
+                  </>
+                ) : (
+                  item.name
+                )}
               </span>
               <span className="comparison-bar">
                 {item.note ? (
-                  <span className="block truncate text-[13px] font-medium leading-[18px] text-warning">
+                  <span className="block text-pretty text-[13px] font-medium leading-[18px] text-warning">
                     {item.note}
                   </span>
                 ) : (

@@ -87,7 +87,7 @@ export function TransactionPanel({
   const merchant = item?.purchase.merchant;
   const others = merchant ? items.filter(({ id, purchase }) => id !== transactionId && purchase.merchant === merchant) : [];
   const kind = item?.purchase.kind === "refund" ? "Estorno" : transaction?.type === "INCOME" ? "Entrada" : "Saída";
-  const name = merchantLabel(merchant ?? transaction?.description ?? "");
+  const name = item?.purchase.merchantName ?? merchantLabel(transaction?.description ?? "");
   const installment = transaction && installmentOf(transaction);
   const tags = transaction ? tagsOf(transaction) : [];
 

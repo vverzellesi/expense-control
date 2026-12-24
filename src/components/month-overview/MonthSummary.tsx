@@ -52,23 +52,12 @@ export function MonthSummary({ overview }: { overview: CalendarOverview }) {
           </a>
         )}
         {overview.cycleUncertain?.current && overview.billEvidence && (
-          <a
-            href="#ajustes-fatura"
-            className={cn(
-              linkStyle,
-              NOTE,
-              overview.billEvidence.hasUndetailedBills ? "text-warning" : "text-muted-foreground"
-            )}
-          >
-            Ajuste de fatura: {overview.billEvidence.undetailedTotal > 0
-              ? formatCurrency(overview.billEvidence.undetailedTotal) + " sem detalhe incluídos no gasto."
-              : "pagamento já coberto pelas compras."}
+          // Não há o que fazer aqui: a nota só explica e leva à conferência.
+          <a href="#ajustes-fatura" className={cn(linkStyle, NOTE, "text-muted-foreground")}>
+            {overview.billEvidence.undetailedTotal > 0
+              ? `Inclui ${formatCurrency(overview.billEvidence.undetailedTotal)} estimados de fatura sem detalhe.`
+              : "O pagamento da fatura não entra de novo no gasto."}
           </a>
-        )}
-        {overview.cycleUncertain?.previous && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            A comparação inclui ajuste de fatura com ciclo incerto em {previous}.
-          </p>
         )}
         {totals.income !== null && totals.balance !== null && (
           <div className="mt-3 grid grid-cols-2 gap-x-6 border-t tabular-nums">

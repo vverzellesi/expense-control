@@ -9,7 +9,6 @@ import {
   chartSeries,
   checkViews,
   companySplit,
-  distinctLabels,
   dueNotice,
   dueThisMonth,
   exploreUrl,
@@ -243,7 +242,7 @@ it("descreve os alertas na ordem recebida, sem repetir os sem categoria", () => 
 });
 
 const group = (key: string, name: string, total: number, previous = 0): ExploreGroupRow => ({
-  key, name, color: null, total, share: 0, count: 1,
+  key, name, label: name, color: null, total, share: 0, count: 1,
   comparison: { current: total, previous, difference: total - previous, change: null },
 });
 
@@ -342,18 +341,6 @@ describe("vale conferir", () => {
 });
 
 describe("nomes de exibição", () => {
-  it("diferencia nomes que ficam iguais com o texto original", () => {
-    expect(distinctLabels([
-      { label: "Loja X", original: "paypal loja x" },
-      { label: "Loja X", original: "loja x" },
-      { label: "Padaria Central", original: "padaria central" },
-    ])).toEqual([
-      { label: "Loja X", original: "paypal loja x" },
-      { label: "Loja X", original: "loja x" },
-      { label: "Padaria Central" },
-    ]);
-  });
-
   it("mostra o nome do servidor no alerta e mantém a chave no link", () => {
     const merchant = "loja exemplo los angeles";
     const [view] = alertViews([{

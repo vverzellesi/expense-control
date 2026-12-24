@@ -14,8 +14,7 @@
  * orçamento, em unusualTransactions.
  */
 import { UNCATEGORIZED_ID } from "@/lib/constants";
-import { merchantLabel } from "@/lib/merchant-display";
-import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
+import { normalizeMerchant } from "@/lib/merchant-normalizer";
 import {
   categoryOf,
   countPurchases,
@@ -26,6 +25,12 @@ import {
   type SpendingEntry,
 } from "@/lib/spending";
 import { toLocalDateString } from "@/lib/utils";
+import { merchantName } from "./merchant-name";
+
+type Names = Map<string, string> | undefined;
+/** O nome das listas, quando quem chama já calculou, para o alerta e a linha dizerem o mesmo. */
+const nameOf = (names: Names, description: string) =>
+  names?.get(normalizeMerchant(description)) ?? merchantName(description);
 
 const UNUSUAL_THRESHOLD = 2;
 const MIN_MONTHS_FOR_HISTORY = 2;
@@ -97,7 +102,7 @@ function toAlertTransaction({ transaction, amount }: Purchase): AlertTransaction
   return { id, description, amount, date: toLocalDateString(date), origin };
 }
 
-function findDuplicates(purchases: Purchase[]): Array<{ alert: DuplicateAlert; ids: string[] }> {
+function findDuplicates(purchases: Purchase[], names: Names): Array<{ alert: DuplicateAlert; ids: string[] }> {
   const groups = groupEntries(
     purchases.filter(({ transaction }) => !transaction.isInstallment),
     ({ transaction, amount }) => normalizeMerchant(transaction.description) + "|" + amount.toFixed(2)
@@ -114,7 +119,7 @@ function findDuplicates(purchases: Purchase[]): Array<{ alert: DuplicateAlert; i
         amount: group[0].amount,
         count: group.length,
         merchant: normalizeMerchant(group[0].transaction.description),
-        label: merchantLabel(stripInstallmentMarker(group[0].transaction.description)),
+        label: nameOf(names, group[0].transaction.description),
         transactions: group.map(toAlertTransaction),
       },
     }));
@@ -130,7 +135,7 @@ function categoryAverages(history: SpendingEntry[]): Map<string, number> {
   return averages;
 }
 
-function findUnusual(purchases: Purchase[], history: SpendingEntry[]): Array<{ alert: UnusualAlert; purchase: Purchase }> {
+function findUnusual(purchases: Purchase[], history: SpendingEntry[], names: Names): Array<{ alert: UnusualAlert; purchase: Purchase }> {
   const averages = categoryAverages(history);
   return purchases.flatMap((purchase) => {
     const category = categoryOf(purchase.transaction);
@@ -145,7 +150,7 @@ function findUnusual(purchases: Purchase[], history: SpendingEntry[]): Array<{ a
         ...category,
         categoryAverage: round2(average),
         merchant: normalizeMerchant(purchase.transaction.description),
-        label: merchantLabel(stripInstallmentMarker(purchase.transaction.description)),
+        label: nameOf(names, purchase.transaction.description),
         transaction: toAlertTransaction(purchase),
       },
     }];
@@ -158,9 +163,11 @@ export interface AlertInput {
   /** Gasto dos 6 meses anteriores. */
   history: SpendingEntry[];
   budgets: Array<{ categoryId: string; amount: number }>;
+  /** Nomes de exibição por chave de estabelecimento, de merchantNames. */
+  names?: Map<string, string>;
 }
 
-export function buildAlerts({ expenses, history, budgets }: AlertInput): SpendingAlert[] {
+export function buildAlerts({ expenses, history, budgets, names }: AlertInput): SpendingAlert[] {
   const purchases = perTransaction(expenses).filter(({ isRefund }) => !isRefund);
   const totals = new Map(totalsByCategory(expenses).map((category) => [category.categoryId, category]));
   const budgetAlerts = new Map<string, OverBudgetAlert>();
@@ -179,10 +186,10 @@ export function buildAlerts({ expenses, history, budgets }: AlertInput): Spendin
     });
   }
 
-  const duplicates = findDuplicates(purchases);
+  const duplicates = findDuplicates(purchases, names);
   const duplicatedIds = new Set(duplicates.flatMap(({ ids }) => ids));
   const unusualAlerts: UnusualAlert[] = [];
-  for (const { alert, purchase } of findUnusual(purchases, history)) {
+  for (const { alert, purchase } of findUnusual(purchases, history, names)) {
     if (duplicatedIds.has(purchase.transaction.id)) continue;
     const budgetAlert = budgetAlerts.get(alert.categoryId);
     if (budgetAlert) budgetAlert.unusualTransactions.push(alert.transaction);

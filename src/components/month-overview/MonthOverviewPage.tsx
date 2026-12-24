@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { EmptyState, monthName, PeriodPicker } from "@/components/common";
 import { Button } from "@/components/ui/button";
+import { useReviewCounts } from "@/components/transactions/review-counts";
 import { useApi, useApiCache } from "@/hooks/useApi";
+import { UNCATEGORIZED_ID } from "@/lib/constants";
 import type { CommitmentsResponse } from "@/lib/commitments/types";
 import { getBusinessToday } from "@/lib/date-utils";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
@@ -34,6 +36,7 @@ export function MonthOverviewPage() {
     isEmptyMonth(data) &&
     !Object.values(data.details).some((items) => items?.length) &&
     !data.billEvidence?.bills.length;
+  const reviewCounts = useReviewCounts(data?.categories.some(({ key }) => key === UNCATEGORIZED_ID) ? period : null);
 
   return (
     <div>
@@ -98,7 +101,7 @@ export function MonthOverviewPage() {
       {data && !empty && (
         <>
           <div className="grid gap-x-14 gap-y-7 pb-8 pt-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:pt-6">
-            <CategoryList key={monthQuery(period)} rows={data.categories} overview={data} />
+            <CategoryList key={monthQuery(period)} rows={data.categories} overview={data} reviewCounts={reviewCounts} />
             <Block title="Maiores estabelecimentos">
               <MerchantList rows={data.merchants} period={period} limit={6} />
             </Block>

@@ -338,7 +338,11 @@ Fica em `src/components/spending`. O endereço guarda todo o estado, lido por `p
 | `level=merchant` | Lista agrupada por estabelecimento |
 | `transactionId` | Lançamento aberto no painel |
 
-No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. Em 12 meses e ano, as barras são os meses do recorte e somam o total. A comparação só aparece quando o primeiro lançamento do espaço vem antes do período anterior (`period.comparable` em `/api/spending/explore`); sem isso, a tela diz por quê. Os ajustes de fatura ficam numa linha abaixo das barras (`BillNotes`), e os relatórios continuam com `BillMarker`. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
+No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. Em 12 meses e ano, as barras são os meses do recorte e somam o total. A comparação só aparece quando o primeiro lançamento do espaço vem antes do período anterior (`period.comparable` em `/api/spending/explore`); sem isso, a tela diz por quê. Os ajustes de fatura ficam numa linha abaixo das barras (`BillNotes`), e os relatórios continuam com `BillMarker`.
+
+Visão do mês e Explorar gastos mostram os mesmos nomes e a mesma contagem a revisar:
+- O nome de estabelecimento vem de `merchantNames` (`src/lib/spending-views/merchant-name.ts`), usado por `month.ts`, `alerts.ts` e `explore.ts` (campo `label` das linhas, `merchantName` das compras e do filtro). Ele tira "Pagamento Boleto", "Pix enviado para" e similares. O lançamento individual continua com `merchantLabel` e o prefixo. Chaves e links seguem com `normalizeMerchant`.
+- "Sem categoria" usa `useReviewCounts` (`src/components/transactions/review-counts.tsx`), com `/api/transactions/count` e `excludePendingUnnamed`, a mesma regra do menu. O que espera o nome do banco aparece em cinza e, sem nada para categorizar, a linha não pede revisão. A correção de categoria usa `PUT /api/transactions/[id]` e, se a pessoa pedir e confirmar, `/api/rules`.
 
 ## Transações
 
