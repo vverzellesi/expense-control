@@ -1,6 +1,7 @@
 /** Visão do mês: totais, acumulado por dia, motivos da diferença e alertas. Sem banco. */
 import { getMonthBoundaries } from "@/lib/date-utils";
-import { normalizeMerchant } from "@/lib/merchant-normalizer";
+import { merchantLabel } from "@/lib/merchant-display";
+import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import {
   billEvidenceOf,
   categoryOf,
@@ -75,6 +76,26 @@ export interface MonthOverview {
 }
 
 const merchantOf = ({ transaction, isRefund }: SpendingEntry) => normalizeMerchant(transaction.description, { isRefund });
+
+/**
+ * Nome de exibição de cada estabelecimento, pela descrição original do lançamento de maior valor.
+ * A chave continua a de normalizeMerchant, que já perdeu as maiúsculas e não serve para exibir.
+ * Sem o marcador de parcela, como na chave, porque a linha soma as parcelas.
+ */
+function merchantLabels(...lists: SpendingEntry[][]): Map<string, string> {
+  const largest = new Map<string, SpendingEntry>();
+  for (const list of lists) {
+    const seen = new Map<string, SpendingEntry>();
+    for (const entry of list) {
+      const key = merchantOf(entry);
+      if (largest.has(key)) continue;
+      const best = seen.get(key);
+      if (!best || Math.abs(entry.amount) > Math.abs(best.amount)) seen.set(key, entry);
+    }
+    seen.forEach((entry, key) => largest.set(key, entry));
+  }
+  return new Map(Array.from(largest, ([key, { transaction }]) => [key, merchantLabel(stripInstallmentMarker(transaction.description))]));
+}
 
 function diffBy(current: SpendingEntry[], previous: SpendingEntry[], keyOf: (entry: SpendingEntry) => string) {
   const currentGroups = groupEntries(current, keyOf);
@@ -152,7 +173,8 @@ export interface CalendarOverview extends MonthOverview {
   /** O cálculo de fatura usa ciclos estimados. Não há histórico da regra de fechamento. */
   cycleUncertain: { current: boolean; previous: boolean } | null;
   categories: ExploreGroupRow[];
-  merchants: ExploreGroupRow[];
+  /** label é o nome de exibição; key e name seguem como chave de agrupamento e de filtro. */
+  merchants: Array<ExploreGroupRow & { label: string }>;
   extras: {
     savingsGoal: number | null;
     budgets: Array<{
@@ -191,6 +213,7 @@ export function buildMonthOverview(
   const previous = entriesBetween(loaded, ...window.previous);
   const categories = groupRows("category", current, previous);
   const byCategory = new Map(categories.map(row => [row.key, row.total]));
+  const labels = merchantLabels(current, previous);
 
   const parts = segmentsOf(current);
   const prior = segmentsOf(previous);
@@ -218,7 +241,10 @@ export function buildMonthOverview(
     },
     scope,
     categories,
-    merchants: groupRows("merchant", current, previous),
+    merchants: groupRows("merchant", current, previous).map((row) => ({
+      ...row,
+      label: labels.get(row.key) ?? merchantLabel(row.name),
+    })),
     asOf: now.toISOString(),
     updatedAt: updatedAt?.toISOString() ?? null,
     cycleUncertain: billEvidence && previousEvidence && {

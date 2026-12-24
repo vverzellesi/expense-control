@@ -63,16 +63,17 @@ flowchart TB
         MOP --> PPK["PeriodPicker"]
         MOP --> MSU["MonthSummary"]
         MSU --> CLC["CumulativeLineChart"]
+        MOP --> MEND["MonthEnd: até o fim do mês, só no mês atual"]
         MOP --> CAL2["CategoryList"]
         CAL2 --> CL["ComparisonList"]
-        MOP --> ALR["AlertList"]
-        MOP --> DU["ForecastReview"]
-        MOP --> MD["MonthDetails"]
-        MOP --> PT["PurchaseTrail"] --> DP["DetailPanel"]
         MOP --> MER["MerchantList"]
+        MOP --> ALR["AlertList: alertas e compromissos em revisão"]
+        MOP --> MD["MonthDetails: divisão do gasto e receitas"]
         MOP --> MEX["MonthExtras: fechado, busca ao abrir"]
         MEX --> ISP["IncomeSplit"]
         MEX --> IDC["InvestmentDashboardCard"]
+        MOP --> MCK["MonthCheck: conferência do cálculo, fechada"]
+        MCK --> PT["PurchaseTrail"] --> DP["DetailPanel"]
     end
 
     subgraph TRANS["Transactions"]
@@ -250,12 +251,14 @@ O contador de Transações vem de `useReviewCount`, com os gastos do mês sem ca
 
 Os componentes ficam em `src/components/month-overview/` e as regras de exibição, sem React, em `view.ts`. O mês fica no endereço (`month` e `year`).
 
+Ordem da tela: resumo, "Até o fim do mês" (só no mês atual), "Para onde foi" ao lado de "Maiores estabelecimentos", "Vale conferir", divisão do gasto e receitas, "Mais sobre o mês" e "Conferência do cálculo". Links do resumo para `#gastos-provisorios`, `#resultado-periodo`, `#ajustes-fatura` e `#lancamentos-futuros` abrem a conferência. `ForecastReview` continua em uso em Compromissos.
+
 | Busca | Quando | Para |
 |---|---|---|
-| `/api/spending/month` | Sempre | Número, frase, gráfico e alertas |
-| `/api/spending/explore` por categoria e por estabelecimento | Sempre | Listas com todos os itens |
-| `/api/spending/month` do mês anterior | Mês atual | Linha comparada até o fim do mês |
-| `/api/commitments` | Mês atual | "Ainda vence" e "Livre" |
+| `/api/spending/month` | Sempre | Número, frase, gráfico, listas, alertas e conferência |
+| `/api/commitments` | Mês atual | "Ainda vence no mês", estimativa e duplicidade em "Vale conferir" |
+| `/api/bills/statements` sem `origin` | Mês atual | Fatura do cartão em uso. Vencida, paga ou ausente, busca a do mês seguinte com o mesmo `origin` |
+| `/api/purchase-trail` | Ao abrir "Acompanhar uma compra" | Compras com fatura identificada |
 | `/api/summary` e `/api/insights/*` | Ao abrir "Mais sobre o mês" | Orçamentos, meta, divisão da renda, saúde financeira e parcelas |
 
 ## Base visual

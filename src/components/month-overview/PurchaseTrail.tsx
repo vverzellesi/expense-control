@@ -6,6 +6,7 @@ import { ChevronRight, Route } from "lucide-react";
 import { DetailPanel, Money, type MonthValue } from "@/components/common";
 import { useApi, useApiCache } from "@/hooks/useApi";
 import type { PurchaseTrailItem } from "@/lib/card-statements/trail";
+import { merchantLabel } from "@/lib/merchant-display";
 import { monthQuery } from "./view";
 
 type Purchases = PurchaseTrailItem[];
@@ -46,7 +47,10 @@ export function PurchaseTrail({ period }: { period: MonthValue }) {
           <div className="divide-y">
             <div className="py-4">
               <p className="text-muted-foreground">{shortDate(selected.date)} · Gasto do mês</p>
-              <p className="my-1 break-words">{selected.description}</p>
+              <p className="my-1 break-words">{merchantLabel(selected.description)}</p>
+              {merchantLabel(selected.description) !== selected.description && (
+                <p className="mb-1 break-words text-xs text-muted-foreground">No banco: {selected.description}</p>
+              )}
               <Money value={selected.amount} size="detail" />
             </div>
             <div className="py-4">
@@ -71,7 +75,7 @@ export function PurchaseTrail({ period }: { period: MonthValue }) {
           <button key={item.id} className="flex w-full items-center gap-2 border-b py-3 text-left hover:text-primary"
             onClick={() => setSelected(item)}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate">{item.description}</span>
+              <span className="block truncate" title={item.description}>{merchantLabel(item.description)}</span>
               <span className="text-xs text-muted-foreground">{shortDate(item.date)} · {item.origin}</span>
             </span>
             <Money value={item.amount} />

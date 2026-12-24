@@ -73,7 +73,8 @@ describe("calendário de lançamentos", () => {
       expect(data).toMatchObject({ total: 30.11, confirmed: 29.99, pending: 0.12, scheduled: 0.13, count: 2 });
       expect(data.comparison).toEqual(month.comparison.expense);
       if (level === "category") expect(month.categories).toEqual(data.rows);
-      if (level === "merchant") expect(month.merchants).toEqual(data.rows);
+      // label é só o nome de exibição: o resto da linha é o mesmo de Explorar gastos.
+      if (level === "merchant") expect(month.merchants.map(({ label: _label, ...row }) => row)).toEqual(data.rows);
       expect(data.series.at(-1)?.total).toBe(30.11);
       expect(data.rows.reduce((sum, item) => sum + Math.round(item.total * 100), 0)).toBe(3011);
       expect(JSON.stringify(data.rows)).not.toContain("Parcela futura");

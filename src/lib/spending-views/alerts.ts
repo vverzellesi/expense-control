@@ -14,7 +14,8 @@
  * orçamento, em unusualTransactions.
  */
 import { UNCATEGORIZED_ID } from "@/lib/constants";
-import { normalizeMerchant } from "@/lib/merchant-normalizer";
+import { merchantLabel } from "@/lib/merchant-display";
+import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import {
   categoryOf,
   countPurchases,
@@ -60,7 +61,10 @@ export interface UnusualAlert extends AlertBase {
   type: "unusual";
   /** impact = valor da compra − categoryAverage */
   categoryAverage: number;
+  /** Chave de agrupamento e de filtro. */
   merchant: string;
+  /** Nome de exibição, da descrição original da compra. */
+  label: string;
   transaction: AlertTransaction;
 }
 
@@ -69,7 +73,10 @@ export interface DuplicateAlert extends AlertBase {
   /** impact = amount × (count − 1) */
   amount: number;
   count: number;
+  /** Chave de agrupamento e de filtro. */
   merchant: string;
+  /** Nome de exibição, da descrição original da primeira compra. */
+  label: string;
   transactions: AlertTransaction[];
 }
 
@@ -107,6 +114,7 @@ function findDuplicates(purchases: Purchase[]): Array<{ alert: DuplicateAlert; i
         amount: group[0].amount,
         count: group.length,
         merchant: normalizeMerchant(group[0].transaction.description),
+        label: merchantLabel(stripInstallmentMarker(group[0].transaction.description)),
         transactions: group.map(toAlertTransaction),
       },
     }));
@@ -137,6 +145,7 @@ function findUnusual(purchases: Purchase[], history: SpendingEntry[]): Array<{ a
         ...category,
         categoryAverage: round2(average),
         merchant: normalizeMerchant(purchase.transaction.description),
+        label: merchantLabel(stripInstallmentMarker(purchase.transaction.description)),
         transaction: toAlertTransaction(purchase),
       },
     }];

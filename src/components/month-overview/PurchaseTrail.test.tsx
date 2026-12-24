@@ -23,3 +23,11 @@ it("não presume a data de pagamento", async () => {
   expect(screen.getByText("Pagamento sem confirmação")).toBeInTheDocument();
   expect(screen.queryByText("Ver fluxo de caixa")).toBeNull();
 });
+it("mostra o nome limpo na lista e a descrição do banco no detalhe", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [{ ...purchase, description: "PAYPAL *LOJA X LOS ANGELES USA" }] }));
+  render(<PurchaseTrail period={{ month: 11, year: 2026 }} />);
+  fireEvent.click(screen.getByText("Acompanhar uma compra"));
+  fireEvent.click(await screen.findByText("Loja X"));
+  expect(screen.getByText("Loja X")).toBeInTheDocument();
+  expect(screen.getByText("No banco: PAYPAL *LOJA X LOS ANGELES USA")).toBeInTheDocument();
+});

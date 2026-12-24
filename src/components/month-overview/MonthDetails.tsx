@@ -1,34 +1,47 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
-import { labels as segmentLabels } from "@/components/bill-composition/labels";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
+import { labels as segmentLabels } from "@/components/bill-composition/labels";
 import { DetailPanel, List, ListRow, Money, monthName } from "@/components/common";
+import { isUnnamedCardPurchase, merchantLabel } from "@/lib/merchant-display";
 import type { BillEvidence, SpendingSegment } from "@/lib/spending";
 import type { CalendarOverview, MonthItem } from "@/lib/spending-views/month";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { Block, MoreLink } from "./parts";
+import { PurchaseTrail } from "./PurchaseTrail";
 import { monthQuery, shortDay, spendingHref } from "./view";
 
 const labels = { refund: "Estorno", interest: "Juros e encargos", income: "Receita", expense: "Gasto" };
 
-function Items({ items, showAll }: { items: MonthItem[]; showAll?: boolean }) {
+/**
+ * Lançamentos com o nome de exibição. Data, tipo e conta diferenciam nomes iguais.
+ * Com showOriginal, a descrição do banco aparece quando o nome de exibição é outro.
+ */
+function Items({ items, showAll, showOriginal }: { items: MonthItem[]; showAll?: boolean; showOriginal?: boolean }) {
   const rows = [...items]
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map((item) => (
-      <ListRow
-        key={item.id + item.kind}
-        title={<span title={item.description}>{item.description}</span>}
-        leading={shortDay(item.date)}
-        description={[
-          item.pending && "Provisório",
-          item.installmentNumber && `Parcela ${item.installmentNumber}`,
-          labels[item.kind],
-          item.origin,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        value={<Money value={item.amount} />}
-      />
-    ));
+    .map((item) => {
+      const label = merchantLabel(item.description);
+      return (
+        <ListRow
+          key={item.id + item.kind}
+          title={<span title={item.description}>{label}</span>}
+          leading={shortDay(item.date)}
+          description={[
+            item.pending && (isUnnamedCardPurchase(item.description) ? "Provisório, nome aguardando o banco" : "Provisório"),
+            item.installmentNumber && `Parcela ${item.installmentNumber}`,
+            labels[item.kind],
+            item.origin,
+            showOriginal && label !== item.description && item.description,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          value={<Money value={item.amount} />}
+        />
+      );
+    });
   if (!rows.length) return <p className="border-t py-3 text-muted-foreground">Sem lançamentos no período.</p>;
   if (showAll || rows.length <= 5) return <List>{rows}</List>;
   return (
@@ -100,17 +113,16 @@ function BillAdjustments({ evidence }: { evidence: BillEvidence }) {
   );
 }
 
+/** Divisão do gasto e receitas do período, sem repetir os totais do resumo. */
 export function MonthDetails({ overview }: { overview: CalendarOverview }) {
-  const { details, period, totals, billEvidence, breakdown, comparison } = overview;
+  const { details, period, totals, breakdown, comparison } = overview;
   const [selected, setSelected] = useState<SpendingSegment | "all" | null>(null);
   const part = breakdown.find(row => row.segment === selected);
-  const { expenses, incomes, futureExpenses, futureIncomes } = details;
+  const { expenses, incomes, futureExpenses } = details;
   const items = period.status === "future" ? futureExpenses : expenses;
-  const pending = expenses.filter((item) => item.pending);
-  const confirmed = expenses.filter((item) => !item.pending);
   return (
-    <div className="grid gap-x-14 gap-y-7 py-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <div id="gastos-periodo" tabIndex={-1} className="min-w-0 scroll-mt-6 space-y-5">
+    <div className="grid gap-x-14 gap-y-7 border-t py-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div id="gastos-periodo" tabIndex={-1} className="min-w-0 scroll-mt-6">
         <Block
           title="Divisão do gasto"
           action={<MoreLink href={spendingHref(period)}>Explorar gastos</MoreLink>}
@@ -156,66 +168,160 @@ export function MonthDetails({ overview }: { overview: CalendarOverview }) {
             {selected && (
               <>
                 <Money size="detail" value={part?.current ?? totals.expense} className="mb-4 block" />
-                <Items showAll items={part ? items.filter(item => item.segment === part.segment) : items} />
+                <Items showAll showOriginal items={part ? items.filter(item => item.segment === part.segment) : items} />
               </>
             )}
           </DetailPanel>
-          {pending.length > 0 && (
-            <details>
-              <summary className="cursor-pointer border-t py-3 text-sm font-medium">Conferir por situação</summary>
-              <section id="gastos-confirmados" tabIndex={-1} aria-label="Gastos confirmados" className="scroll-mt-6">
-                <Amount label="Confirmado" amount={totals.expenseConfirmed} />
-                <Items items={confirmed} />
-              </section>
-              <section id="gastos-provisorios" tabIndex={-1} aria-label="Gastos provisórios" className="scroll-mt-6">
-                <Amount label="Provisório" amount={totals.expensePending} />
-                <Items items={pending} />
-              </section>
-            </details>
-          )}
         </Block>
-        {billEvidence && <BillAdjustments evidence={billEvidence} />}
       </div>
-      <div className="min-w-0 space-y-6">
-        {incomes && totals.income !== null && totals.balance !== null && (
-          <section id="receitas-periodo" tabIndex={-1} aria-label="Receitas do período" className="scroll-mt-6">
-            <h2 className="section-title mb-2">Receitas do período</h2>
-            <Items items={incomes} />
-            <Amount label="Total de receitas" amount={totals.income} />
-            {incomes.some((item) => item.pending) &&
-              totals.incomePending !== null &&
-              totals.incomeConfirmed !== null && (
-                <p className="mb-2 text-sm text-muted-foreground">
-                  Confirmado {formatCurrency(totals.incomeConfirmed)} · Provisório{" "}
-                  {formatCurrency(totals.incomePending)}
-                </p>
-              )}
-            <div id="resultado-periodo" tabIndex={-1} className="scroll-mt-6">
-              <Amount label="Receitas menos gastos" amount={totals.balance} />
-              <p className="break-words text-sm text-muted-foreground">
-                {formatCurrency(totals.income)} menos {formatCurrency(totals.expense)}. Estornos reduzem o gasto.
-              </p>
-            </div>
-          </section>
-        )}
-        {(futureExpenses.length > 0 || !!futureIncomes?.length) && (
-          <Block title="Lançamentos futuros">
-            <p className="mb-3 text-sm text-muted-foreground">Já registrados, fora do resultado até hoje.</p>
-            {futureExpenses.length > 0 && (
-              <>
-                <Amount label="Gastos futuros" amount={totals.expenseScheduled} />
-                <Items items={futureExpenses} />
-              </>
-            )}
-            {!!futureIncomes?.length && totals.incomeScheduled !== null && (
-              <>
-                <Amount label="Receitas futuras" amount={totals.incomeScheduled} />
-                <Items items={futureIncomes} />
-              </>
-            )}
-          </Block>
-        )}
-      </div>
+      {incomes && totals.income !== null && (
+        <section id="receitas-periodo" tabIndex={-1} aria-label="Receitas do período" className="min-w-0 scroll-mt-6">
+          <h2 className="section-title mb-1.5 flex min-h-7 items-center">Receitas do período</h2>
+          <Items items={incomes} />
+        </section>
+      )}
     </div>
+  );
+}
+
+/** Âncoras que ficam dentro da conferência. Um link para elas abre o bloco. */
+const CHECK_ANCHORS = [
+  "conferencia", "gastos-confirmados", "gastos-provisorios", "resultado-periodo", "ajustes-fatura", "lancamentos-futuros",
+];
+const anchorOf = (href: string | null) => (href?.startsWith("#") ? href.slice(1) : null);
+
+/**
+ * "Conferência do cálculo", recolhida no fim: de onde vem cada número do topo.
+ * Abre sozinha quando o endereço ou um link da página aponta para dentro dela.
+ */
+export function MonthCheck({ overview }: { overview: CalendarOverview }) {
+  const { details, period, totals, billEvidence, scope } = overview;
+  const [open, setOpen] = useState(false);
+  const { expenses, incomes, futureExpenses, futureIncomes } = details;
+  const pending = expenses.filter((item) => item.pending);
+  const confirmed = expenses.filter((item) => !item.pending);
+  const adjustments = !!billEvidence && (billEvidence.hasAdjustment || billEvidence.hasUndetailedBills);
+  const future = futureExpenses.length > 0 || !!futureIncomes?.length;
+  const trail = scope === "personal" && expenses.length > 0;
+  const contents = [
+    pending.length > 0 && "confirmado e provisório",
+    adjustments && "ajustes de fatura",
+    future && "lançamentos futuros",
+    trail && "acompanhar uma compra",
+    "cobertura",
+  ].filter(Boolean).join(", ");
+
+  useEffect(() => {
+    if (CHECK_ANCHORS.includes(window.location.hash.slice(1))) setOpen(true);
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a");
+      const anchor = anchorOf(link?.getAttribute("href") ?? null);
+      if (anchor && CHECK_ANCHORS.includes(anchor)) setOpen(true);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = window.location.hash.slice(1);
+    const target = CHECK_ANCHORS.includes(id) ? document.getElementById(id) : null;
+    target?.scrollIntoView?.({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [open]);
+
+  return (
+    <section id="conferencia" tabIndex={-1} className="scroll-mt-6 border-t">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="conferencia-conteudo"
+          onClick={() => setOpen(!open)}
+          className="flex min-h-14 w-full items-center gap-4 rounded-sm py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="section-title block">Conferência do cálculo</span>
+            <span className="block text-[13px] font-normal leading-[18px] text-muted-foreground first-letter:uppercase">
+              {contents}
+            </span>
+          </span>
+          <ChevronDown
+            className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
+      <div id="conferencia-conteudo" hidden={!open}>
+        {open && (
+          <div className="grid gap-x-14 gap-y-7 pb-6 pt-2 lg:grid-cols-2">
+            <div className="min-w-0 space-y-6">
+              {pending.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-medium">Confirmado e provisório</h3>
+                  <section id="gastos-confirmados" tabIndex={-1} aria-label="Gastos confirmados" className="scroll-mt-6">
+                    <Amount label="Confirmado pelo banco" amount={totals.expenseConfirmed} />
+                    <Items showOriginal items={confirmed} />
+                  </section>
+                  <section id="gastos-provisorios" tabIndex={-1} aria-label="Gastos provisórios" className="scroll-mt-6">
+                    <Amount label="Provisório, já incluído no gasto" amount={totals.expensePending} />
+                    <Items showOriginal items={pending} />
+                  </section>
+                </div>
+              )}
+              {incomes && totals.income !== null && totals.balance !== null && (
+                <section id="resultado-periodo" tabIndex={-1} aria-label="Receitas menos gastos" className="scroll-mt-6 text-sm">
+                  <h3 className="mb-2 font-medium">Receitas menos gastos</h3>
+                  <p className="break-words text-muted-foreground">
+                    {formatCurrency(totals.income)} de receitas menos {formatCurrency(totals.expense)} de gasto.
+                    Estornos reduzem o gasto.
+                    {incomes.some((item) => item.pending) &&
+                      totals.incomePending !== null &&
+                      totals.incomeConfirmed !== null &&
+                      ` Receitas confirmadas ${formatCurrency(totals.incomeConfirmed)} e provisórias ${formatCurrency(totals.incomePending)}.`}
+                  </p>
+                </section>
+              )}
+              {billEvidence && <BillAdjustments evidence={billEvidence} />}
+            </div>
+            <div className="min-w-0 space-y-6">
+              {future && (
+                <section id="lancamentos-futuros" tabIndex={-1} aria-label="Lançamentos futuros" className="scroll-mt-6">
+                  <h3 className="font-medium">Lançamentos futuros</h3>
+                  <p className="mb-2 text-sm text-muted-foreground">Já registrados, fora do resultado até hoje.</p>
+                  {futureExpenses.length > 0 && (
+                    <>
+                      <Amount label="Gastos futuros" amount={totals.expenseScheduled} />
+                      <Items showOriginal items={futureExpenses} />
+                    </>
+                  )}
+                  {!!futureIncomes?.length && totals.incomeScheduled !== null && (
+                    <>
+                      <Amount label="Receitas futuras" amount={totals.incomeScheduled} />
+                      <Items showOriginal items={futureIncomes} />
+                    </>
+                  )}
+                </section>
+              )}
+              {trail && (
+                <div className="border-t">
+                  <PurchaseTrail key={monthQuery(period)} period={period} />
+                </div>
+              )}
+              <section aria-label="Cobertura" className="text-sm">
+                <h3 className="mb-1 font-medium">Cobertura</h3>
+                <p className="text-pretty text-muted-foreground">
+                  {scope === "personal"
+                    ? "PF e PJ identificadas pelo nome da origem. A cobertura pode ser parcial."
+                    : scope === "own"
+                      ? "Só os seus lançamentos no espaço."
+                      : "Lançamentos visíveis do espaço."}
+                </p>
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
