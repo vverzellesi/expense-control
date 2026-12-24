@@ -256,4 +256,26 @@ describe("contagem de lançamentos", () => {
     expect(await count("bob", "MEMBER")).toBe(3);
     expect(await count("bob", "LIMITED")).toBe(1);
   });
+
+  it("deixa de fora só a compra sem nome que ainda é provisória, quando pedido", async () => {
+    const link = (sourceStatus: string, disposition = sourceStatus === "PENDING" ? "pending" : "created") => ({
+      creditKind: null,
+      sourceStatus,
+      disposition,
+    });
+    const unnamed = "Compra a Vista sem Juros MasterCard";
+    add({ description: unnamed, pluggyLinks: [link("PENDING")] });
+    add({ description: "COMPRA A VISTA SEM JUROS VISA", pluggyLinks: [link("PENDING")] });
+    // Confirmada sem nome: só a pessoa pode categorizar, continua contando.
+    add({ description: unnamed, pluggyLinks: [link("POSTED")] });
+    add({ description: unnamed, pluggyLinks: [link("PENDING"), link("POSTED")] });
+    add({ description: unnamed });
+    // Provisória com nome: continua contando.
+    add({ description: "Loja Exemplo", pluggyLinks: [link("PENDING")] });
+    add({ description: unnamed, categoryId: "mercado", pluggyLinks: [link("PENDING")] });
+    Object.assign(context, { userId: "ana", role: "ADMIN" });
+    const PENDING = `${REVIEW}&excludePendingUnnamed=true`;
+    expect((await get(countTransactions, REVIEW)).count).toBe(10);
+    expect((await get(countTransactions, PENDING)).count).toBe(8);
+  });
 });
