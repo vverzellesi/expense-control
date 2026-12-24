@@ -4,8 +4,8 @@ import { UNCATEGORIZED_ID } from "@/lib/constants";
 const MIN_INTERVAL_MS = 30_000;
 
 /**
- * Gastos do mês atual sem categoria, para o contador de Transações. Compras no cartão
- * ainda sem nome ficam de fora até o banco confirmar o estabelecimento.
+ * Gastos do mês atual sem categoria, para o contador de Transações. A compra no cartão sem
+ * nome que ainda é provisória fica de fora, porque o banco pode trazer o nome ao confirmar.
  */
 export function useReviewCount(pathname: string, enabled = true): number {
   const [count, setCount] = useState(0);
@@ -25,7 +25,7 @@ export function useReviewCount(pathname: string, enabled = true): number {
         type: "EXPENSE",
         month: String(today.getMonth() + 1),
         year: String(today.getFullYear()),
-        excludeUnnamed: "true",
+        excludePendingUnnamed: "true",
       });
       try {
         const res = await fetch(`/api/transactions/count?${params}`);
