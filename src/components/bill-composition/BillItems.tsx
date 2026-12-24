@@ -9,6 +9,9 @@ import { displayDate, monthOf } from "@/components/card-statements/dates";
 import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import { labels } from "./labels";
 
+/** Cada grupo abre com os maiores lançamentos. O resto fica a um toque. */
+export const GROUP_PREVIEW = 8;
+
 function Row({ item, by, select }: { item: BillRow; by: "type" | "category"; select: () => void }) {
   const date = item.date && Number(item.date.slice(-2)) + " " + monthOf(item.date).slice(0, 3);
   return (
@@ -118,6 +121,7 @@ function Detail({ item, bill, excluded }: { item: BillRow; bill: CardStatement; 
 export function BillItems({ bill, groups }: { bill: CardStatement; groups: ReturnType<typeof groupItems> }) {
   const [by, setBy] = useState<"type" | "category">("type");
   const [selected, setSelected] = useState<BillRow | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const rows = by === "type" ? groups : groupItems(bill, by);
   const row = (item: BillRow, index: number) => (
     <Row key={item.id ?? index} item={item} by={by} select={() => setSelected(item)} />
@@ -136,15 +140,36 @@ export function BillItems({ bill, groups }: { bill: CardStatement; groups: Retur
           ]}
         />
       </div>
-      {rows.map(({ key, items, cents }) => (
-        <div key={key} className="mt-4">
-          <h3 className="flex justify-between gap-3 pb-2 text-[13px] font-medium text-muted-foreground">
-            <span className="truncate">{by === "type" ? labels[itemType(items[0])] : key}</span>
-            {items.length > 1 && <Money value={cents / 100} />}
-          </h3>
-          <ul>{items.map(row)}</ul>
-        </div>
-      ))}
+      {rows.map(({ key, items, cents }) => {
+        const id = by + ":" + key;
+        const all = expanded.has(id) || items.length <= GROUP_PREVIEW;
+        const name = by === "type" ? labels[itemType(items[0])] : key;
+        return (
+          <div key={key} className="mt-4">
+            <h3 className="flex justify-between gap-3 pb-2 text-[13px] font-medium text-muted-foreground">
+              <span className="truncate">{name}</span>
+              {items.length > 1 && <Money value={cents / 100} />}
+            </h3>
+            {/* Os itens já vêm do maior para o menor valor. */}
+            <ul>{(all ? items : items.slice(0, GROUP_PREVIEW)).map(row)}</ul>
+            {items.length > GROUP_PREVIEW && (
+              <button
+                type="button"
+                aria-expanded={all}
+                onClick={() => setExpanded((current) => {
+                  const next = new Set(current);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })}
+                className="flex min-h-11 w-full items-center border-t text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {all ? "Ver menos" : `Ver todos (${items.length})`}
+              </button>
+            )}
+          </div>
+        );
+      })}
       {!!bill.excluded?.length && (
         <details className="mt-4">
           <summary className="cursor-pointer py-3 font-medium text-primary">

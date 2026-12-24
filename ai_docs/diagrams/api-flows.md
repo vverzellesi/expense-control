@@ -360,7 +360,10 @@ flowchart TD
     L --> D["Diferença entre gastos e saídas"]
     E --> D
     AUTH --> F["GET /api/bills/statements"]
-    F --> B["Cartão e mês de vencimento"]
+    F --> B["Cartão e mês de vencimento · sem eles, o cartão em uso e a fatura aberta"]
+    AUTH --> FC["GET /api/bills/cards"]
+    FC --> U["Ordem de uso · gasto em 90 dias, conta conectada, último gasto em 12 meses"]
+    U --> B
     B --> S["Evidência bancária pessoal ou estimativa identificada"]
     V["Origin e vigências em Settings por titular e cartão"] --> S
     V --> L

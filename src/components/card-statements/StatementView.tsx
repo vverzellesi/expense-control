@@ -1,7 +1,6 @@
 import { BillComposition, BillItems, EndingPurchases } from "@/components/bill-composition";
 import { composeBill } from "@/lib/bill-composition";
 import { BillForecast } from "@/components/bill-forecast";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { EmptyState, Money, monthName, shiftMonth, type MonthValue } from "@/components/common";
@@ -32,10 +31,9 @@ function Amount({ label, cents, strong }: { label: string; cents: number | null;
 interface Props {
   data: CardStatementsResponse;
   period: MonthValue;
-  pdfSlot?: ReactNode;
 }
 
-export function StatementView({ data, period, pdfSlot }: Props) {
+export function StatementView({ data, period }: Props) {
   const { statement, reason, shared } = data;
   if (!data.origin) return <EmptyState title="Nenhum cartão de crédito disponível" />;
   const forecast = data.forecast?.length ? <BillForecast cardId={data.origin} bills={data.forecast} openDue={statement?.status === "open" ? statement.dueDate : undefined} /> : null;
@@ -45,7 +43,6 @@ export function StatementView({ data, period, pdfSlot }: Props) {
       <p className="mb-4 text-muted-foreground">Sem documento confirmado para este vencimento.</p>
       {shared && <p className="mb-4 text-muted-foreground">Somente lançamentos visíveis para você neste espaço.</p>}
       {forecast}
-      <div className="mt-8">{pdfSlot}</div>
     </>;
   }
   if (!statement) {
@@ -56,7 +53,6 @@ export function StatementView({ data, period, pdfSlot }: Props) {
           description={reason === "unverified"
             ? "Não foi possível associar uma fatura bancária a este cartão e vencimento com segurança."
             : "Não há documento nem lançamentos suficientes para estimar este ciclo."} />
-        {pdfSlot}
       </Section>
     );
   }
@@ -65,7 +61,9 @@ export function StatementView({ data, period, pdfSlot }: Props) {
   const paid = statement.paidDate && destination(statement.paidDate);
   const dates = [["Início", statement.startDate], ["Fechamento", statement.closingDate], ["Vencimento", statement.dueDate]];
   const summary = composeBill(statement, data.previous);
-  const confirm = open && (!statement.closingDate || statement.items.some(item => item.outsideCycle));
+  // Com regra cadastrada para este vencimento, a data prevista vale sem alerta.
+  const confirm = open && (!statement.closingDate ||
+    (!data.ruleRegistered && statement.items.some(item => item.outsideCycle)));
   return (
     <>
       <section aria-label="Resumo da fatura" className="grid min-w-0 gap-6 pb-6 pt-2 lg:grid-cols-[336px_minmax(0,1fr)] lg:gap-14 lg:pb-9">
@@ -128,7 +126,6 @@ export function StatementView({ data, period, pdfSlot }: Props) {
         </div>
       </div>
       <BillItems bill={statement} groups={summary.groups} />
-      {open && pdfSlot && <div className="mt-6">{pdfSlot}</div>}
     </>
   );
 }
