@@ -66,7 +66,11 @@ describe("resumo do calendário", () => {
     expect(summary).toHaveTextContent("Comparação até 23");
     expect(summary).not.toHaveTextContent(/Confirmado|Provisório/);
     expect(summary).not.toHaveTextContent("Livre");
-    expect(within(summary).getByRole("link", { name: /Ajuste de fatura/ })).toHaveAttribute("href", "#ajustes-fatura");
+    // Nota cinza, sem nada a fazer no topo: o detalhe fica na conferência.
+    const bill = within(summary).getByRole("link", { name: /fatura/ });
+    expect(bill).toHaveAttribute("href", "#ajustes-fatura");
+    expect(bill).toHaveClass("text-muted-foreground");
+    expect(summary).not.toHaveTextContent(/ciclo incerto|Ajuste de fatura:/);
     // A conferência começa recolhida e abre pelo link do resumo.
     expect(document.getElementById("ajustes-fatura")).toBeNull();
     const provisional = within(summary).getByRole("link", { name: /^Inclui R\$\s2,00 ainda não confirmados pelo banco\.$/ });
@@ -201,9 +205,11 @@ it.each([60, 75])("confere a divisão e o histórico no mesmo corte com estorno 
   });
   render(<><MonthSummary overview={month} /><MonthDetails overview={month} /></>);
   expect(screen.getByText("Divisão do gasto")).toBeVisible();
-  expect(screen.getByRole("link", { name: /Ajuste de fatura/ })).toHaveClass(
-    payment > 60 ? "text-warning" : "text-muted-foreground"
-  );
+  const note = screen.getByRole("link", {
+    name: payment > 60 ? /^Inclui R\$\s15,00 estimados de fatura sem detalhe\.$/ : "O pagamento da fatura não entra de novo no gasto.",
+  });
+  expect(note).toHaveClass("text-muted-foreground");
+  expect(note).not.toHaveClass("text-warning");
 });
 
 it("mostra o nome limpo, a descrição do banco na conferência e só espera o banco na compra provisória", () => {
@@ -225,4 +231,27 @@ it("mostra o nome limpo, a descrição do banco na conferência e só espera o b
   expect(confirmed).toHaveTextContent(/Compra no cartão sem nome.*Compra a Vista sem Juros MasterCard/);
   expect(confirmed).not.toHaveTextContent("aguardando o banco");
   expect(confirmed).toHaveTextContent(/Loja X.*PAYPAL \*LOJA X LOS ANGELES USA/);
+});
+
+it.each([
+  [75, "A comparação com novembro usa uma parte estimada da fatura daquele mês."],
+  [50, "Em novembro, o pagamento da fatura também não entra de novo no gasto, porque as compras já contam."],
+])("leva o aviso da fatura de novembro, de %i, para a conferência", (payment, sentence) => {
+  const card = "Cartão Exemplo";
+  const november = new Date(2026, 10, 20, 12);
+  const transactions = [
+    { ...base, id: "n1", description: "Loja", amount: -60, origin: card, date: new Date(2026, 9, 20, 12) },
+    { ...base, id: "n2", description: "Pagamento Fatura", amount: -payment, origin: card, date: november },
+    { ...base, id: "d1", description: "Mercado", amount: -30 },
+  ];
+  const data = buildMonthOverview(
+    buildSpendingLedger({ transactions, cardActivity: transactions, origins: [{ name: card, type: "CREDIT_CARD", billingCycleDay: 13 }] }),
+    [],
+    { year: 2026, month: 12, now: new Date("2026-12-23T18:00:00Z") }
+  );
+  expect(data.cycleUncertain?.previous).toBe(true);
+  render(<><MonthSummary overview={data} /><MonthCheck overview={data} /></>);
+  expect(screen.getByRole("region", { name: "Resumo do mês" })).not.toHaveTextContent(/ciclo incerto|fatura/i);
+  openCheck();
+  expect(screen.getByRole("region", { name: "Comparação com novembro" })).toHaveTextContent(sentence);
 });

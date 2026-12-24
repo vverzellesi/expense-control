@@ -78,7 +78,7 @@ function month(overrides: Record<string, unknown> = {}) {
 }
 
 const row = (key: string, name: string, current: number, previous: number, count = 1) => ({
-  key, name, color: "#ABCDEF", total: current, share: 1, count,
+  key, name, label: name, color: "#ABCDEF", total: current, share: 1, count,
   comparison: { current, previous, difference: current - previous, change: null },
 });
 
@@ -132,6 +132,9 @@ beforeEach(() => {
     "statements?month=1&year=2027&origin=Cart%C3%A3o%20Azul": () => ({ body: openJanuary }),
     "financial-score": () => ({ body: { score: 53, factors: {} } }),
     "installment-alerts": () => ({ body: { ending: [], starting: [] } }),
+    // Sem categoria: 3 no mês, 1 ainda provisória e sem nome. O menu conta 2.
+    "excludePendingUnnamed=true": () => ({ body: { count: 2 } }),
+    "/api/transactions/count": () => ({ body: { count: 3 } }),
   };
   global.fetch = vi.fn((url: string) => {
     requested.push(url);
@@ -207,14 +210,15 @@ describe("Visão do mês", () => {
 
   it("busca o mês uma vez e deixa os demais indicadores para quando abrir", async () => {
     await open();
-    expect(calls()).toHaveLength(4);
-    expect(new Set(calls()).size).toBe(4);
+    // Mês, compromissos, fatura e as duas contagens de "Sem categoria".
+    expect(calls()).toHaveLength(6);
+    expect(new Set(calls()).size).toBe(6);
     fireEvent.click(screen.getByRole("button", { name: /Mais sobre o mês/ }));
     expect(await screen.findByRole("link", { name: /Moradia/ })).toHaveTextContent("50% do limite");
     expect(await screen.findByText("Saúde financeira: 53 de 100")).toBeInTheDocument();
     expect(screen.getByText("Meta de economia")).toBeInTheDocument();
     expect(screen.getByText("cartão de investimentos")).toBeInTheDocument();
-    expect(calls()).toHaveLength(6);
+    expect(calls()).toHaveLength(8);
     expect(calls("/api/summary")).toHaveLength(0);
   });
 
@@ -226,9 +230,10 @@ describe("Visão do mês", () => {
     expect(screen.getByRole("link", { name: /Pão & Cia/ })).toHaveAttribute(
       "href", "/gastos?month=12&year=2026&merchant=P%C3%A3o+%26+Cia"
     );
-    expect(screen.getByRole("link", { name: /Revisar 3 lançamentos/ }).getAttribute("href")).toContain(
-      "/transactions?categoryId=uncategorized"
-    );
+    // A mesma contagem do menu: o que ainda espera o nome do banco fica à parte, em cinza.
+    const review = screen.getByRole("link", { name: /Revisar 2 lançamentos · 1 aguardando o banco/ });
+    expect(review.getAttribute("href")).toContain("/transactions?categoryId=uncategorized");
+    expect(within(review).getByText(/1 aguardando o banco/)).toHaveClass("text-muted-foreground");
     // A cor cadastrada aparece só na tela Categorias.
     expect(container.innerHTML).not.toMatch(/ABCDEF/i);
   });
@@ -316,7 +321,7 @@ describe("Visão do mês", () => {
     expect(resumo).toHaveTextContent("130.000,00");
     expect(within(resumo).getByRole("link", { name: /Sobra do mês/ })).toHaveTextContent("70.000,00");
     expect(screen.queryByText("Até o fim do mês")).toBeNull();
-    expect(calls()).toHaveLength(1);
+    expect(calls().filter((url) => !url.includes("/api/transactions/count"))).toHaveLength(1);
   });
 
   it("diz quando faltou, com o valor sem sinal", async () => {

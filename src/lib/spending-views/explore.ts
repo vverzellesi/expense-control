@@ -2,7 +2,7 @@
 import { UNCATEGORIZED_ID } from "@/lib/constants";
 import { getMonthBoundaries } from "@/lib/date-utils";
 import { groupStandaloneParcels, type Parcel, type StandaloneParcel } from "@/lib/installment-schedule";
-import { normalizeMerchant, stripInstallmentMarker } from "@/lib/merchant-normalizer";
+import { stripInstallmentMarker } from "@/lib/merchant-normalizer";
 import {
   billEvidenceOf,
   type BillEvent,
@@ -15,6 +15,7 @@ import {
   type SpendingEntry,
 } from "@/lib/spending";
 import { calendarEntries, calendarItem } from "./calendar";
+import { merchantKey, merchantName, merchantNames } from "./merchant-name";
 import { toLocalDateString } from "@/lib/utils";
 import {
   compareTotals,
@@ -43,6 +44,8 @@ export interface ExploreGroupRow {
   /** Valor do filtro para descer um nível: categoryId, origin ou merchant. */
   key: string;
   name: string;
+  /** Nome de exibição. No estabelecimento vem de merchantNames; nos outros níveis é o próprio nome. */
+  label: string;
   /** Só no nível categoria. */
   color: string | null;
   total: number;
@@ -73,6 +76,8 @@ export interface ExplorePurchaseRow {
   kind: "single" | "installment" | "refund";
   description: string;
   merchant: string;
+  /** Nome de exibição do estabelecimento, o mesmo das linhas agrupadas. */
+  merchantName: string;
   categoryId: string;
   categoryName: string;
   categoryColor: string;
@@ -102,6 +107,8 @@ export interface ExploreResult {
     dataStartDate?: string | null;
   };
   filters: ExploreFilters;
+  /** Nome de exibição de filters.merchant. null sem esse filtro. */
+  merchantName: string | null;
   /** Soma das linhas no intervalo comparado. */
   total: number;
   confirmed: number;
@@ -119,8 +126,7 @@ export interface ExploreResult {
 
 type Purchase = ReturnType<typeof perTransaction>[number];
 
-const merchantOf = ({ transaction, isRefund }: Pick<SpendingEntry, "transaction" | "isRefund">) =>
-  normalizeMerchant(transaction.description, { isRefund });
+const merchantOf = merchantKey;
 
 const shareOf = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 10000) / 100 : null);
 
@@ -146,6 +152,7 @@ export function groupRows(
 ): ExploreGroupRow[] {
   const total = totalOf(current);
   const [all, before] = [current, previous].map((list) => groupEntries(list, GROUP_KEYS[level]));
+  const names = level === "merchant" ? merchantNames(current, previous) : null;
   const keys = Array.from(new Set([...Array.from(all.keys()), ...Array.from(before.keys())]));
   return keys
     .map((key) => {
@@ -155,6 +162,7 @@ export function groupRows(
       return {
         key,
         name: category?.categoryName ?? key,
+        label: category?.categoryName ?? (names ? names.get(key) ?? merchantName(key) : key),
         color: category?.categoryColor ?? null,
         total: value,
         share: shareOf(value, total),
@@ -197,6 +205,7 @@ function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
   const total = totalOf(entries);
   const purchases = perTransaction(entries);
   const keys = purchaseKeys(purchases);
+  const names = merchantNames(entries);
   const groups = groupEntries(purchases, (purchase) => keys.get(purchase) ?? purchase.transaction.id);
   return Array.from(groups.entries())
     .map(([key, group]) => {
@@ -209,6 +218,7 @@ function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
         kind: first.isRefund ? ("refund" as const) : isInstallment ? ("installment" as const) : ("single" as const),
         description: isInstallment ? stripInstallmentMarker(transaction.description) : transaction.description,
         merchant: merchantOf(first),
+        merchantName: names.get(merchantOf(first)) ?? merchantName(transaction.description),
         ...categoryOf(transaction),
         origin: transaction.origin,
         total: groupTotal,
@@ -272,6 +282,9 @@ export function buildExplore(
       ...(dataStart !== undefined && { dataStartDate: dataStart && toLocalDateString(dataStart) }),
     },
     filters,
+    merchantName: filters.merchant
+      ? merchantNames(current, previous, selected).get(filters.merchant) ?? merchantName(filters.merchant)
+      : null,
     total: totalOf(current),
     confirmed, pending, pendingCount, scheduled,
     ...(level === "transaction" && window.status === "current" && future.length > 0

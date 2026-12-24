@@ -195,17 +195,19 @@ const anchorOf = (href: string | null) => (href?.startsWith("#") ? href.slice(1)
  * Abre sozinha quando o endereço ou um link da página aponta para dentro dela.
  */
 export function MonthCheck({ overview }: { overview: CalendarOverview }) {
-  const { details, period, totals, billEvidence, scope } = overview;
+  const { details, period, totals, billEvidence, scope, cycleUncertain, comparison } = overview;
   const [open, setOpen] = useState(false);
   const { expenses, incomes, futureExpenses, futureIncomes } = details;
   const pending = expenses.filter((item) => item.pending);
   const confirmed = expenses.filter((item) => !item.pending);
   const adjustments = !!billEvidence && (billEvidence.hasAdjustment || billEvidence.hasUndetailedBills);
   const future = futureExpenses.length > 0 || !!futureIncomes?.length;
+  const previousMonth = monthName(comparison.previousMonth);
   const trail = scope === "personal" && expenses.length > 0;
   const contents = [
     pending.length > 0 && "confirmado e provisório",
     adjustments && "ajustes de fatura",
+    cycleUncertain?.previous && `comparação com ${previousMonth}`,
     future && "lançamentos futuros",
     trail && "acompanhar uma compra",
     "cobertura",
@@ -283,6 +285,16 @@ export function MonthCheck({ overview }: { overview: CalendarOverview }) {
                 </section>
               )}
               {billEvidence && <BillAdjustments evidence={billEvidence} />}
+              {cycleUncertain?.previous && (
+                <section id="comparacao-fatura" aria-label={`Comparação com ${previousMonth}`} className="text-sm">
+                  <h3 className="mb-2 font-medium">Comparação com {previousMonth}</h3>
+                  <p className="text-pretty text-muted-foreground">
+                    {cycleUncertain.previousEstimated
+                      ? `A comparação com ${previousMonth} usa uma parte estimada da fatura daquele mês.`
+                      : `Em ${previousMonth}, o pagamento da fatura também não entra de novo no gasto, porque as compras já contam.`}
+                  </p>
+                </section>
+              )}
             </div>
             <div className="min-w-0 space-y-6">
               {future && (

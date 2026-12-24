@@ -368,13 +368,3 @@ export function checkViews(alerts: SpendingAlert[], period: MonthValue, commitme
     (a, b) => b.impact - a.impact || a.id.localeCompare(b.id)
   );
 }
-
-/**
- * Nomes de exibição de uma lista. Se dois itens diferentes ficam com o mesmo nome, cada um
- * leva o texto original para que dê para distinguir.
- */
-export function distinctLabels(items: Array<{ label: string; original: string }>): Array<{ label: string; original?: string }> {
-  const seen = new Map<string, number>();
-  items.forEach(({ label }) => seen.set(label, (seen.get(label) ?? 0) + 1));
-  return items.map(({ label, original }) => (seen.get(label)! > 1 ? { label, original } : { label }));
-}

@@ -23,6 +23,8 @@ const CATEGORIES = [
 let entries: SpendingEntry[];
 let failing: (url: string) => number | null;
 let requests: { method: string; url: string }[];
+/** Sem categoria no mês: quantas o menu conta e quantas ainda esperam o nome do banco. */
+let uncategorized: { reviewable: number; awaiting: number };
 
 function spend(id: string, day: [number, number], description: string, amount: number, categoryId: string | null = "mercado"): SpendingEntry {
   const category = CATEGORIES.find((item) => item.id === categoryId) ?? null;
@@ -51,6 +53,10 @@ function respond(url: string, method: string) {
   const { pathname, searchParams } = new URL(url, "http://localhost");
   if (pathname === "/api/spending/explore") return explore(searchParams);
   if (pathname === "/api/categories") return CATEGORIES;
+  if (pathname === "/api/transactions/count") {
+    const { reviewable, awaiting } = uncategorized;
+    return { count: searchParams.get("excludePendingUnnamed") === "true" ? reviewable : reviewable + awaiting };
+  }
   if (pathname === "/api/rules") return method === "GET" ? [{ id: "1", keyword: "FEIRA", categoryId: "mercado" }] : {};
   const entry = entries.find(({ transaction }) => pathname.endsWith(`/${transaction.id}`));
   return entry && { ...entry.transaction, tags: '["casa"]', isInstallment: false };
@@ -71,6 +77,7 @@ beforeEach(() => {
   [nav.push, nav.replace, nav.back].forEach((mock) => mock.mockReset());
   failing = () => null;
   requests = [];
+  uncategorized = { reviewable: 1, awaiting: 0 };
   entries = [
     spend("a", [12, 22], "Mercado Aurora", 180),
     spend("b", [12, 10], "Mercado Aurora", 120),
@@ -171,7 +178,27 @@ describe("lista", () => {
       "/gastos?month=12&year=2026&categoryId=lazer",
       "/transactions?categoryId=uncategorized&month=12&year=2026",
     ]);
-    expect(links[2]).toHaveTextContent("Revisar 1 lançamento");
+    await waitFor(() => expect(links[2]).toHaveTextContent("Revisar 1 lançamento"));
+    expect(requests.map(({ url }) => url)).toContain(
+      "/api/transactions/count?categoryId=uncategorized&type=EXPENSE&month=12&year=2026&excludePendingUnnamed=true"
+    );
+  });
+
+  it("conta como o menu e deixa em cinza o que espera o banco", async () => {
+    uncategorized = { reviewable: 6, awaiting: 5 };
+    await open();
+    const row = () => screen.getAllByRole("link").find((link) => /Sem categoria/.test(text(link)))!;
+    await waitFor(() => expect(row()).toHaveTextContent("Revisar 6 lançamentos · 5 aguardando o banco"));
+    expect(within(row()).getByText(/5 aguardando o banco/)).toHaveClass("text-muted-foreground");
+  });
+
+  it("só com compras esperando o banco, não pede revisão", async () => {
+    uncategorized = { reviewable: 0, awaiting: 2 };
+    await open();
+    const row = () => screen.getAllByRole("link").find((link) => /Sem categoria/.test(text(link)))!;
+    await waitFor(() => expect(row()).toHaveTextContent("2 aguardando o banco"));
+    expect(row()).not.toHaveTextContent("Revisar");
+    expect(row()).toHaveAttribute("href", "/gastos?month=12&year=2026&categoryId=uncategorized");
   });
 
   it("troca o mês ao clicar em uma barra e o agrupamento pelo controle", async () => {

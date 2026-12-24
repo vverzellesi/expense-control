@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
 import { getBusinessToday } from "@/lib/date-utils";
 import { useSpacePermissions } from "@/lib/hooks/useSpacePermissions";
-import { merchantLabel } from "@/lib/merchant-display";
+import { reviewNote, useReviewCounts, type ReviewCounts } from "@/components/transactions/review-counts";
 import type { ExploreGroupRow } from "@/lib/spending-views/explore";
 import { cn } from "@/lib/utils";
 import type { Category, Transaction } from "@/types";
@@ -152,6 +152,9 @@ export function ExploreSpending() {
     go({ span: next, period: clamped ? today : period, transactionId: null });
   };
   const periodName = data ? periodLabels(data).shortName : monthName(period);
+  // "Sem categoria" usa a contagem do menu, no mesmo período do link.
+  const countsReview = !merchant && (categoryId === UNCATEGORIZED_ID || (!categoryId && groupBy === "category"));
+  const reviewCounts = useReviewCounts(countsReview && data ? data.range ?? data.view.period : null, version);
   const reload = () => setVersion((value) => value + 1);
 
   function openTransaction(id: string) {
@@ -193,7 +196,7 @@ export function ExploreSpending() {
     const [first] = items;
     setCorrection({
       entries: items.map(({ id, date }) => ({ id, date })),
-      name: merchantLabel(first.purchase.merchant),
+      name: first.purchase.merchantName,
       monthLabel: periodName,
       currentCategoryId: first.purchase.categoryId,
       keyword: ruleKeyword(first.description, first.purchase.kind === "refund"),
@@ -203,7 +206,7 @@ export function ExploreSpending() {
   function correctTransaction(transaction: Transaction, item: SpendingItem | undefined) {
     setCorrection({
       entries: [{ id: transaction.id, date: item?.date }],
-      name: merchantLabel(item?.purchase.merchant ?? transaction.description),
+      name: item?.purchase.merchantName ?? transaction.description,
       monthLabel: periodName,
       currentCategoryId: transaction.categoryId,
       keyword: ruleKeyword(transaction.description, transaction.type === "INCOME"),
@@ -218,7 +221,7 @@ export function ExploreSpending() {
   return (
     <>
       <SpendingHeader
-        title={merchant ? merchantLabel(merchant) : categoryId ? categoryName : "Explorar gastos"}
+        title={merchant ? data?.result.merchantName ?? merchant : categoryId ? categoryName : "Explorar gastos"}
         trail={trail}
         period={period}
         span={span}
@@ -260,6 +263,7 @@ export function ExploreSpending() {
           ) : categoryId ? (
             <CategoryDetail
               data={data}
+              reviewCounts={reviewCounts}
               categoryId={categoryId}
               categoryName={categoryName}
               onSelectMonth={selectMonth}
@@ -268,6 +272,7 @@ export function ExploreSpending() {
           ) : (
             <SpendingList
               data={data}
+              reviewCounts={reviewCounts}
               groupBy={groupBy}
               iconFor={iconFor}
               onGroupBy={(value) => router.replace(viewHref({ ...view, groupBy: value }), { scroll: false })}
@@ -386,11 +391,13 @@ function SpendingComparison({ items, data, limited, ...props }: SpendingComparis
 
 function SpendingList({
   data,
+  reviewCounts,
   groupBy,
   iconFor,
   onGroupBy,
   onSelectMonth,
 }: LevelProps & {
+  reviewCounts: ReviewCounts | null;
   groupBy: SpendingView["groupBy"];
   iconFor: IconFor;
   onGroupBy: (value: SpendingView["groupBy"]) => void;
@@ -398,7 +405,7 @@ function SpendingList({
   const { result, view, items } = data;
   const byMerchant = view.groupBy === "merchant";
   const merchantCategories = byMerchant ? categoryByMerchant(items) : null;
-  const rows = comparisonItems(data).map((row) => {
+  const rows = comparisonItems(data, reviewCounts).map((row) => {
     if (view.groupBy === "origin") return row;
     return { ...row, icon: merchantCategories ? iconFor(merchantCategories.get(row.id)) : iconFor(row.id, row.name) };
   });
@@ -438,11 +445,12 @@ function SpendingList({
 
 function CategoryDetail({
   data,
+  reviewCounts,
   categoryId,
   categoryName,
   onSelectMonth,
   onOpen,
-}: LevelProps & { categoryId: string; categoryName: string; onOpen: (id: string) => void }) {
+}: LevelProps & { reviewCounts: ReviewCounts | null; categoryId: string; categoryName: string; onOpen: (id: string) => void }) {
   const { result, items, overall, view, range } = data;
   const labels = periodLabels(data);
   const rows = comparisonItems(data);
@@ -454,7 +462,7 @@ function CategoryDetail({
     ...(view.span !== "month" ? highestFact(data) : []),
     { label: "Lançamentos", value: items.length },
   ];
-  const needsReview = categoryId === UNCATEGORIZED_ID && items.length > 0;
+  const review = categoryId === UNCATEGORIZED_ID && items.length > 0 ? reviewNote(reviewCounts) : null;
 
   return (
     <>
@@ -463,12 +471,16 @@ function CategoryDetail({
         size="detail"
         facts={facts}
         note={
-          needsReview ? (
-            <Link href={transactionsHref(range ?? view.period, { categoryId: UNCATEGORIZED_ID })} className="font-medium text-warning hover:underline">
-              Revisar em Transações
-            </Link>
+          review ? (
+            review.canReview ? (
+              <Link href={transactionsHref(range ?? view.period, { categoryId: UNCATEGORIZED_ID })} className="font-medium text-warning hover:underline">
+                {review.note}
+              </Link>
+            ) : (
+              review.note
+            )
           ) : (
-            change && `${change.name} teve a maior diferença.`
+            change && `${change.label} teve a maior diferença.`
           )
         }
         barsLabel={`Gasto por mês em ${categoryName}`}
@@ -545,7 +557,7 @@ function MerchantDetail({
         data={data}
         size="detail"
         facts={facts}
-        barsLabel={`Gasto por mês em ${merchantLabel(merchant)}`}
+        barsLabel={`Gasto por mês em ${data.result.merchantName ?? merchant}`}
         onSelectMonth={onSelectMonth}
       />
       <div className="grid gap-7 pt-5 md:pt-7 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-14">
