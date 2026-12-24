@@ -523,7 +523,7 @@ Cartão final 6604
 SEM PARAR R$ 100,00
 Cartão final 6604
 13/03
-IDEALMARKET R$ 21,96
+MERCADOEXEMPLO R$ 18,40
 Cartão final 6604
 Valor
 Vence em 20/04`;
@@ -577,8 +577,8 @@ Cartão final 6604`;
       expect(t.type).toBe("EXPENSE");
     }
 
-    const idealmarket = tx.find(t => t.description.includes("IDEALMARKET"));
-    expect(idealmarket?.amount).toBe(-21.96);
+    const market = tx.find(t => t.description.includes("MERCADOEXEMPLO"));
+    expect(market?.amount).toBe(-18.4);
 
     const semParar = tx.find(t => t.description.includes("SEM PARAR"));
     expect(semParar?.amount).toBe(-100);
@@ -591,7 +591,7 @@ Cartão final 6604`;
     expect(descriptions).toContain("ED GAR R STO AMARO 272");
     expect(descriptions).toContain("TRENDMARKET");
     expect(descriptions).toContain("SEM PARAR");
-    expect(descriptions).toContain("IDEALMARKET");
+    expect(descriptions).toContain("MERCADOEXEMPLO");
   });
 
   it("filters out noise lines (totals, headers, card info)", () => {

@@ -25,14 +25,14 @@ describe("nome do estabelecimento", () => {
   });
 
   it("usa a descrição do maior lançamento, com precedência da primeira lista", () => {
-    const names = merchantNames([entry("a", "SulAmérica Saúde", 300)], [entry("b", "SULAMERICA SAUDE", 900, 10, 11)]);
-    expect(names.get(merchantKey(entry("x", "SulAmérica Saúde", 1)))).toBe("SulAmérica Saúde");
+    const names = merchantNames([entry("a", "VidaÉxemplo Saúde", 300)], [entry("b", "VIDAEXEMPLO SAUDE", 900, 10, 11)]);
+    expect(names.get(merchantKey(entry("x", "VidaÉxemplo Saúde", 1)))).toBe("VidaÉxemplo Saúde");
   });
 });
 
 describe("o mesmo nome em todas as telas", () => {
   const now = new Date(2026, 11, 23, 15);
-  const entries = [entry("a", "SulAmérica Saúde S.A.", 300), entry("b", "SULAMERICA SAUDE S.A.", 100, 12), entry("c", "SULAMERICA SAUDE S.A.", 200, 10, 11)];
+  const entries = [entry("a", "VidaÉxemplo Saúde S.A.", 300), entry("b", "VIDAEXEMPLO SAUDE S.A.", 100, 12), entry("c", "VIDAEXEMPLO SAUDE S.A.", 200, 10, 11)];
   const expenses = { expenses: entries, incomes: null, billEvents: null };
 
   it("Visão do mês, Explorar e a trilha do estabelecimento dizem o mesmo", () => {
@@ -41,7 +41,7 @@ describe("o mesmo nome em todas as telas", () => {
     const list = buildExplore(entries, { ...options, level: "merchant" });
     const [row] = list.rows as Array<{ key: string; label: string }>;
     const detail = buildExplore(entries, { ...options, level: "transaction", filters: { ...options.filters, merchant: row.key } });
-    expect(month.merchants[0].label).toBe("SulAmérica Saúde S.A.");
+    expect(month.merchants[0].label).toBe("VidaÉxemplo Saúde S.A.");
     expect(row.label).toBe(month.merchants[0].label);
     expect(detail.merchantName).toBe(month.merchants[0].label);
     expect((detail.rows as Array<{ merchantName: string }>).every(({ merchantName: name }) => name === row.label)).toBe(true);
@@ -56,17 +56,17 @@ describe("nomes que continuam diferentes depois do corte", () => {
       [
         { label: "Loja X", original: "paypal loja x" },
         { label: "Loja X", original: "loja x" },
-        { label: "Unimed Seguros Saude Planos Odonto", original: "a" },
-        { label: "Unimed Seguros Saude Planos Medico", original: "b" },
+        { label: "Bemcuidar Seguros Saude Planos Odonto", original: "a" },
+        { label: "Bemcuidar Seguros Saude Planos Medico", original: "b" },
         { label: "Padaria", original: "padaria" },
       ],
       18
     );
     expect(same1).toEqual({ shown: "Loja X", full: "Loja X", original: "paypal loja x" });
     expect(same2.original).toBe("loja x");
-    expect(long1.shown).toBe("Unimed … Odonto");
-    expect(long2.shown).toBe("Unimed … Medico");
-    expect(long1.full).toBe("Unimed Seguros Saude Planos Odonto");
+    expect(long1.shown).toBe("Bemcuidar … Odonto");
+    expect(long2.shown).toBe("Bemcuidar … Medico");
+    expect(long1.full).toBe("Bemcuidar Seguros Saude Planos Odonto");
     expect(short).toEqual({ shown: "Padaria", full: "Padaria" });
   });
 });
