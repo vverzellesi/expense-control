@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({ default: {
   origin: { findMany: vi.fn(async () => [{ name: "Lua", id: "c", billingCycleDay: 4, dueDateDay: 10 }]) },
   recurringExpense: { findMany: vi.fn(async () => []) },
   pluggyAccountLink: { findMany: vi.fn(async () => []) },
-  transaction: { findMany: vi.fn(async () => [{
+  transaction: { groupBy: vi.fn(async () => []), findMany: vi.fn(async () => [{
     id: "t", type: "EXPENSE", origin: "Lua", date: new Date("2026-12-06T12:00Z"),
     description: "Loja", amount: -7.11, updatedAt: new Date("2026-12-07T12:00Z"),
   }]) },

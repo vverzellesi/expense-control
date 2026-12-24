@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadStatements, readBank } from "./data";
+import { loadCardLines, loadStatements, rankByUsage, readBank } from "./data";
 import type { AuthContext } from "@/lib/auth-utils";
 
-const { links, runs, transactions, origins } = vi.hoisted(() => ({
+const { links, runs, transactions, origins, groupBy } = vi.hoisted(() => ({
   links: vi.fn(), runs: vi.fn(() => [] as unknown[]), transactions: vi.fn(), origins: vi.fn(),
+  groupBy: vi.fn(async (_args: { _sum?: unknown }) => [] as unknown[]),
 }));
 const sync = new Date("2025-05-20T12:00:00Z");
 vi.mock("@/lib/db", () => ({ default: {
   pluggyAccountLink: { findMany: () => [{ id: "a", originId: "card", accountType: "CREDIT", lastSuccessfulSyncAt: sync }] },
   pluggySyncRun: { findMany: runs },
-  transaction: { findMany: transactions },
+  transaction: { findMany: transactions, groupBy },
   recurringExpense: { findMany: () => [] },
   origin: { findMany: origins },
   settings: { findMany: () => [{ key: "card-cycle:personal:card", value: JSON.stringify({
@@ -74,5 +75,59 @@ it("prioriza a fatura emitida e descarta a parcela local adiantada pelo novo cor
   } finally {
     vi.useRealTimers();
     runs.mockReset();
+  }
+});
+
+describe("cartão em uso", () => {
+  const usage = (recentCents: number, lastMovement: string | null, connected = false) =>
+    ({ recentCents, lastMovement, connected });
+  const cards = ["Aurora", "Brisa", "Cometa", "Duna"].map(name => ({ id: name, name }));
+
+  it("ordena pelo gasto recente, usa a conta conectada como desempate e recolhe quem não usa há 12 meses", () => {
+    const ranked = rankByUsage(cards, new Map([
+      ["Brisa", usage(5000, "2026-12-20")],
+      ["Cometa", usage(5000, "2026-12-01", true)],
+      ["Duna", usage(0, "2025-11-01")],
+    ]), "2026-12-23");
+    expect(ranked.map(c => [c.name, c.inUse])).toEqual([
+      ["Cometa", true], ["Brisa", true], ["Duna", false], ["Aurora", false],
+    ]);
+  });
+
+  it("mantém em uso quem gastou no ano, mesmo sem gasto nos últimos 90 dias", () => {
+    const ranked = rankByUsage(cards, new Map([["Duna", usage(0, "2026-03-01")]]), "2026-12-23");
+    expect(ranked[0]).toMatchObject({ name: "Duna", inUse: true });
+  });
+});
+
+it("abre a fatura aberta de cada cartão em uso e marca a regra cadastrada para o vencimento", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2025-06-02T12:00:00Z"));
+  try {
+    const ctx = { userId: "u", spaceId: null, ownerFilter: { userId: "u" }, permissions: null };
+    origins.mockResolvedValue([
+      { id: "card", name: "Cartão", billingCycleDay: 16, dueDateDay: 23, creditLimit: 1000 },
+      { id: "velho", name: "Antigo", billingCycleDay: 5, dueDateDay: 12 },
+    ]);
+    groupBy.mockImplementation(async (args) => args._sum
+      ? [{ origin: "Cartão", _sum: { amount: -4 } }]
+      : [{ origin: "Cartão", _max: { date: new Date("2025-06-01T12:00:00Z") } }]);
+    runs.mockReturnValue([]);
+    links.mockResolvedValue([]);
+    transactions.mockResolvedValue([{ id: "tx", userId: "u", spaceId: null, origin: "Cartão", type: "EXPENSE",
+      date: new Date("2025-06-01T12:00:00Z"), updatedAt: new Date("2025-06-01T12:00:00Z"), description: "Mesa", amount: -4 }]);
+    // A vigência de junho vale para o vencimento de junho: fechamento em 7, vencimento em 11.
+    const lines = await loadCardLines(ctx as AuthContext);
+    expect(lines.map(l => [l.name, l.inUse])).toEqual([["Cartão", true], ["Antigo", false]]);
+    expect(lines[0].bill).toEqual({ period: { year: 2025, month: 6 }, status: "open", source: "estimate",
+      totalCents: 400, closingDate: "2025-06-07", dueDate: "2025-06-11" });
+    expect(lines[1].bill).toBeNull();
+    const data = await loadStatements(ctx as AuthContext, null, null, null);
+    expect(data).toMatchObject({ origin: "Cartão", period: { year: 2025, month: 6 }, ruleRegistered: true });
+    expect((await loadStatements(ctx as AuthContext, 2025, 5, null))?.ruleRegistered).toBe(false);
+  } finally {
+    vi.useRealTimers();
+    groupBy.mockReset();
+    transactions.mockReset();
   }
 });

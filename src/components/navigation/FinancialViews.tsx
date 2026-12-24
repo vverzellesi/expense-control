@@ -24,10 +24,13 @@ export function FinancialViews() {
       {views.map(([href, label]) => {
         const active = path === href;
         const period = !valid || (future && href !== "/bills") ? today : { month, year };
+        // No mês corrente, Faturas abre a fatura aberta, que pode vencer no mês seguinte.
+        const current = period.month === today.month && period.year === today.year;
+        const target = href === "/bills" && current ? href : href + "?month=" + period.month + "&year=" + period.year;
         return (
           <Link
             key={href}
-            href={active ? path + (params.toString() ? "?" + params.toString() : "") : href + "?month=" + period.month + "&year=" + period.year}
+            href={active ? path + (params.toString() ? "?" + params.toString() : "") : target}
             prefetch={false}
             aria-current={active ? "page" : undefined}
             className={cn(

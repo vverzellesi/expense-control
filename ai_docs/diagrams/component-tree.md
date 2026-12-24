@@ -75,11 +75,6 @@ flowchart TB
         MEX --> IDC["InvestmentDashboardCard"]
     end
 
-    subgraph CARDS["Cartões"]
-        CTP["CartoesPage"]
-        CTP --> CHS["CardHealthSection: endividamento e nota dos cartões"]
-    end
-
     subgraph TRANS["Transactions"]
         TP["TransactionsPage"]
         TP --> PPK["PeriodPicker"]
@@ -178,17 +173,24 @@ flowchart TB
 
     subgraph BILLS["Bills"]
         BP["BillsPage"]
+        BP --> CO["CardsOverview · cartões em uso e Outros cartões"]
         BP --> SV["StatementView"]
         SV --> BC["BillComposition · tipos e parcelas"]
-        SV --> BI["BillItems · por tipo ou categoria"]
+        SV --> BI["BillItems · por tipo ou categoria, 8 por grupo"]
         BI --> DP
         SV --> EP["EndingPurchases · parcelas encerradas"]
         SV --> BF["BillForecast · próximos vencimentos"]
-        SV --> PDF["StatementDocumentSummary · leitura local"]
+        BP --> MAC["MoreAboutCards · recolhido"]
+        MAC --> CHS["CardHealthSection: endividamento e nota dos cartões"]
+        MAC --> CR["CardRates · taxas"]
+        BP --> PDF["StatementDocumentSummary · leitura local, recolhida"]
     end
 
     subgraph CASH["Fluxo de caixa (/caixa)"]
         CP["CashFlowPage"] --> CF["CashFlow"]
+        CF --> CFS["Summary · diferença, entrou e saiu"]
+        CF --> CFM["Movements · por dia ou maiores valores"]
+        CF --> CFC["Checks · fora dos totais, diferença com o gasto, contas sem extrato"]
         CF --> DP
     end
 
@@ -235,7 +237,7 @@ Os destinos ficam em `src/components/navigation/destinations.ts`. Cada um lista 
 | Explorar gastos | `/gastos` | `/reports`, aberta por "Outros relatórios" no fim da tela |
 | Transações | `/transactions` | |
 | Compromissos | `/compromissos` | `/recurring` e `/installments`, abertas por Gerenciar |
-| Cartões e faturas | `/cartoes` | `/bills` |
+| Faturas | `/bills` | `/cartoes`, que redireciona para `/bills` |
 | Planejamento | `/projection` | `/simulador` |
 | Investimentos | `/investments` | |
 | Configurações | `/settings` | `/categories`, `/import`, `/trash` |

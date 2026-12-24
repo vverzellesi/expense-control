@@ -182,10 +182,10 @@ export function buildCashFlow(input: CashInput) {
     unsignedCents: Math.round(Math.abs(amount) * 100),
     note:
       type === "TRANSFER"
-        ? "Registro sem sentido ou liquidação comprovados"
+        ? "Transferência registrada à mão, sem confirmação do banco"
         : line.date > (period.through ?? "")
-          ? "Registro futuro, sem liquidação"
-          : "Registro sem confirmação no extrato",
+          ? "Registrado para uma data futura"
+          : "Registrado à mão, sem confirmação do banco",
   }));
   const transfers = new Map<string, Movement[]>();
   const seenTransactions = new Set<string>();
@@ -224,10 +224,10 @@ export function buildCashFlow(input: CashInput) {
         cents: null,
         unsignedCents: valid ? amount : null,
         note: !brl
-          ? "Sem conversão para reais"
+          ? "Em outra moeda, sem valor em reais"
           : row.disposition === "before_cutoff"
             ? "Anterior ao início do extrato"
-            : "Registro bancário a conferir",
+            : "Dados incompletos do banco",
       });
       continue;
     }
@@ -262,11 +262,11 @@ export function buildCashFlow(input: CashInput) {
         : provisional
           ? "Aguardando confirmação do banco"
           : ledgerReview
-            ? "Confirmado pelo banco, vínculo com o orçamento a conferir"
+            ? "Confirmado pelo banco. Falta conferir se já está no gasto do mês"
             : row.reasonCode === "bill_payment_debit"
-              ? "Débito de fatura excluído do consumo"
+              ? "Fica fora do gasto do mês para a compra não contar duas vezes"
               : row.disposition === "excluded"
-                ? "Fora do consumo, incluído no extrato"
+                ? "Fica fora do gasto do mês, mas conta no que saiu ou entrou"
                 : null,
     };
     if (provisional) {

@@ -69,12 +69,11 @@ export const primaryDestinations: Destination[] = [
   },
   {
     key: "cards",
-    name: "Cartões e faturas",
+    name: "Faturas",
     icon: CreditCard,
-    pages: [
-      { name: "Cartões", href: "/cartoes" },
-      { name: "Faturas", href: "/bills" },
-    ],
+    // Saúde e taxas dos cartões ficam em Faturas. /cartoes redireciona para cá.
+    pages: [{ name: "Faturas", href: "/bills" }],
+    alsoActiveOn: ["/cartoes"],
   },
 ];
 

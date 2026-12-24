@@ -2,17 +2,22 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
-import { DetailPanel, EmptyState, List, ListRow, Money, monthName } from "@/components/common";
+import { ChevronRight } from "lucide-react";
+import { DetailPanel, EmptyState, List, ListRow, Money, SegmentedControl, monthName } from "@/components/common";
 import { Block } from "@/components/month-overview/parts";
 import { monthQuery } from "@/components/month-overview/view";
 import { selectCashFlow, type CashFlowData, type Movement, type Review } from "@/lib/cash-flow";
+import { dayHeading, groupByDay, largestFirst, statementCoverage, withoutStatement } from "@/lib/cash-flow-view";
+import { merchantLabel } from "@/lib/merchant-display";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 type Row = Movement | Review;
 type Panel = { title: string; body: ReactNode };
+type Order = "recent" | "largest";
 const muted = "text-sm leading-5 text-muted-foreground";
 const jump = "inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline";
+const disclosure =
+  "flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-3 rounded-sm text-left text-sm font-medium hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden";
 const kinds = {
   bill: "Pagamento de fatura",
   transfer: "Transferência",
@@ -20,17 +25,23 @@ const kinds = {
   withdrawal: "Resgate",
   other: "Movimento bancário",
 };
+const ORDERS = [
+  { value: "recent", label: "Mais recentes" },
+  { value: "largest", label: "Maiores valores" },
+] as const;
 
 function Amount({ row }: { row: Row }) {
-  if (row.cents === null) return row.unsignedCents === null ? "A conferir" : <Money value={row.unsignedCents / 100} />;
+  if (row.cents === null) return row.unsignedCents === null ? "Sem valor em reais" : <Money value={row.unsignedCents / 100} />;
   return <Money value={row.cents / 100} sign="always" className={row.cents > 0 ? "text-primary" : ""} />;
 }
 
 function Detail({ row }: { row: Row }) {
   const bill = row.cents !== null && row.bill;
+  const label = merchantLabel(row.description);
   return (
     <div className="space-y-2 border-t py-3 [overflow-wrap:anywhere]">
-      <p className="font-medium">{row.description}</p>
+      <p className="font-medium">{label}</p>
+      {label !== row.description && <p className={muted}>No extrato: {row.description}</p>}
       <p className={muted}>
         {formatDate(row.date)} · {row.account}
       </p>
@@ -42,28 +53,26 @@ function Detail({ row }: { row: Row }) {
       {row.cents !== null && row.kind === "transfer" && (
         <p className={muted}>
           {row.counterpart
-            ? `Outra ponta em ${row.counterpart}.`
-            : "Outra ponta não identificada neste período. O movimento permanece no caixa."}
+            ? `A outra ponta está em ${row.counterpart}.`
+            : "A outra conta não apareceu neste período. O valor continua em entrou ou saiu."}
         </p>
       )}
       {row.cents !== null && row.kind === "bill" && (
-        <p className={muted}>
-          As compras entram no calendário nas datas registradas. Só o débito na conta entra no caixa.
-        </p>
+        <p className={muted}>As compras contam no gasto do mês em que foram feitas. Aqui entra só o pagamento.</p>
       )}
       {bill ? (
         <>
           <p className={muted}>
             {bill.confirmed
-              ? "Fatura vinculada ao lançamento."
-              : "Cartão provável pelo crédito correspondente. Confira as compras no mês do pagamento. O vencimento não foi confirmado."}
+              ? "Fatura ligada a este pagamento."
+              : "Cartão provável, pelo crédito do mesmo valor. O vencimento não foi confirmado."}
           </p>
           <Link
             prefetch={false}
             className={jump}
             href={`/bills?${monthQuery(bill)}&origin=${encodeURIComponent(bill.origin)}`}
           >
-            Conferir fatura e compras · {bill.origin} · {monthName(bill)} de {bill.year} →
+            Ver fatura · {bill.origin} · {monthName(bill)} de {bill.year} →
           </Link>
           {bill.purchases?.length ? (
             <div>
@@ -74,7 +83,7 @@ function Detail({ row }: { row: Row }) {
                   return (
                     <ListRow
                       key={index}
-                      title={item.description}
+                      title={merchantLabel(item.description)}
                       description={formatDate(item.date) + " · Ver calendário de " + monthName({ month })}
                       value={<Money value={item.cents / 100} />}
                       href={`/dashboard?${monthQuery({ year, month })}`}
@@ -86,37 +95,64 @@ function Detail({ row }: { row: Row }) {
           ) : null}
         </>
       ) : (
-        row.cents !== null && row.kind === "bill" && <p className={muted}>Sem vínculo inequívoco com um cartão.</p>
+        row.cents !== null && row.kind === "bill" && <p className={muted}>Não foi possível saber de qual cartão.</p>
       )}
     </div>
   );
 }
 
-function Rows({ rows, open }: { rows: Row[]; open: (panel: Panel) => void }) {
+function rowLabel(row: Row) {
+  if (row.cents === null) return row.note;
+  if (row.kind === "transfer") return row.counterpart ? "Entre suas contas" : kinds.transfer;
+  return row.kind === "other" ? null : kinds[row.kind];
+}
+
+function Rows({ rows, open, withDate }: { rows: Row[]; open: (panel: Panel) => void; withDate?: boolean }) {
   return (
     <List>
-      {rows.map((row, index) => {
-        const label =
-          row.cents === null
-            ? row.note
-            : row.kind === "transfer"
-              ? row.counterpart
-                ? "Entre contas"
-                : "Outra ponta a conferir"
-              : row.kind === "other"
-                ? row.note
-                : kinds[row.kind];
-        return (
-          <ListRow
-            key={index}
-            title={row.description}
-            description={[formatDate(row.date).slice(0, 5), row.account, label].filter(Boolean).join(" · ")}
-            value={<Amount row={row} />}
-            onClick={() => open({ title: "Detalhe do lançamento", body: <Detail row={row} /> })}
-          />
-        );
-      })}
+      {rows.map((row, index) => (
+        <ListRow
+          key={index}
+          title={merchantLabel(row.description)}
+          description={[withDate && formatDate(row.date).slice(0, 5), row.account, rowLabel(row)].filter(Boolean).join(" · ")}
+          value={<Amount row={row} />}
+          onClick={() => open({ title: "Detalhe do lançamento", body: <Detail row={row} /> })}
+        />
+      ))}
     </List>
+  );
+}
+
+function Movements({ data, open }: { data: CashFlowData; open: (panel: Panel) => void }) {
+  const [order, setOrder] = useState<Order>("recent");
+  const { movements, pending } = data;
+  if (!movements.length && !pending.length) return null;
+  return (
+    <Block title="Movimentos">
+      {movements.length > 1 && (
+        <SegmentedControl label="Ordem dos movimentos" options={ORDERS} value={order} onChange={setOrder} className="mb-3" />
+      )}
+      {order === "largest" ? (
+        <Rows rows={largestFirst(movements)} open={open} withDate />
+      ) : (
+        <>
+          {pending.length > 0 && (
+            <section aria-label="Aguardando o banco" className="mb-4">
+              <h3 className="pb-1 pt-2 text-xs font-medium text-muted-foreground">Aguardando o banco · fora dos totais</h3>
+              <Rows rows={[...pending].reverse()} open={open} withDate />
+            </section>
+          )}
+          {groupByDay(movements).map((day) => (
+            <section key={day.date} aria-label={dayHeading(day.date)} className="mb-4">
+              <h3 className="pb-1 pt-2 text-xs font-medium text-muted-foreground first-letter:uppercase">
+                {dayHeading(day.date)}
+              </h3>
+              <Rows rows={day.rows} open={open} />
+            </section>
+          ))}
+        </>
+      )}
+    </Block>
   );
 }
 
@@ -124,30 +160,30 @@ function Explanation({ data }: { data: CashFlowData }) {
   const { comparison: c, totals, calendar, period } = data;
   if (!c || !totals || !calendar) return null;
   const adjustments: [string, number][] = [
-    ["Retirar compras líquidas no crédito", -c.cardCents],
-    ["Retirar pendências fora do cartão", -c.pendingCents],
-    ["Somar pagamentos de faturas", c.billCents],
-    ["Somar aplicações", c.depositCents],
-    ["Somar transferências de saída", c.transferCents],
-    ["Restante a conferir", c.residualCents],
+    ["Menos compras no cartão de crédito", -c.cardCents],
+    ["Menos gastos ainda não confirmados", -c.pendingCents],
+    ["Mais faturas pagas", c.billCents],
+    ["Mais aplicações", c.depositCents],
+    ["Mais transferências enviadas", c.transferCents],
+    ["Outras diferenças", c.residualCents],
   ];
   return (
     <>
       <p className={muted}>
-        O calendário considera a data registrada. As saídas consideram os débitos confirmados nas contas com extrato.
+        O gasto do mês conta cada compra na data em que foi feita. O que saiu das contas conta o dinheiro que deixou as
+        contas com extrato: as compras no crédito saem só quando a fatura é paga.
       </p>
       {calendar.some((row) => row.pending) && (
-        <p className="mt-2 text-sm text-warning">
-          O gasto inclui {formatCurrency(c.budgetPendingCents / 100)} pendentes no orçamento. Os provisórios no cartão
-          já estão no crédito líquido.
+        <p className={cn(muted, "mt-2")}>
+          O gasto do mês inclui {formatCurrency(c.budgetPendingCents / 100)} ainda não confirmados pelo banco.
         </p>
       )}
       <dl className="my-4 rounded-lg bg-muted px-4">
         {(
           [
-            ["Gasto do calendário", c.spendingCents],
+            ["Gasto do mês", c.spendingCents],
             ...adjustments.filter(([, cents]) => cents !== 0),
-            ["Saídas das contas", totals.outflowCents],
+            ["Saiu das contas", totals.outflowCents],
           ] as [string, number][]
         ).map(([label, cents]) => (
           <div
@@ -163,21 +199,21 @@ function Explanation({ data }: { data: CashFlowData }) {
       </dl>
       {c.residualCents !== 0 && (
         <p className={muted}>
-          O restante pode incluir datas diferentes, juros, registros sem extrato ou débitos sem identificação.
+          Outras diferenças podem vir de datas diferentes, juros, lançamentos sem extrato ou débitos sem identificação.
         </p>
       )}
       <Link prefetch={false} className={jump} href={`/dashboard?${monthQuery(period)}`}>
-        Ver mês calendário · {monthName(period)} de {period.year} →
+        Ver o mês no calendário · {monthName(period)} de {period.year} →
       </Link>
-      <h3 className="section-title my-2">Composição do gasto</h3>
+      <h3 className="section-title my-2">Compras que formam o gasto</h3>
       {calendar.map((row, index) => (
         <div key={index} className="flex items-center justify-between gap-3 border-t py-2">
           <div className="min-w-0 [overflow-wrap:anywhere]">
-            <p>{row.description}</p>
+            <p>{merchantLabel(row.description)}</p>
             <p className="text-xs text-muted-foreground">
               {formatDate(row.date)} · {row.origin}
               {row.card && " · Crédito"}
-              {row.pending && " · Pendente"}
+              {row.pending && " · Não confirmado"}
             </p>
           </div>
           <Money value={row.cents / 100} />
@@ -188,151 +224,131 @@ function Explanation({ data }: { data: CashFlowData }) {
 }
 
 function Summary({ data, open }: { data: CashFlowData; open: (panel: Panel) => void }) {
-  const { totals, movements, accounts, comparison } = data;
+  const { totals, movements, accounts, period } = data;
   if (!totals)
     return (
       <EmptyState
         className="my-5 border-y py-6"
         title="Sem extrato confirmado no período"
-        description="A variação fica indisponível até haver movimentações confirmadas nesta seleção."
+        description="Entrou e saiu aparecem quando houver movimentos confirmados pelo banco nesta seleção."
       />
     );
   const names = new Set(accounts.map((account) => account.name));
   const internal = movements.filter((row) => row.counterpart && names.has(row.counterpart));
   const neutralized = new Set(internal);
   const neutral = internal.reduce((sum, row) => sum + Math.max(0, row.cents), 0);
-  const max = Math.max(1, totals.inflowCents, totals.outflowCents);
-  const bars = [
-    { label: "Entradas", name: "Entrou", cents: totals.inflowCents, credit: true },
-    { label: "Saídas", name: "Saiu", cents: totals.outflowCents, credit: false },
-  ];
-  const difference = comparison?.differenceCents ?? 0;
+  const coverage = statementCoverage(accounts, period);
   const show = (title: string, rows: Movement[]) =>
     open({
       title,
       body: rows.length ? (
         rows.map((row, index) => <Detail row={row} key={index} />)
       ) : (
-        <p className={muted}>Sem movimentos nesta composição.</p>
+        <p className={muted}>Sem movimentos.</p>
       ),
     });
+  const sides = [
+    { label: "Entrou", cents: totals.inflowCents, credit: true },
+    { label: "Saiu", cents: totals.outflowCents, credit: false },
+  ];
   return (
-    <>
-      <section
-        aria-label="Resumo do caixa"
-        className="grid items-center gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_1.5fr] lg:gap-14 lg:py-8"
-      >
-        <div className="min-w-0">
-          <button type="button" className="max-w-full text-left" onClick={() => show("Variação nas contas", movements)}>
-            <span className="flex items-center gap-1 text-muted-foreground">
-              Variação nas contas <ChevronRight size={16} />
-            </span>
-            <Money
-              value={totals.changeCents / 100}
-              size={Math.abs(totals.changeCents) >= 10000000 ? "detail" : "hero"}
-            />
-          </button>
-          <p className={cn(muted, "mb-4 mt-2")}>Entradas menos saídas no período. O saldo inicial não está incluído.</p>
-          {bars.map(({ label, cents, credit }) => (
-            <button
-              key={label}
-              type="button"
-              className="row-interactive flex min-h-11 w-full items-center justify-between gap-2 border-t text-left"
-              onClick={() =>
-                show(
-                  label,
-                  movements.filter((row) => !neutralized.has(row) && row.cents > 0 === credit)
-                )
-              }
-            >
-              {label}
-              <span className="flex items-center gap-1 font-medium">
-                <Money value={(credit ? cents : -cents) / 100} className={credit ? "text-primary" : ""} />
-                <ChevronRight size={16} className="text-muted-foreground" />
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="min-w-0 space-y-5">
-          {bars.map(({ name, cents, credit }) => (
-            <div key={name}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                {name} <Money value={cents / 100} className="font-medium" />
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                <div
-                  className={cn("h-full rounded-full", credit ? "bg-primary" : "bg-muted-foreground")}
-                  style={{ width: (100 * cents) / max + "%" }}
-                />
-              </div>
-            </div>
-          ))}
-          {neutral > 0 && (
-            <p className={muted}>
-              {formatCurrency(neutral / 100)} entre contas selecionadas. As duas pontas se anulam e aparecem no detalhe.
-            </p>
-          )}
-          {movements.some((row) => row.kind === "transfer" && !neutralized.has(row)) && (
-            <p className={muted}>Transferências sem a outra ponta na seleção permanecem nas entradas ou saídas.</p>
-          )}
-        </div>
-      </section>
-      {comparison && (
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-3 rounded-lg bg-primary-soft p-4 text-left text-primary hover:bg-primary/10"
-          onClick={() => open({ title: "Gasto e saídas", body: <Explanation data={data} /> })}
-        >
-          <span>
-            <span className="block font-semibold">
-              {difference === 0
-                ? "Por que gasto e saídas coincidem?"
-                : `Por que saíram ${formatCurrency(Math.abs(difference) / 100)} a ${difference < 0 ? "menos" : "mais"} do que gastei?`}
-            </span>
-            <span className="mt-1 block text-sm">
-              Crédito líquido de {formatCurrency(comparison.cardCents / 100)} e pagamentos de faturas de{" "}
-              {formatCurrency(comparison.billCents / 100)}.
-              {comparison.residualCents !== 0 &&
-                ` Restam ${formatCurrency(Math.abs(comparison.residualCents) / 100)} a conferir.`}
-            </span>
+    <section aria-label="Resumo do caixa" className="grid items-end gap-x-14 gap-y-4 py-6 md:grid-cols-2 lg:py-8">
+      <div className="min-w-0">
+        <button type="button" className="max-w-full text-left" onClick={() => show("Todos os movimentos", movements)}>
+          <span className="flex items-center gap-1 text-muted-foreground">
+            Diferença no período <ChevronRight size={16} aria-hidden="true" />
           </span>
-          <ArrowRight className="shrink-0" size={20} />
+          <Money value={totals.changeCents / 100} size={Math.abs(totals.changeCents) >= 10000000 ? "detail" : "hero"} />
         </button>
+        <p className={cn(muted, "mt-2")}>Entrou menos saiu. O saldo que já estava nas contas não entra.</p>
+      </div>
+      <div className="min-w-0">
+        {sides.map(({ label, cents, credit }) => (
+          <button
+            key={label}
+            type="button"
+            className="row-interactive flex min-h-11 w-full items-center justify-between gap-2 border-t text-left"
+            onClick={() =>
+              show(
+                label,
+                movements.filter((row) => !neutralized.has(row) && row.cents > 0 === credit)
+              )
+            }
+          >
+            {label}
+            <span className="flex items-center gap-1 font-medium">
+              <Money value={(credit ? cents : -cents) / 100} className={credit ? "text-primary" : ""} />
+              <ChevronRight size={16} className="text-muted-foreground" aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+        {neutral > 0 && (
+          <p className={cn(muted, "border-t pt-2")}>
+            {formatCurrency(neutral / 100)} passaram entre as suas contas e ficam fora de entrou e saiu.
+          </p>
+        )}
+      </div>
+      {coverage.length > 0 && (
+        <p className={cn(muted, "md:col-span-2")}>Extrato do banco: {coverage.join(" · ")}.</p>
       )}
-    </>
+    </section>
   );
 }
 
-function Coverage({ accounts }: Pick<CashFlowData, "accounts">) {
+function Disclosure({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   return (
-    <Block title="Cobertura do extrato">
-      <p className={cn(muted, "mb-3")}>
-        Só entram os movimentos confirmados pelo banco. As origens com PJ, CNPJ ou pessoa jurídica no nome aparecem em
-        PJ. As demais ficam em PF.
-      </p>
-      {!accounts.length && <p className={muted}>Sem extrato nesta seleção.</p>}
-      {accounts.map((account) => (
-        <div key={account.name} className="space-y-1 border-t py-3 [overflow-wrap:anywhere]">
-          <p className="font-medium">
-            {account.name} · {account.group.toUpperCase()}
+    <details className="group/more border-t">
+      <summary className={disclosure}>
+        {summary}
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/more:rotate-90" aria-hidden="true" />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  );
+}
+
+function Checks({ data, open }: { data: CashFlowData; open: (panel: Panel) => void }) {
+  const { review, comparison, accounts } = data;
+  const missing = withoutStatement(accounts);
+  if (!review.length && !comparison && !missing.length) return null;
+  const difference = comparison?.differenceCents ?? 0;
+  return (
+    <section aria-label="Para conferir" className="mt-4 border-b">
+      {comparison && (
+        <button
+          type="button"
+          className={cn(disclosure, "border-t")}
+          onClick={() => open({ title: "O que saiu e o gasto do mês", body: <Explanation data={data} /> })}
+        >
+          {difference === 0
+            ? "Por que o que saiu é igual ao que gastei?"
+            : `Por que saíram ${formatCurrency(Math.abs(difference) / 100)} a ${difference < 0 ? "menos" : "mais"} do que gastei?`}
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      )}
+      {review.length > 0 && (
+        <Disclosure summary={`${review.length} ${review.length === 1 ? "lançamento fora" : "lançamentos fora"} dos totais`}>
+          <p className={cn(muted, "mb-3")}>
+            Registrados à mão ou com dados incompletos, sem confirmação do banco. Não entram em entrou e saiu.
           </p>
-          <p className={account.coverage === "synced" ? "text-primary" : "text-warning"}>
-            {account.coverage === "synced"
-              ? "Período sincronizado"
-              : account.coverage === "partial"
-                ? "Cobertura parcial"
-                : "Sem extrato confirmado"}
+          <Rows rows={[...review].reverse()} open={open} withDate />
+        </Disclosure>
+      )}
+      {missing.length > 0 && (
+        <Disclosure summary={`${missing.length} ${missing.length === 1 ? "conta sem extrato" : "contas sem extrato"}`}>
+          <p className={cn(muted, "mb-2")}>
+            Contas sem movimento do banco neste período. As origens com PJ, CNPJ ou pessoa jurídica no nome contam como PJ.
           </p>
-          {account.from && (
-            <p className={muted}>
-              Pluggy desde {formatDate(account.from)} ·{" "}
-              {account.updated ? `Última atualização em ${formatDate(account.updated)}` : "Sem atualização confirmada"}
-            </p>
-          )}
-          {account.reconnected && <p className={muted}>Conta reconectada. Pode haver lacunas no histórico.</p>}
-        </div>
-      ))}
-    </Block>
+          <ul className="text-sm">
+            {missing.map((account) => (
+              <li key={account.name} className="border-t py-2 [overflow-wrap:anywhere]">
+                {account.name} · {account.group.toUpperCase()}
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+    </section>
   );
 }
 
@@ -356,7 +372,7 @@ export function CashFlow({ data, filter, onFilter, picker }: Props) {
             {period.through
               ? `01 a ${period.through.slice(-2)} de ${monthName(period)} de ${period.year}`
               : "Mês futuro"}{" "}
-            · Movimentos confirmados
+            · Movimentos confirmados pelo banco
           </p>
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-x-5 gap-y-2">
@@ -379,46 +395,21 @@ export function CashFlow({ data, filter, onFilter, picker }: Props) {
           {picker}
         </div>
       </header>
-      {data.shared && (
-        <p className={cn(muted, "mt-4")}>
-          Extratos pessoais ficam fora dos espaços compartilhados. Só aparecem registros que você pode consultar.
-        </p>
-      )}
-      {totals && filter === "all" && !accounts.some((account) => account.group === "pj") && (
-        <p className="mt-4 text-sm text-warning">Sem extrato identificado para PJ nesta seleção.</p>
-      )}
-      {totals && accounts.some((account) => account.coverage !== "synced") && (
-        <p className="mt-4 text-sm font-medium text-warning">
-          Cobertura parcial · A variação considera apenas o extrato disponível.
-        </p>
-      )}
-      <Summary data={selection} open={setPanel} />
-      <div className="grid gap-7 py-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
-        <div className="min-w-0 space-y-7">
-          {totals && (
-            <Block title="Movimentações do extrato">
-              <Rows rows={movements} open={setPanel} />
-            </Block>
-          )}
-          {pending.length > 0 && (
-            <Block title="Aguardando confirmação">
-              <p className={cn(muted, "mb-3")}>Movimentos provisórios ou futuros, fora da variação.</p>
-              <Rows rows={pending} open={setPanel} />
-            </Block>
-          )}
-          {review.length > 0 && (
-            <Block title="A conferir">
-              <p className={cn(muted, "mb-3")}>
-                Valores registrados sem liquidação comprovada ou com dados incompletos. Ficam fora da variação.
-              </p>
-              <Rows rows={review} open={setPanel} />
-            </Block>
-          )}
-          {!movements.length && !review.length && !pending.length && (
-            <p className={muted}>Nenhum lançamento nesta seleção.</p>
-          )}
-        </div>
-        <Coverage accounts={accounts} />
+      <div className="max-w-3xl">
+        {data.shared && (
+          <p className={cn(muted, "mt-4")}>
+            Extratos pessoais ficam fora dos espaços compartilhados. Só aparecem registros que você pode consultar.
+          </p>
+        )}
+        <Summary data={selection} open={setPanel} />
+        {totals && filter === "all" && !accounts.some((account) => account.group === "pj") && (
+          <p className={cn(muted, "mb-4")}>Nenhuma conta PJ nesta seleção.</p>
+        )}
+        <Movements key={filter} data={selection} open={setPanel} />
+        {!movements.length && !review.length && !pending.length && (
+          <p className={muted}>Nenhum lançamento nesta seleção.</p>
+        )}
+        <Checks data={selection} open={setPanel} />
       </div>
       <DetailPanel title={panel?.title ?? ""} open={!!panel} onOpenChange={(value) => !value && setPanel(null)}>
         {panel?.body}

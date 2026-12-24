@@ -45,4 +45,30 @@ export interface CardStatementsResponse {
   statement: CardStatement | null;
   reason: "missing" | "unverified" | "no_cards" | null;
   shared: boolean;
+  /** Mês do vencimento consultado. Sem mês na consulta, o da fatura aberta. */
+  period?: { month: number; year: number };
+  /** Há regra de ciclo cadastrada com vigência para este vencimento. */
+  ruleRegistered?: boolean;
+}
+
+export interface CardRates {
+  rotativoRateMonth: number | null;
+  parcelamentoRate: number | null;
+  cetAnual: number | null;
+}
+
+/** Linha do topo de Faturas. Cartões fora de uso vêm sem fatura. */
+export interface CardLine {
+  name: string;
+  inUse: boolean;
+  creditLimit: number | null;
+  rates: CardRates;
+  bill: {
+    period: { month: number; year: number };
+    status: CardStatement["status"] | null;
+    source: CardStatement["source"] | null;
+    totalCents: number | null;
+    closingDate: string | null;
+    dueDate: string | null;
+  } | null;
 }

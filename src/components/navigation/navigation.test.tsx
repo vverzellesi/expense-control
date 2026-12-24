@@ -38,7 +38,7 @@ import { ManageMenu } from "@/components/commitments/ManageMenu";
 
 // /reports é aberta por /gastos, e o teste daquela tela cobre o link.
 const ALL_ROUTES = [
-  "/dashboard", "/gastos", "/transactions", "/compromissos", "/recurring", "/installments", "/cartoes", "/bills",
+  "/dashboard", "/gastos", "/transactions", "/compromissos", "/recurring", "/installments", "/bills",
   "/projection", "/simulador", "/investments", "/settings", "/categories", "/import", "/trash",
 ];
 
@@ -92,7 +92,7 @@ describe("menu lateral", () => {
   it("mostra os destinos na ordem combinada", async () => {
     await renderNavigation();
     expect(within(desktopNav()).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Visão do mês", "Explorar gastos", "Transações", "Compromissos", "Cartões e faturas",
+      "Visão do mês", "Explorar gastos", "Transações", "Compromissos", "Faturas",
       "Planejamento", "Investimentos",
     ]);
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute("href", "/settings");
@@ -100,10 +100,15 @@ describe("menu lateral", () => {
     expect(screen.getByText("convites pendentes")).toBeInTheDocument();
   });
 
-  it("marca o destino atual também nas telas que ele reúne", async () => {
-    state.pathname = "/bills";
-    await renderNavigation();
-    expect(within(desktopNav()).getByRole("link", { current: "page" })).toHaveTextContent("Cartões e faturas");
+  it("Faturas abre /bills e continua marcado para quem chega pelo endereço antigo de Cartões", async () => {
+    for (const pathname of ["/bills", "/cartoes"]) {
+      state.pathname = pathname;
+      const { unmount } = await renderNavigation();
+      const current = within(desktopNav()).getByRole("link", { current: "page" });
+      expect(current).toHaveTextContent("Faturas");
+      expect(current).toHaveAttribute("href", "/bills");
+      unmount();
+    }
   });
 
   it("mantém Explorar gastos marcado em Outros relatórios", async () => {
@@ -141,7 +146,7 @@ describe("todas as rotas continuam acessíveis", () => {
   it("no computador, pelo menu e pela navegação de cada destino", async () => {
     await renderNavigation();
     const found = new Set<string | null>([...hrefs(desktopNav()), "/settings", ...(await manageRoutes())]);
-    for (const pathname of ["/cartoes", "/projection", "/settings"]) {
+    for (const pathname of ["/projection", "/settings"]) {
       state.pathname = pathname;
       const { container, unmount } = render(<SectionNav />);
       hrefs(container).forEach((href) => found.add(href));
