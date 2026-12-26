@@ -64,8 +64,12 @@ async function fetchExplore(query: ExploreQuery, signal?: AbortSignal): Promise<
 }
 
 export function itemsOf(result: ExploreResult, rows = result.rows): SpendingItem[] {
-  if (result.level !== "transaction") return [];
-  return (rows as ExplorePurchaseRow[])
+  return result.level === "transaction" ? flattenPurchases(rows as ExplorePurchaseRow[]) : [];
+}
+
+/** Um item por lançamento, do mais recente ao mais antigo. */
+export function flattenPurchases(rows: ExplorePurchaseRow[]): SpendingItem[] {
+  return rows
     .flatMap(({ entries, ...purchase }) => entries.map((entry) => ({ ...entry, purchase })))
     .sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
 }

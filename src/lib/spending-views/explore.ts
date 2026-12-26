@@ -201,7 +201,7 @@ function purchaseKeys(purchases: Purchase[]): Map<Purchase, string> {
   return keys;
 }
 
-function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
+export function purchaseRows(entries: SpendingEntry[]): ExplorePurchaseRow[] {
   const total = totalOf(entries);
   const purchases = perTransaction(entries);
   const keys = purchaseKeys(purchases);

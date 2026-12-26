@@ -90,7 +90,6 @@ flowchart TB
 
     subgraph REPORT_API["API Relatorios"]
         RP1["/api/reports/annual GET"]
-        RP2["/api/reports/calendar GET"]
         RP3["/api/reports/category-trends GET"]
         RP4["/api/reports/fixed-variable GET"]
         RP5["/api/reports/installments GET"]
@@ -113,6 +112,7 @@ flowchart TB
         M1["/api/summary GET"]
         M1a["/api/spending/month GET"]
         M1b["/api/spending/explore GET"]
+        M1c["/api/spending/calendar GET"]
         M2["/api/projection GET"]
         M3["/api/simulation/data GET"]
         M4["/api/simulations GET POST"]

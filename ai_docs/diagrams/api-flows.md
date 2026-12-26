@@ -347,7 +347,7 @@ sequenceDiagram
     R->>S: totalOf, totalsByCategory, segmentsOf, refundsOf, billEvidenceOf
 ```
 
-Visão do mês (`/api/spending/month`) e exploração (`/api/spending/explore`) partem do mesmo resultado. `src/lib/spending-views/` guarda o período equivalente (`period.ts`), as permissões do espaço (`access.ts`), os alertas (`alerts.ts`) e a montagem das respostas (`month.ts` e `explore.ts`).
+Visão do mês (`/api/spending/month`), exploração (`/api/spending/explore`) e calendário (`/api/spending/calendar`) partem do mesmo resultado. `src/lib/spending-views/` guarda o período equivalente (`period.ts`), as permissões do espaço (`access.ts`), os alertas (`alerts.ts`) e a montagem das respostas (`month.ts`, `explore.ts` e `daily.ts`).
 
 ## 13. Visões financeiras
 

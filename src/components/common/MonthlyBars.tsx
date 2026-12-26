@@ -21,7 +21,7 @@ export interface MonthlyBarsProps {
 }
 
 /** "8,5 mil", para caber sobre a barra. */
-function compactValue(value: number): string {
+export function compactValue(value: number): string {
   const [scaled, unit] =
     Math.abs(value) >= 999_500 ? [value / 1_000_000, " mi"] : Math.abs(value) >= 1000 ? [value / 1000, " mil"] : [value, ""];
   const digits = unit && Math.abs(scaled) < 9.95 ? 1 : 0;

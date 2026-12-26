@@ -15,7 +15,6 @@ import { InstallmentsTab } from "@/components/reports/InstallmentsTab";
 import { CategoryTrendsTab } from "@/components/reports/CategoryTrendsTab";
 import { SavingsTab } from "@/components/reports/SavingsTab";
 import { FixedVariableTab } from "@/components/reports/FixedVariableTab";
-import { CalendarHeatmapTab } from "@/components/reports/CalendarHeatmapTab";
 import { InvestmentsTab } from "@/components/reports/InvestmentsTab";
 import { NetWorthTab } from "@/components/reports/NetWorthTab";
 import { RecurringGrowthTab } from "@/components/reports/RecurringGrowthTab";
@@ -68,7 +67,6 @@ function OtherReports() {
             <TabsTrigger value="categories">Categorias</TabsTrigger>
             <TabsTrigger value="savings">Economia</TabsTrigger>
             <TabsTrigger value="fixed-variable">Fixos e variáveis</TabsTrigger>
-            <TabsTrigger value="calendar">Calendário</TabsTrigger>
             <TabsTrigger value="investments">Investimentos</TabsTrigger>
             <TabsTrigger value="net-worth">Patrimônio</TabsTrigger>
             <TabsTrigger value="recurring">Recorrentes</TabsTrigger>
@@ -111,10 +109,6 @@ function OtherReports() {
 
         <TabsContent value="fixed-variable">
           <FixedVariableTab filterMonth={filterMonth} filterYear={filterYear} />
-        </TabsContent>
-
-        <TabsContent value="calendar">
-          <CalendarHeatmapTab filterMonth={filterMonth} filterYear={filterYear} />
         </TabsContent>
 
         <TabsContent value="investments">
