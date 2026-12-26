@@ -351,7 +351,7 @@ Fica em `src/components/spending-calendar`, no mesmo endereço, com `display=cal
 | Parâmetro | Efeito |
 |---|---|
 | `origin` | Só uma conta |
-| `everyday=true` | Só o gasto do dia a dia (segmento `current` de `spending.ts`), sem fixos, parcelas antigas e juros |
+| `everyday=true` | Só o gasto do dia a dia (segmento `current` de `spending.ts`), sem fixos, parcelas antigas e juros. Tira também os pagamentos de fixa sem vínculo (`src/lib/spending-views/fixed-payments.ts`) |
 | `day` | Dia aberto, dentro do mês |
 
 Os dados vêm de `/api/spending/calendar` (`src/lib/spending-views/daily.ts`), com o mesmo total de `/api/spending/explore`. As médias dividem pelos dias já passados desde o primeiro lançamento. As cores são quartis dos dias com gasto, contando os três meses anteriores quando o recorte é um mês, para um valor muito alto não apagar os outros. Em 12 meses e ano, cada mês abre o próprio calendário.
