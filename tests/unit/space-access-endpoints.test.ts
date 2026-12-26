@@ -280,6 +280,15 @@ describe("permissões do espaço nos endpoints de leitura", () => {
       }
     );
 
+    it("as fixas de outra pessoa não mudam o dia a dia do calendário", async () => {
+      const query = QUERY + "&everyday=true";
+      const before = await get(calendar, query);
+      for (const table of ["transaction", "installment", "recurringExpense", "billPayment"]) {
+        db[table] = db[table].filter((row) => row.userId !== "ana");
+      }
+      expect(await get(calendar, query)).toEqual(before);
+    });
+
     it("continua vendo as próprias compras, parcelas e recorrentes", async () => {
       expect((await get(cards)).totals.totalAllCards).toBe(spentInDecember(LEO));
       expect((await get(installments)).map((i: Row) => i.id)).toEqual(["compra-leo"]);

@@ -24,7 +24,7 @@ export interface DailyFilters {
   /** Nome normalizado, igual à key dos estabelecimentos em explore.ts. */
   merchant: string | null;
   origin: string | null;
-  /** Só o gasto corrente: sem fixos, parcelas de compras de meses anteriores e custo de dívida. */
+  /** Só o gasto corrente: sem fixos (inclusive os sem vínculo, em fixedPayments), parcelas antigas e custo de dívida. */
   everyday: boolean;
 }
 
@@ -171,7 +171,6 @@ function matching(entries: SpendingEntry[], filters: DailyFilters, except?: Dime
   const active = DIMENSIONS.filter((dimension) => dimension !== except && filters[dimension] !== null);
   return entries.filter(
     (entry) =>
-      (!filters.everyday || entry.segment === "current") &&
       active.every((dimension) => KEYS[dimension](entry) === filters[dimension])
   );
 }
@@ -188,6 +187,8 @@ function optionsOf(entries: SpendingEntry[], filters: DailyFilters, dimension: D
 }
 
 export interface DailyOptions {
+  /** Pagamentos de fixa sem vínculo com o cadastro, que saem do dia a dia. */
+  fixedPayments?: Set<string>;
   period: DateRange;
   filters: DailyFilters;
   /** Data do primeiro lançamento visível, de qualquer tipo. */
@@ -195,8 +196,14 @@ export interface DailyOptions {
   now?: Date;
 }
 
-/** loaded precisa cobrir dailyRange, sem filtros. */
-export function buildDaily(loaded: SpendingEntry[], { period, filters, dataStart, now = new Date() }: DailyOptions): DailyResult {
+/** allEntries precisa cobrir dailyRange, sem filtros. */
+export function buildDaily(
+  allEntries: SpendingEntry[],
+  { period, filters, dataStart, fixedPayments, now = new Date() }: DailyOptions
+): DailyResult {
+  const loaded = filters.everyday
+    ? allEntries.filter(({ segment, transaction }) => segment === "current" && !fixedPayments?.has(transaction.id))
+    : allEntries;
   const window = comparisonWindow(period, now);
   const selected = matching(loaded, filters);
   const { current, future, scheduled } = calendarEntries(selected, period, window);
