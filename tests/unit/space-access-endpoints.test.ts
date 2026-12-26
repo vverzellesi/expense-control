@@ -124,7 +124,7 @@ import { GET as pendingRecurring } from "@/app/api/recurring/pending/route";
 import { GET as recurring } from "@/app/api/recurring/route";
 import { GET as recurringSuggestions } from "@/app/api/recurring/suggestions/route";
 import { GET as annual } from "@/app/api/reports/annual/route";
-import { GET as calendar } from "@/app/api/reports/calendar/route";
+import { GET as calendar } from "@/app/api/spending/calendar/route";
 import { GET as categoryTrends } from "@/app/api/reports/category-trends/route";
 import { GET as fixedVariable } from "@/app/api/reports/fixed-variable/route";
 import { GET as installmentsReport } from "@/app/api/reports/installments/route";
@@ -270,7 +270,7 @@ describe("permissões do espaço nos endpoints de leitura", () => {
         const total: Record<string, () => number> = {
           summary: () => data.summary.expense,
           annual: () => data.months[11].expense,
-          calendar: () => data.days.reduce((sum: number, day: { totalExpense: number }) => sum + day.totalExpense, 0),
+          calendar: () => data.days.reduce((sum: number, day: { total: number }) => sum + day.total, 0),
           origins: () => data.totalExpense,
           topMerchants: () => data.totalExpenses,
           fixedVariable: () => data.currentMonth.total,

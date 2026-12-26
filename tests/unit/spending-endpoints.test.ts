@@ -45,7 +45,7 @@ import { GET as summary } from "@/app/api/summary/route";
 import { GET as annual } from "@/app/api/reports/annual/route";
 import { GET as origins } from "@/app/api/reports/origins/route";
 import { GET as fixedVariable } from "@/app/api/reports/fixed-variable/route";
-import { GET as calendar } from "@/app/api/reports/calendar/route";
+import { GET as calendar } from "@/app/api/spending/calendar/route";
 import { GET as topMerchants } from "@/app/api/reports/top-merchants/route";
 import { GET as categoryTrends } from "@/app/api/reports/category-trends/route";
 import { GET as netWorth } from "@/app/api/reports/net-worth/route";
@@ -96,7 +96,7 @@ async function expectSameTotal(year: number, month: number, expected: number) {
   expect((await get(annual, `year=${year}`)).months[month - 1].expense).toBeCloseTo(expected, 2);
   expect((await get(origins, query)).totalExpense).toBeCloseTo(expected, 2);
   expect((await get(fixedVariable, query)).currentMonth.total).toBeCloseTo(expected, 2);
-  expect(sum((await get(calendar, query)).days, "totalExpense")).toBeCloseTo(expected, 2);
+  expect(sum((await get(calendar, query)).days, "total")).toBeCloseTo(expected, 2);
   expect((await get(topMerchants, query)).totalExpenses).toBeCloseTo(expected, 2);
   expect((await get(netWorth, `year=${year}`)).months[month - 1].expense).toBeCloseTo(expected, 2);
   const trends = await get(categoryTrends, `year=${year}`);

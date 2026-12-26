@@ -123,7 +123,15 @@ flowchart TB
     subgraph SPENDING["Explorar gastos"]
         ES["ExploreSpending"]
         ES --> SPH["SpendingHeader: trilha, mês ou setas de 12 meses e ano"]
-        ES --> SPN["SegmentedControl: Mês, 12 meses, Ano"]
+        ES --> SPN["SpendingControls: Mês, 12 meses, Ano e Resumo ou Calendário"]
+        ES --> SCAL["SpendingCalendar (display=calendar)"]
+        SCAL --> CFI["CalendarFilters"]
+        SCAL --> MGR["MonthGrid: um mês, com valor por dia"]
+        SCAL --> YGR["YearGrid: 12 meses ou ano"]
+        SCAL --> DDE["DayDetail e TopDays"]
+        SCAL --> TRE["Trends: média por dia da semana"]
+        SCAL --> TPA
+        SCAL --> CCD
         ES --> SHR["SpendingHero"]
         SHR --> MB3["MonthlyBars"]
         SHR --> BN108["BillNotes: uma linha de ajustes de fatura"]
@@ -154,8 +162,6 @@ flowchart TB
         ST --> SHC["SavingsHistoryChart"]
         RP --> FVT["FixedVariableTab"]
         FVT --> FVC["FixedVariableChart"]
-        RP --> CHT["CalendarHeatmapTab"]
-        CHT --> CH["CalendarHeatmap"]
         RP --> IVT["InvestmentsTab"]
         IVT --> IEC["InvestmentEvolutionChart"]
         IVT --> CL4["ComparisonList"]
@@ -337,6 +343,20 @@ Fica em `src/components/spending`. O endereço guarda todo o estado, lido por `p
 | `merchant` | Detalhe do estabelecimento, com o nome normalizado da API. Combina com `categoryId` |
 | `level=merchant` | Lista agrupada por estabelecimento |
 | `transactionId` | Lançamento aberto no painel |
+
+### Calendário
+
+Fica em `src/components/spending-calendar`, no mesmo endereço, com `display=calendar`. Aceita `month`, `year`, `span`, `categoryId`, `merchant` e `transactionId`, e mais:
+
+| Parâmetro | Efeito |
+|---|---|
+| `origin` | Só uma conta |
+| `everyday=true` | Só o gasto do dia a dia (segmento `current` de `spending.ts`), sem fixos, parcelas antigas e juros |
+| `day` | Dia aberto, dentro do mês |
+
+Os dados vêm de `/api/spending/calendar` (`src/lib/spending-views/daily.ts`), com o mesmo total de `/api/spending/explore`. As médias dividem pelos dias já passados desde o primeiro lançamento. As cores são quartis dos dias com gasto, contando os três meses anteriores quando o recorte é um mês, para um valor muito alto não apagar os outros. Em 12 meses e ano, cada mês abre o próprio calendário.
+
+### Resumo da tela
 
 No mês em andamento, total, linhas e barra param em hoje, e o que já está gravado para depois aparece à parte. Em 12 meses e ano, as barras são os meses do recorte e somam o total. A comparação só aparece quando o primeiro lançamento do espaço vem antes do período anterior (`period.comparable` em `/api/spending/explore`); sem isso, a tela diz por quê. Os ajustes de fatura ficam numa linha abaixo das barras (`BillNotes`), e os relatórios continuam com `BillMarker`.
 

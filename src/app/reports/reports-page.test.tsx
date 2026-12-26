@@ -13,7 +13,7 @@ describe("Outros relatórios", () => {
     render(<ReportsPage />);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Visão geral", "Evolução anual", "Origens", "Parcelas", "Categorias", "Economia", "Fixos e variáveis",
-      "Calendário", "Investimentos", "Patrimônio", "Recorrentes", "Assinaturas",
+      "Investimentos", "Patrimônio", "Recorrentes", "Assinaturas",
     ]);
     expect(screen.getByRole("button", { name: "Exportar CSV" })).toBeInTheDocument();
     expect(screen.getByText("resumo 3/2026")).toBeInTheDocument();

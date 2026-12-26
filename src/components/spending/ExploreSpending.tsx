@@ -14,6 +14,8 @@ import {
   type ComparisonListProps,
   type MonthValue,
 } from "@/components/common";
+import { SpendingCalendar } from "@/components/spending-calendar/SpendingCalendar";
+import { calendarHref, isCalendar } from "@/components/spending-calendar/view";
 import { Button } from "@/components/ui/button";
 import { UNCATEGORIZED_ID, UNCATEGORIZED_NAME } from "@/lib/constants";
 import { getBusinessToday } from "@/lib/date-utils";
@@ -41,6 +43,7 @@ import {
   type ExploreData,
   type SpendingItem,
 } from "./explore-data";
+import { periodForSpan, SpendingControls } from "./SpendingControls";
 import { SpendingHeader } from "./SpendingHeader";
 import { SpendingHero, type Fact } from "./SpendingHero";
 import { SpendingItems } from "./SpendingItems";
@@ -51,11 +54,6 @@ const GROUPS = [
   { value: "category", label: "Categoria" },
   { value: "merchant", label: "Estabelecimento" },
   { value: "origin", label: "Conta" },
-] as const;
-const SPANS = [
-  { value: "month", label: "Mês" },
-  { value: "12m", label: "12 meses" },
-  { value: "year", label: "Ano" },
 ] as const;
 const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ value, label }) => [value, label])) as Record<GroupBy, string>;
 const VISIBLE_MERCHANTS = 10;
@@ -91,7 +89,12 @@ function highestFact({ bars }: ExploreData): Fact[] {
   return [{ label: "Maior mês", value }];
 }
 
+/** Resumo por categoria, estabelecimento ou conta, ou o calendário, conforme o endereço. */
 export function ExploreSpending() {
+  return isCalendar(useSearchParams()) ? <SpendingCalendar /> : <SpendingBreakdown />;
+}
+
+function SpendingBreakdown() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const permissions = useSpacePermissions();
@@ -146,11 +149,12 @@ export function ExploreSpending() {
   const changePeriod = (next: MonthValue) => go({ period: next, transactionId: null });
   // No recorte de 12 meses ou ano, a barra abre aquele mês.
   const selectMonth = (next: MonthValue) => go({ period: next, span: "month", transactionId: null });
-  const changeSpan = (next: Span) => {
-    // O ano em andamento e os 12 meses terminam, no máximo, no mês atual.
-    const clamped = next !== "month" && (period.year > today.year || (period.year === today.year && period.month > today.month));
-    go({ span: next, period: clamped ? today : period, transactionId: null });
-  };
+  const changeSpan = (next: Span) => go({ span: next, period: periodForSpan(next, period, today), transactionId: null });
+  const openCalendar = () =>
+    router.push(
+      calendarHref({ period, span, categoryId, merchant, origin: null, everyday: false, day: null, transactionId: null }),
+      { scroll: false }
+    );
   const periodName = data ? periodLabels(data).shortName : monthName(period);
   // "Sem categoria" usa a contagem do menu, no mesmo período do link.
   const countsReview = !merchant && (categoryId === UNCATEGORIZED_ID || (!categoryId && groupBy === "category"));
@@ -228,7 +232,7 @@ export function ExploreSpending() {
         onPeriodChange={changePeriod}
         max={today}
       />
-      <SegmentedControl label="Período" options={SPANS} value={span} onChange={changeSpan} className="mt-2 md:mt-6" />
+      <SpendingControls span={span} onSpan={changeSpan} display="list" onDisplay={openCalendar} />
 
       {state.errorStatus !== null ? (
         <div role="alert" className="pt-8">

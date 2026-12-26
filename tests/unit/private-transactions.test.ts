@@ -59,7 +59,7 @@ import { GET as pendingRecurring } from "@/app/api/recurring/pending/route";
 import { GET as recurring } from "@/app/api/recurring/route";
 import { GET as recurringSuggestions } from "@/app/api/recurring/suggestions/route";
 import { GET as annual } from "@/app/api/reports/annual/route";
-import { GET as calendar } from "@/app/api/reports/calendar/route";
+import { GET as calendar } from "@/app/api/spending/calendar/route";
 import { GET as categoryTrends } from "@/app/api/reports/category-trends/route";
 import { GET as fixedVariable } from "@/app/api/reports/fixed-variable/route";
 import { GET as installmentsReport } from "@/app/api/reports/installments/route";

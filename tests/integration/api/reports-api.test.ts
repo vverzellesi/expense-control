@@ -31,7 +31,6 @@ vi.mock('@/lib/db', () => ({
 
 // Import route handlers and prisma mock after mocking
 import { GET as annualGET } from '@/app/api/reports/annual/route'
-import { GET as calendarGET } from '@/app/api/reports/calendar/route'
 import { GET as categoryTrendsGET } from '@/app/api/reports/category-trends/route'
 import { GET as fixedVariableGET } from '@/app/api/reports/fixed-variable/route'
 import { GET as installmentsGET } from '@/app/api/reports/installments/route'
@@ -159,87 +158,6 @@ describe('GET /api/reports/annual', () => {
 
     const request = createRequest('http://localhost:3000/api/reports/annual?year=2024')
     const response = await annualGET(request)
-
-    expect(response.status).toBe(500)
-    const data = await response.json()
-    expect(data.error).toBeDefined()
-  })
-})
-
-// ============================================================
-// /api/reports/calendar
-// ============================================================
-describe('GET /api/reports/calendar', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetAuthenticatedUserId.mockResolvedValue(testUser.id)
-  })
-
-  it('should return calendar data with correct structure when authenticated', async () => {
-    const mockTransactions = [
-      {
-        description: 'Groceries',
-        amount: -150,
-        date: new Date(2024, 0, 5)
-      },
-      {
-        description: 'Coffee',
-        amount: -20,
-        date: new Date(2024, 0, 5)
-      },
-      {
-        description: 'Rent',
-        amount: -2000,
-        date: new Date(2024, 0, 10)
-      }
-    ]
-
-    mockPrisma.transaction.findMany.mockResolvedValue(expenses(mockTransactions))
-
-    const request = createRequest('http://localhost:3000/api/reports/calendar?month=1&year=2024')
-    const response = await calendarGET(request)
-    const data = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(data).toHaveProperty('days')
-    expect(data).toHaveProperty('summary')
-    expect(data).toHaveProperty('maxExpense')
-
-    // January has 31 days
-    expect(data.days).toHaveLength(31)
-
-    // Day 5 should have 2 transactions with total 170
-    const day5 = data.days.find((d: { dayOfMonth: number }) => d.dayOfMonth === 5)
-    expect(day5.totalExpense).toBe(170)
-    expect(day5.transactionCount).toBe(2)
-
-    // Summary
-    expect(data.summary).toHaveProperty('highestDay')
-    expect(data.summary).toHaveProperty('lowestDay')
-    expect(data.summary).toHaveProperty('averageDaily')
-    expect(data.summary).toHaveProperty('zeroDays')
-
-    // Highest day should be day 10 (Rent = 2000)
-    expect(data.summary.highestDay.total).toBe(2000)
-
-    // Max expense = 2000
-    expect(data.maxExpense).toBe(2000)
-  })
-
-  it('should return 401 when unauthenticated', async () => {
-    mockGetAuthenticatedUserId.mockRejectedValue(new Error('Unauthorized'))
-
-    const request = createRequest('http://localhost:3000/api/reports/calendar?month=1&year=2024')
-    const response = await calendarGET(request)
-
-    expect(response.status).toBe(401)
-  })
-
-  it('should return 500 on database error', async () => {
-    mockPrisma.transaction.findMany.mockRejectedValue(new Error('Database error'))
-
-    const request = createRequest('http://localhost:3000/api/reports/calendar?month=1&year=2024')
-    const response = await calendarGET(request)
 
     expect(response.status).toBe(500)
     const data = await response.json()
