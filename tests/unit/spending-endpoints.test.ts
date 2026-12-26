@@ -330,6 +330,19 @@ describe("gasto igual em todos os endpoints", () => {
       expect(totals.netProjectedBalance).toBe(0.35);
     });
 
+    it("não carrega uma receita excepcional quando o mês seguinte vira o atual", async () => {
+      for (const [month, amount] of [[11, 5000], [12, 5000], [13, 6200.35]]) {
+        add({
+          description: "Receita Exemplo", amount, date: noon(2026, month, 5), type: "INCOME",
+          isFixed: true, recurringExpenseId: "Salário Exemplo",
+        });
+      }
+      vi.setSystemTime(noon(2027, 2, 1));
+      const { months } = await get(projection, "months=2");
+      expect(months[0]).toMatchObject({ recurringIncome: 5000, totalIncome: 5000 });
+      expect(months[1].totalIncome).toBe(5000);
+    });
+
     it("o simulador parte da mesma base", async () => {
       const data = await get(simulationData);
       expect(data.averageIncome).toBe(5000);
