@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
     const activeRecurring = await withoutDetailedBills(ctx, savedRecurring);
 
     // Mesma base de Compromissos: histórico de pagamentos de cada fixa, valor futuro e o que
-    // parece já pago no mês. O mês atual usa a última cobrança vinculada.
+    // parece já pago no mês. Só despesas pendentes usam a última cobrança vinculada.
     const base = await loadRecurringBase(ctx, activeRecurring, endDate);
     const recurringWithLatestAmount = activeRecurring.map((recurring) => {
       const future = base.byId.get(recurring.id)!;
@@ -159,11 +159,13 @@ export async function GET(request: NextRequest) {
       // For future months: use all recurring
       const recurringToUse = isCurrentMonth ? pendingRecurring : recurringWithLatestAmount;
       const monthIndex = projYear * 12 + normalizedMonth - 1;
+      // Para renda pendente, mantenha a estimativa da série na virada do mês.
+      const useLastCharge = (r: (typeof recurringToUse)[number]) => isCurrentMonth && r.type === "EXPENSE";
       const amountOf = (r: (typeof recurringToUse)[number]) =>
-        isCurrentMonth ? Math.abs(r.effectiveAmount) : futureAmountIn(r.future, monthIndex);
+        useLastCharge(r) ? Math.abs(r.effectiveAmount) : futureAmountIn(r.future, monthIndex);
       // A nota só vale quando o mês usa a estimativa, e não uma cobrança já lançada.
       const noteOf = (r: (typeof recurringToUse)[number]) =>
-        isCurrentMonth || r.future.scheduled.has(monthIndex) ? null : futureAmountNote(r.future.method);
+        useLastCharge(r) || r.future.scheduled.has(monthIndex) ? null : futureAmountNote(r.future.method);
 
       const recurringItems: ProjectionRecurringItem[] = recurringToUse.map((r) => ({
         description: r.description,
@@ -205,7 +207,8 @@ export async function GET(request: NextRequest) {
       } else {
         // Meses futuros: parcelas, todas as fixas e o dia a dia estimado. Renda só a que se repete.
         totalExpenses = roundCents(installmentsTotal + recurringExpensesPending + dayToDayEstimate);
-        totalIncome = income.amount;
+        // O lançamento vinculado substitui a estimativa somente no mês agendado.
+        totalIncome = income.source === "recurring" || recurringIncomePending > 0 ? recurringIncomePending : income.amount;
       }
 
       const projectedBalance = roundCents(totalIncome - totalExpenses);
