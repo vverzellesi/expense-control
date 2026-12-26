@@ -316,6 +316,20 @@ describe("gasto igual em todos os endpoints", () => {
       expect(data.installmentEnds).toEqual([{ description: "Compra a", year: 2027, month: 3, amount: 100 }]);
     });
 
+    it("usa a receita agendada apenas no mês vinculado, sem somar o valor padrão", async () => {
+      add({
+        description: "Receita ajustada", type: "INCOME", amount: 6200.35, date: noon(2027, 1, 5),
+        isFixed: true, recurringExpenseId: "Salário Exemplo",
+      });
+
+      const { months, totals } = await get(projection, "months=3");
+      expect(months[1]).toMatchObject({
+        recurringIncome: 6200.35, totalIncome: 6200.35, projectedBalance: 600.35, isNegative: false,
+      });
+      expect(months[2]).toMatchObject({ totalIncome: 5000, projectedBalance: -600 });
+      expect(totals.netProjectedBalance).toBe(0.35);
+    });
+
     it("o simulador parte da mesma base", async () => {
       const data = await get(simulationData);
       expect(data.averageIncome).toBe(5000);

@@ -205,7 +205,8 @@ export async function GET(request: NextRequest) {
       } else {
         // Meses futuros: parcelas, todas as fixas e o dia a dia estimado. Renda só a que se repete.
         totalExpenses = roundCents(installmentsTotal + recurringExpensesPending + dayToDayEstimate);
-        totalIncome = income.amount;
+        // O lançamento vinculado substitui a estimativa somente no mês agendado.
+        totalIncome = income.source === "recurring" || recurringIncomePending > 0 ? recurringIncomePending : income.amount;
       }
 
       const projectedBalance = roundCents(totalIncome - totalExpenses);
